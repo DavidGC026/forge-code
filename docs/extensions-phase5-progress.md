@@ -42,6 +42,13 @@ El host admite `registerDocumentFormattingEditProvider`,
 `registerHoverProvider` y `registerSignatureHelpProvider`. La opción
 **Formato al escribir** se guarda en Preferencias y empieza desactivada.
 
+**Formateador** permite elegir el motor integrado, una extensión activa o el
+modo automático. Este último da prioridad a una extensión con selector
+aplicable aunque Monaco cargue su propio motor después. La selección se
+conserva entre sesiones. Si la extensión elegida falta, el panel indica
+que está inactiva y queda disponible el motor integrado de cada lenguaje.
+La elección es global y afecta al formato de documento, selección y al escribir.
+
 Cada proveedor se registra con su extensión y sus disparadores.
 `languages.match` puntúa lenguaje, esquema, comodines, globs y
 `RelativePattern`. Los filtros de notebook quedan excluidos del editor

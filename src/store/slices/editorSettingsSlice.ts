@@ -9,6 +9,7 @@ interface PersistedEditorSettings {
   autoSave: boolean;
   formatOnSave: boolean;
   formatOnType: boolean;
+  defaultFormatter: string;
   wordWrap: boolean;
   minimapEnabled: boolean;
   tabSize: number;
@@ -20,6 +21,7 @@ const DEFAULT_EDITOR_SETTINGS: PersistedEditorSettings = {
   autoSave: false,
   formatOnSave: false,
   formatOnType: false,
+  defaultFormatter: 'auto',
   wordWrap: false,
   minimapEnabled: true,
   tabSize: 2,
@@ -39,12 +41,13 @@ function clampEditorFontSize(size: number): number {
 
 function snapshotEditorSettings(state: Pick<
   EditorState,
-  'autoSave' | 'formatOnSave' | 'formatOnType' | 'wordWrap' | 'minimapEnabled' | 'tabSize' | 'gitDiffMode' | 'editorFontSize'
+  'autoSave' | 'formatOnSave' | 'formatOnType' | 'defaultFormatter' | 'wordWrap' | 'minimapEnabled' | 'tabSize' | 'gitDiffMode' | 'editorFontSize'
 >): PersistedEditorSettings {
   return {
     autoSave: state.autoSave,
     formatOnSave: state.formatOnSave,
     formatOnType: state.formatOnType,
+    defaultFormatter: state.defaultFormatter,
     wordWrap: state.wordWrap,
     minimapEnabled: state.minimapEnabled,
     tabSize: state.tabSize,
@@ -62,6 +65,8 @@ function loadEditorSettings(): PersistedEditorSettings {
       autoSave: Boolean(parsed?.autoSave),
       formatOnSave: Boolean(parsed?.formatOnSave),
       formatOnType: Boolean(parsed?.formatOnType),
+      defaultFormatter: typeof parsed?.defaultFormatter === 'string' && parsed.defaultFormatter.length <= 256
+        ? parsed.defaultFormatter || 'auto' : 'auto',
       wordWrap: Boolean(parsed?.wordWrap),
       minimapEnabled:
         typeof parsed?.minimapEnabled === 'boolean'
@@ -96,6 +101,7 @@ export const createEditorSettingsSlice: Slice<EditorSettingsSlice> = (set, get) 
   autoSave: initialEditorSettings.autoSave,
   formatOnSave: initialEditorSettings.formatOnSave,
   formatOnType: initialEditorSettings.formatOnType,
+  defaultFormatter: initialEditorSettings.defaultFormatter,
   wordWrap: initialEditorSettings.wordWrap,
   minimapEnabled: initialEditorSettings.minimapEnabled,
   tabSize: initialEditorSettings.tabSize,
@@ -160,6 +166,13 @@ export const createEditorSettingsSlice: Slice<EditorSettingsSlice> = (set, get) 
     set((state) => {
       persistEditorSettings({ ...snapshotEditorSettings(state), formatOnSave: enabled });
       return { formatOnSave: enabled };
+    });
+  },
+
+  setDefaultFormatter: defaultFormatter => {
+    set(state => {
+      persistEditorSettings({ ...snapshotEditorSettings(state), defaultFormatter });
+      return { defaultFormatter };
     });
   },
 

@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+import { monacoProviders } from '../extensions/language';
 import { useStore } from '../store';
 import { isThemeAvailable } from '../extensions/registry';
 import {
@@ -101,6 +103,10 @@ export default function SettingsPanel() {
   const autoSave = useStore((s) => s.autoSave);
   const formatOnSave = useStore((s) => s.formatOnSave);
   const formatOnType = useStore((s) => s.formatOnType);
+  const defaultFormatter = useStore(s => s.defaultFormatter);
+  const setDefaultFormatter = useStore(s => s.setDefaultFormatter);
+  const formatters = useSyncExternalStore(monacoProviders.subscribeFormatters, monacoProviders.getFormatters);
+  const unavailable = !['auto', 'builtin', ...formatters].includes(defaultFormatter);
   const wordWrap = useStore((s) => s.wordWrap);
   const minimapEnabled = useStore((s) => s.minimapEnabled);
   const tabSize = useStore((s) => s.tabSize);
@@ -212,6 +218,26 @@ export default function SettingsPanel() {
             description="Guarda tras un segundo de inactividad."
           >
             <Toggle checked={autoSave} onChange={setAutoSave} label="Guardado automático" />
+          </SettingRow>
+          <SettingRow
+            label="Formateador"
+            description={unavailable ? 'La extensión está inactiva. Se usará el integrado cuando esté disponible.'
+              : 'El modo automático da prioridad a las extensiones que admiten el archivo.'}
+          >
+            <select
+              aria-label="Formateador"
+              value={defaultFormatter}
+              onChange={e => setDefaultFormatter(e.target.value)}
+              title={defaultFormatter === 'auto' ? 'Automático' : defaultFormatter === 'builtin' ? 'Integrado' : defaultFormatter}
+              className="max-w-full w-[192px] bg-forge-input text-forge-text text-[12px] px-2 py-1 rounded border border-forge-border/60 outline-none focus:border-forge-accent/60"
+            >
+              <option value="auto">Automático</option>
+              <option value="builtin">Integrado</option>
+              {unavailable && <option value={defaultFormatter} disabled>{defaultFormatter} (inactivo)</option>}
+              {formatters.map(id => <option key={id} value={id}>
+                {installedExtensions.find(ext => ext.id === id)?.displayName || id}
+              </option>)}
+            </select>
           </SettingRow>
           <SettingRow
             label="Formato al guardar"

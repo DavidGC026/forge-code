@@ -320,6 +320,8 @@ export default function App() {
     return () => lspClient.setProblemsHandler(null);
   }, []);
 
+  const defaultFormatter = useStore(state => state.defaultFormatter);
+  useEffect(() => monacoProviders.setFormatter(defaultFormatter), [defaultFormatter]);
   useEffect(() => monacoProviders.watch(window.electronAPI?.ext?.providers), []);
 
   useEffect(() => diagnosticMarkers.watch(

@@ -108,6 +108,7 @@ export interface EditorSettingsSlice {
   autoSave: boolean;
   formatOnSave: boolean;
   formatOnType: boolean;
+  defaultFormatter: string;
   wordWrap: boolean;
   minimapEnabled: boolean;
   tabSize: number;
@@ -122,6 +123,7 @@ export interface EditorSettingsSlice {
   setAutoSave: (enabled: boolean) => void;
   setFormatOnSave: (enabled: boolean) => void;
   setFormatOnType: (enabled: boolean) => void;
+  setDefaultFormatter: (id: string) => void;
   setWordWrap: (enabled: boolean) => void;
   setMinimapEnabled: (enabled: boolean) => void;
   setTabSize: (size: number) => void;

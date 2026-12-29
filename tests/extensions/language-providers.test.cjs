@@ -181,3 +181,16 @@ test('formatter selectors can use long lists of literal file extensions without 
   assert.equal(api.match({ ...filter, pattern: 'other/*.{' + extensions + ',txt}' }, doc), 0);
   assert.equal(api.match({ ...filter, pattern: '**/*.{' + extensions + '}' }, doc), 0);
 });
+
+test('formatter preference lists active owners, filters only formatters and permits built-in fallback', () => {
+  const { formatterOwners, enabledProviders } = require('../../src/extensions/language/formatters.ts');
+  const providers = [
+    { owner: 'b.ext', kind: 'format' }, { owner: 'c.ext', kind: 'hover' },
+    { owner: 'a.ext', kind: 'typeFormat' }, { owner: 'b.ext', kind: 'rangeFormat' },
+  ];
+  assert.deepEqual(formatterOwners(providers), ['a.ext', 'b.ext']);
+  assert.deepEqual(enabledProviders(providers, 'auto'), providers);
+  assert.deepEqual(enabledProviders(providers, 'b.ext'), [providers[0], providers[1], providers[3]]);
+  assert.deepEqual(enabledProviders(providers, 'builtin'), [providers[1]]);
+  assert.deepEqual(enabledProviders(providers, 'missing.owner'), [providers[1]]);
+});

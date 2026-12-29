@@ -25,7 +25,9 @@ documento produjeron por separado `const x = { a: 'uno', b: 2 };`.
 Deshacer restauró la entrada en ambos casos. Se confirmó en **Salida**
 el uso del archivo de configuración, el parser Babel y la finalización
 del formato. El indicador de Prettier abrió su canal al hacer clic.
-Esta combinación comprueba que el resultado proviene de la extensión.
+Elegir **Integrado** conservó las comillas dobles y omitió el punto y
+coma. Elegir **Prettier** recuperó el resultado de la extensión y
+la elección se mantuvo tras un reinicio.
 
 ## ESLint 2.4.4
 
