@@ -102,7 +102,7 @@ async function connect(profile, child) {
     '); if (button) { button.click(); return true; } })()');
   const key = async (name, shift = false) => {
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', {
-      type, key: name, code: name, modifiers: shift ? 8 : 0, windowsVirtualKeyCode: 111 + Number(name.slice(1)),
+      type, key: name, code: name, modifiers: shift ? 8 : 0, windowsVirtualKeyCode: name === 'Escape' ? 27 : 111 + Number(name.slice(1)),
     });
   };
   const reload = async () => {

@@ -1,59 +1,17 @@
-// ─────────────────────────────────────────────────────────────────────────
-// Renderer-side LSP client.
-//
-// Responsibilities:
-//   • Track which file paths are "open" (LSP-wise) and their versions.
-//   • Push textDocument/didOpen, didChange, didClose to the language server
-//     (didChange is debounced).
-//   • Register Monaco completion + hover providers that round-trip through
-//     the language server.
-//   • Listen for textDocument/publishDiagnostics and translate them into
-//     Monaco markers on the matching model.
-//
-// The actual JSON-RPC + child process lives in the Electron main process
-// (electron/lsp-manager.ts). This module just talks to it via the bridge
-// exposed in preload.ts (window.electronAPI.lsp).
-// ─────────────────────────────────────────────────────────────────────────
+/** Tracks live TS/JS buffers. Electron owns the server process and the
+ * JSON-RPC transport. Providers only consume replies for their snapshot. */
 import type * as MonacoNS from 'monaco-editor';
-import type { LspDiagnostic, LspPublishDiagnosticsParams, Problem } from '../types';
+import { pathToFileUri, nativeFilePath } from '../../electron/contracts/lsp.ts';
+import { convertHover, readSymbols, diagnosticsToMarkers, type OutlineSymbol } from './responses.ts';
+import { NativeCompletions } from './completions.ts';
+import type { LspPublishDiagnosticsParams, Problem } from '../types';
+
+export { pathToFileUri, type OutlineSymbol };
 
 type Monaco = typeof MonacoNS;
 type ProblemsHandler = (filePath: string, problems: Problem[]) => void;
 
 // ── Path / URI helpers ───────────────────────────────────────────────────
-
-/** Convert an absolute filesystem path to a file:// URI.
- *
- *  Handles Windows drive letters (C:\foo → file:///C:/foo) and forward
- *  slashes consistently. Each segment is URI-encoded so spaces and unicode
- *  characters survive the round-trip.
- */
-export function pathToFileUri(p: string): string {
-  if (!p) return '';
-  let s = p.replace(/\\/g, '/');
-  if (/^[a-zA-Z]:\//.test(s)) {
-    s = '/' + s;
-  }
-  return (
-    'file://' +
-    s
-      .split('/')
-      .map((seg) => encodeURIComponent(seg).replace(/%3A/g, ':'))
-      .join('/')
-  );
-}
-
-function fileUriToPath(uri: string): string {
-  if (!uri.startsWith('file://')) return uri;
-  try {
-    const url = new URL(uri);
-    let p = decodeURIComponent(url.pathname);
-    if (/^\/[a-zA-Z]:\//.test(p)) p = p.slice(1);
-    return p;
-  } catch {
-    return decodeURIComponent(uri.replace(/^file:\/\//, ''));
-  }
-}
 
 /** Map a file path to the LSP `languageId`. Returns null for paths the
  *  TypeScript language server doesn't care about — callers should skip
@@ -73,195 +31,6 @@ export function getLspLanguageId(
   )
     return 'javascript';
   return null;
-}
-
-// ── Document symbols (Outline) ───────────────────────────────────────────
-
-export interface OutlineSymbol {
-  name: string;
-  kind: number;
-  startLine: number;
-  startColumn: number;
-  endLine: number;
-  depth: number;
-}
-
-function flattenDocumentSymbols(
-  symbols: any[],
-  depth = 0,
-  out: OutlineSymbol[] = [],
-): OutlineSymbol[] {
-  for (const sym of symbols) {
-    if (!sym?.name || !sym?.range?.start) continue;
-    out.push({
-      name: sym.name,
-      kind: typeof sym.kind === 'number' ? sym.kind : 0,
-      startLine: sym.range.start.line + 1,
-      startColumn: sym.range.start.character + 1,
-      endLine: (sym.range.end?.line ?? sym.range.start.line) + 1,
-      depth,
-    });
-    if (Array.isArray(sym.children) && sym.children.length > 0) {
-      flattenDocumentSymbols(sym.children, depth + 1, out);
-    }
-  }
-  return out;
-}
-
-// ── LSP → Monaco conversions ─────────────────────────────────────────────
-
-function convertSeverity(
-  monaco: Monaco,
-  severity?: number
-): MonacoNS.MarkerSeverity {
-  // LSP: 1=Error, 2=Warning, 3=Info, 4=Hint
-  switch (severity) {
-    case 1:
-      return monaco.MarkerSeverity.Error;
-    case 2:
-      return monaco.MarkerSeverity.Warning;
-    case 3:
-      return monaco.MarkerSeverity.Info;
-    case 4:
-      return monaco.MarkerSeverity.Hint;
-    default:
-      return monaco.MarkerSeverity.Error;
-  }
-}
-
-function diagnosticsToMarkers(
-  monaco: Monaco,
-  diags: LspDiagnostic[]
-): MonacoNS.editor.IMarkerData[] {
-  return diags.map((d) => ({
-    severity: convertSeverity(monaco, d.severity),
-    startLineNumber: (d.range?.start?.line ?? 0) + 1,
-    startColumn: (d.range?.start?.character ?? 0) + 1,
-    endLineNumber: (d.range?.end?.line ?? 0) + 1,
-    endColumn: (d.range?.end?.character ?? 0) + 1,
-    message: d.message || '',
-    source: d.source || 'typescript',
-    code:
-      typeof d.code === 'number' || typeof d.code === 'string'
-        ? String(d.code)
-        : undefined,
-  }));
-}
-
-// LSP CompletionItemKind → Monaco CompletionItemKind
-function convertCompletionKind(
-  monaco: Monaco,
-  kind?: number
-): MonacoNS.languages.CompletionItemKind {
-  const K = monaco.languages.CompletionItemKind;
-  switch (kind) {
-    case 1: return K.Text;
-    case 2: return K.Method;
-    case 3: return K.Function;
-    case 4: return K.Constructor;
-    case 5: return K.Field;
-    case 6: return K.Variable;
-    case 7: return K.Class;
-    case 8: return K.Interface;
-    case 9: return K.Module;
-    case 10: return K.Property;
-    case 11: return K.Unit;
-    case 12: return K.Value;
-    case 13: return K.Enum;
-    case 14: return K.Keyword;
-    case 15: return K.Snippet;
-    case 16: return K.Color;
-    case 17: return K.File;
-    case 18: return K.Reference;
-    case 19: return K.Folder;
-    case 20: return K.EnumMember;
-    case 21: return K.Constant;
-    case 22: return K.Struct;
-    case 23: return K.Event;
-    case 24: return K.Operator;
-    case 25: return K.TypeParameter;
-    default: return K.Text;
-  }
-}
-
-function convertCompletionItem(
-  monaco: Monaco,
-  item: any,
-  defaultRange: MonacoNS.IRange
-): MonacoNS.languages.CompletionItem {
-  const insertText =
-    typeof item.insertText === 'string' ? item.insertText : item.label;
-  const isSnippet = item.insertTextFormat === 2; // 1=PlainText, 2=Snippet
-
-  // Range: prefer textEdit.range, fall back to defaultRange.
-  let range: MonacoNS.IRange = defaultRange;
-  const te = item.textEdit;
-  if (te && te.range) {
-    range = {
-      startLineNumber: te.range.start.line + 1,
-      startColumn: te.range.start.character + 1,
-      endLineNumber: te.range.end.line + 1,
-      endColumn: te.range.end.character + 1,
-    };
-  }
-
-  // Documentation: LSP allows string OR { kind, value }.
-  let documentation: string | MonacoNS.IMarkdownString | undefined;
-  if (typeof item.documentation === 'string') {
-    documentation = item.documentation;
-  } else if (item.documentation && typeof item.documentation === 'object') {
-    documentation = {
-      value: item.documentation.value || '',
-      isTrusted: false,
-    };
-  }
-
-  return {
-    label:
-      typeof item.label === 'string'
-        ? item.label
-        : item.label?.label || String(item.label || ''),
-    kind: convertCompletionKind(monaco, item.kind),
-    detail: item.detail,
-    documentation,
-    insertText: te?.newText ?? insertText,
-    insertTextRules: isSnippet
-      ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
-      : undefined,
-    sortText: item.sortText,
-    filterText: item.filterText,
-    preselect: !!item.preselect,
-    range,
-    tags: Array.isArray(item.tags) ? item.tags : undefined,
-    // Carry the original LSP item so resolve() can use it later if needed.
-    _lsp: item,
-  } as unknown as MonacoNS.languages.CompletionItem;
-}
-
-// LSP hover (string | MarkupContent | (string|MarkedString)[]) → Monaco contents
-function convertHoverContents(
-  contents: any
-): MonacoNS.IMarkdownString[] {
-  if (!contents) return [];
-  const out: MonacoNS.IMarkdownString[] = [];
-  const push = (c: any) => {
-    if (!c) return;
-    if (typeof c === 'string') {
-      out.push({ value: c });
-    } else if (typeof c === 'object') {
-      if (typeof c.value === 'string') {
-        // MarkupContent or MarkedString { language, value }
-        if (c.language) {
-          out.push({ value: '```' + c.language + '\n' + c.value + '\n```' });
-        } else {
-          out.push({ value: c.value });
-        }
-      }
-    }
-  };
-  if (Array.isArray(contents)) contents.forEach(push);
-  else push(contents);
-  return out;
 }
 
 // ── Client implementation ────────────────────────────────────────────────
@@ -301,16 +70,15 @@ class LspClient {
     // Completion provider — register for both 'typescript' and 'javascript'
     // Monaco language ids. Monaco maps .tsx → typescript and .jsx → javascript,
     // so this covers all four real-world extensions.
+    const completions = new NativeCompletions();
     const completionProvider: MonacoNS.languages.CompletionItemProvider = {
       triggerCharacters: ['.', '"', "'", '`', '/', '@', '<', '#', ' '],
-      provideCompletionItems: async (model, position) => {
-        return this.provideCompletions(model, position);
-      },
+      provideCompletionItems: (model, position, context, token) =>
+        this.provideCompletions(model, position, context, token, completions),
+      resolveCompletionItem: (item, token) => completions.resolve(item, token),
     };
     const hoverProvider: MonacoNS.languages.HoverProvider = {
-      provideHover: async (model, position) => {
-        return this.provideHover(model, position);
-      },
+      provideHover: (model, position, token) => this.provideHover(model, position, token),
     };
 
     monaco.languages.registerCompletionItemProvider('typescript', completionProvider);
@@ -336,6 +104,7 @@ class LspClient {
   async startWorkspace(workspacePath: string): Promise<void> {
     if (!workspacePath) return;
     this.resetDocState();
+    this.clearAllMarkers();
     this.workspaceStarted = false;
     this.queued.clear();
     // Opening a tab can beat the initialize response. Replay only live
@@ -392,7 +161,7 @@ class LspClient {
     const existing = this.openDocs.get(uri);
     if (existing) {
       // Already open — treat as a re-sync via didChange.
-      this.changeDocumentImmediate(filePath, text);
+      this.sendChange(existing, text);
       return;
     }
 
@@ -430,30 +199,13 @@ class LspClient {
     doc.pendingTimer = window.setTimeout(() => {
       doc.pendingTimer = null;
       if (doc.pendingText === null) return;
-      const t = doc.pendingText;
-      doc.pendingText = null;
-      doc.version += 1;
-      window.electronAPI.lsp.notification('textDocument/didChange', {
-        textDocument: { uri: doc.uri, version: doc.version },
-        contentChanges: [{ text: t }],
-      });
+      this.sendChange(doc, doc.pendingText);
     }, 150);
   }
 
-  /** Immediate (non-debounced) didChange. Useful for "flush before request". */
-  private changeDocumentImmediate(filePath: string, text: string): void {
-    if (!this.workspaceStarted) return;
-    if (!getLspLanguageId(filePath)) return;
-    const uri = pathToFileUri(filePath);
-    const doc = this.openDocs.get(uri);
-    if (!doc) {
-      this.openDocument(filePath, text);
-      return;
-    }
-    if (doc.pendingTimer !== null) {
-      window.clearTimeout(doc.pendingTimer);
-      doc.pendingTimer = null;
-    }
+  private sendChange(doc: OpenDoc, text: string): void {
+    if (doc.pendingTimer !== null) window.clearTimeout(doc.pendingTimer);
+    doc.pendingTimer = null;
     doc.pendingText = null;
     doc.version += 1;
     window.electronAPI.lsp.notification('textDocument/didChange', {
@@ -478,113 +230,81 @@ class LspClient {
     });
     // Clear any markers left over for this file.
     this.clearMarkersForUri(uri);
+    this.problemsHandler?.(filePath, []);
   }
 
   // ── Providers ──────────────────────────────────────────────────────────
 
   private modelToFileUri(model: MonacoNS.editor.ITextModel): string | null {
-    // We pass `path={tab.path}` to <Editor>, so model.uri.path is the OS path
-    // (URL-decoded by Monaco). Convert it back to a proper file:// URI.
-    // model.uri can also be of scheme 'file' already if Monaco picks that up.
-    const u = model.uri;
-    if (!u) return null;
-    // A provider URI can have exactly the same path as an open disk file.
-    if (u.scheme && u.scheme !== 'file') return null;
-    if (u.scheme === 'file') {
-      return u.toString();
-    }
-    if (u.path) {
-      return pathToFileUri(u.path);
-    }
-    return null;
+    const path = nativeFilePath(model.uri.toString());
+    return path && model.uri.scheme === 'file' ? pathToFileUri(path) : null;
+  }
+
+  /** Tie a response to both the LSP session and the editor buffer. Reopening
+   * the same URI can produce a different model with the same version number. */
+  private async snapshot(uri: string, model?: MonacoNS.editor.ITextModel) {
+    const doc = this.openDocs.get(uri);
+    if (!doc) return;
+    const revision = model?.getVersionId();
+    await this.flushPendingForUri(uri);
+    const version = doc.version;
+    const current = () => this.workspaceStarted && this.openDocs.get(uri) === doc && doc.pendingText === null
+      && doc.version === version && (!model || (!model.isDisposed() && model.getVersionId() === revision));
+    return current() ? current : undefined;
   }
 
   private async provideCompletions(
-    model: MonacoNS.editor.ITextModel,
-    position: MonacoNS.Position
+    model: MonacoNS.editor.ITextModel, position: MonacoNS.Position, context: MonacoNS.languages.CompletionContext,
+    token: MonacoNS.CancellationToken, completions: NativeCompletions,
   ): Promise<MonacoNS.languages.CompletionList | undefined> {
-    if (!this.workspaceStarted || !this.monaco) return undefined;
+    const monaco = this.monaco;
     const uri = this.modelToFileUri(model);
-    if (!uri) return undefined;
-    if (!this.openDocs.has(uri)) return undefined; // didOpen hasn't happened yet
-
-    // Flush any pending didChange so the LSP sees the latest text before we ask.
-    await this.flushPendingForUri(uri);
-
-    let result: any;
+    if (!uri || !monaco || token.isCancellationRequested) return;
+    const current = await this.snapshot(uri, model);
+    if (!current || token.isCancellationRequested) return;
     try {
-      result = await window.electronAPI.lsp.request('textDocument/completion', {
+      const result = await window.electronAPI.lsp.request('textDocument/completion', {
         textDocument: { uri },
         position: { line: position.lineNumber - 1, character: position.column - 1 },
-        context: { triggerKind: 1 }, // Invoked
+        context: { triggerKind: context.triggerKind + 1, triggerCharacter: context.triggerCharacter },
       });
+      if (!current() || token.isCancellationRequested) return;
+      const list = completions.read(monaco, model, position, result, current);
+      if (!list) return;
+      await completions.prepare(list, model.getWordUntilPosition(position).word, token);
+      if (current() && !token.isCancellationRequested) return list;
     } catch (err) {
       console.debug('[forge:lsp] completion request failed:', (err as Error)?.message);
-      return undefined;
     }
-    if (!result) return undefined;
-
-    const items: any[] = Array.isArray(result) ? result : result.items || [];
-    const isIncomplete = !Array.isArray(result) && !!result.isIncomplete;
-
-    // Default range = current word at cursor.
-    const word = model.getWordUntilPosition(position);
-    const defaultRange: MonacoNS.IRange = {
-      startLineNumber: position.lineNumber,
-      startColumn: word.startColumn,
-      endLineNumber: position.lineNumber,
-      endColumn: word.endColumn,
-    };
-    const monaco = this.monaco;
-    return {
-      suggestions: items.map((it) => convertCompletionItem(monaco, it, defaultRange)),
-      incomplete: isIncomplete,
-    };
   }
 
   private async provideHover(
-    model: MonacoNS.editor.ITextModel,
-    position: MonacoNS.Position
+    model: MonacoNS.editor.ITextModel, position: MonacoNS.Position, token: MonacoNS.CancellationToken,
   ): Promise<MonacoNS.languages.Hover | undefined> {
-    if (!this.workspaceStarted) return undefined;
     const uri = this.modelToFileUri(model);
-    if (!uri) return undefined;
-    if (!this.openDocs.has(uri)) return undefined;
-
-    await this.flushPendingForUri(uri);
-
-    let result: any;
+    if (!uri || token.isCancellationRequested) return;
+    const current = await this.snapshot(uri, model);
+    if (!current || token.isCancellationRequested) return;
     try {
-      result = await window.electronAPI.lsp.request('textDocument/hover', {
+      const result = await window.electronAPI.lsp.request('textDocument/hover', {
         textDocument: { uri },
         position: { line: position.lineNumber - 1, character: position.column - 1 },
       });
+      if (current() && !token.isCancellationRequested) return convertHover(result);
     } catch (err) {
       console.debug('[forge:lsp] hover request failed:', (err as Error)?.message);
-      return undefined;
     }
-    if (!result || !result.contents) return undefined;
-
-    const contents = convertHoverContents(result.contents);
-    if (contents.length === 0) return undefined;
-
-    let range: MonacoNS.IRange | undefined;
-    if (result.range) {
-      range = {
-        startLineNumber: result.range.start.line + 1,
-        startColumn: result.range.start.character + 1,
-        endLineNumber: result.range.end.line + 1,
-        endColumn: result.range.end.character + 1,
-      };
-    }
-    return { contents, range };
   }
 
   // ── Diagnostics ────────────────────────────────────────────────────────
 
   private applyDiagnostics(params: LspPublishDiagnosticsParams): void {
-    const filePath = fileUriToPath(params.uri);
-    const problems: Problem[] = (params.diagnostics || []).map((d) => ({
+    const filePath = nativeFilePath(params.uri);
+    if (!filePath) return;
+    const uri = pathToFileUri(filePath);
+    const doc = this.openDocs.get(uri);
+    if (!doc || doc.pendingText !== null || (params.version !== undefined && doc.version !== params.version)) return;
+    const problems: Problem[] = params.diagnostics.map((d) => ({
       filePath,
       message: d.message || '',
       severity: d.severity || 1,
@@ -602,15 +322,9 @@ class LspClient {
 
     if (!this.monaco) return;
     const monaco = this.monaco;
-    const uri = params.uri;
     const model = this.findModelForUri(uri);
-    if (!model) {
-      // No editor is showing this file right now — nothing to mark. We could
-      // queue these, but Monaco re-asks the provider when the model mounts
-      // and TS-LS will re-publish diagnostics on didOpen, so dropping is OK.
-      return;
-    }
-    const markers = diagnosticsToMarkers(monaco, params.diagnostics || []);
+    if (!model) return;
+    const markers = diagnosticsToMarkers(monaco, params.diagnostics);
     monaco.editor.setModelMarkers(model, 'lsp', markers);
     if (markers.length > 0) this.markedUris.add(uri);
     else this.markedUris.delete(uri);
@@ -647,15 +361,7 @@ class LspClient {
   private async flushPendingForUri(uri: string): Promise<void> {
     const doc = this.openDocs.get(uri);
     if (!doc || doc.pendingTimer === null || doc.pendingText === null) return;
-    window.clearTimeout(doc.pendingTimer);
-    doc.pendingTimer = null;
-    const t = doc.pendingText;
-    doc.pendingText = null;
-    doc.version += 1;
-    window.electronAPI.lsp.notification('textDocument/didChange', {
-      textDocument: { uri: doc.uri, version: doc.version },
-      contentChanges: [{ text: t }],
-    });
+    this.sendChange(doc, doc.pendingText);
     // Give the server a tick to ingest the change before we follow up with a
     // completion/hover request.
     await new Promise((r) => setTimeout(r, 0));
@@ -668,11 +374,12 @@ class LspClient {
     try {
       if (this.starting) await this.starting;
       if (!this.workspaceStarted || !this.openDocs.has(uri)) return [];
-      await this.flushPendingForUri(uri);
+      const current = await this.snapshot(uri);
+      if (!current) return [];
       const result = await window.electronAPI.lsp.request('textDocument/documentSymbol', {
         textDocument: { uri },
       });
-      return flattenDocumentSymbols(Array.isArray(result) ? result : []);
+      return current() ? readSymbols(result, uri) : [];
     } catch {
       return [];
     }
@@ -680,6 +387,8 @@ class LspClient {
 
   private resetDocState(): void {
     for (const doc of this.openDocs.values()) {
+      const path = nativeFilePath(doc.uri);
+      if (path) this.problemsHandler?.(path, []);
       if (doc.pendingTimer !== null) {
         try {
           window.clearTimeout(doc.pendingTimer);

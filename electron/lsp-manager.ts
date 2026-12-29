@@ -79,21 +79,8 @@ function resolveTypeScriptLibPath(): string | null {
   return null;
 }
 
-// Convert an absolute filesystem path to a file:// URI. Handles Windows
-// drive letters and backslashes correctly.
-export function pathToFileUri(p: string): string {
-  if (!p) return '';
-  let s = p.replace(/\\/g, '/');
-  // Windows absolute path: prepend a leading slash so URI is file:///C:/...
-  if (/^[a-zA-Z]:\//.test(s)) {
-    s = '/' + s;
-  }
-  // Encode each segment so spaces / unicode are preserved.
-  return 'file://' + s
-    .split('/')
-    .map((seg) => encodeURIComponent(seg).replace(/%3A/g, ':'))
-    .join('/');
-}
+import { pathToFileUri } from './contracts/lsp';
+export { pathToFileUri };
 
 export class LspManager {
   private child: ChildProcessWithoutNullStreams | null = null;
@@ -231,7 +218,7 @@ export class LspManager {
             definition: { dynamicRegistration: false, linkSupport: false },
             references: { dynamicRegistration: false },
             documentSymbol: { dynamicRegistration: false, hierarchicalDocumentSymbolSupport: true },
-            publishDiagnostics: { relatedInformation: true, versionSupport: false },
+            publishDiagnostics: { relatedInformation: false, versionSupport: true, tagSupport: { valueSet: [1, 2] } },
           },
           workspace: {
             applyEdit: false,

@@ -1,0 +1,46 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { desktop } = require('./desktop.cjs');
+
+const name = 'Prueba á #1.ts';
+const source = 'const nombre: string = 42;\nfunction iniciarEditor() {\n  return saludarEnFor\n}\n';
+
+async function run({ evaluate, wait, key }, workspace) {
+  const entry = '[...document.querySelectorAll("aside *")].reverse().find(n => n.textContent === ' + JSON.stringify(name) + ')';
+  await wait('la entrada del archivo', '!!' + entry);
+  await evaluate(entry + '.click()');
+  await wait('el modelo TypeScript', 'window.monaco?.editor.getEditors()[0]?.getModel()?.getLanguageId() === "typescript"');
+  await evaluate('window.e = monaco.editor.getEditors()[0]; void 0');
+  const markers = 'monaco.editor.getModelMarkers({owner:"lsp",resource:e.getModel().uri})';
+  await wait('los dos errores de TypeScript', '["2322","2304"].every(code => ' + markers + '.some(m => m.code === code))', 20000);
+  await wait('el símbolo de la función', 'document.querySelector("aside").innerText.includes("iniciarEditor")');
+  console.log('Errores y símbolos en rutas con espacios, acentos y # OK');
+
+  await evaluate('e.focus();e.setPosition({lineNumber:3,column:22});e.trigger("keyboard","editor.action.triggerSuggest",{});void 0');
+  await wait('la importación de utilidades', '[...document.querySelectorAll(".suggest-widget")].some(n => n.innerText.includes("saludarEnForge") && n.innerText.includes("utilidades"))');
+  await evaluate('e.trigger("keyboard","acceptSelectedSuggestion",{});void 0');
+  await wait('la importación y la referencia', 'e.getValue().includes("import { saludarEnForge }") && e.getValue().includes("return saludarEnForge")');
+  await wait('la retirada del error de referencia', '!' + markers + '.some(m => m.code === "2304") && ' + markers + '.some(m => m.code === "2322")');
+  await evaluate('e.setPosition({lineNumber:5,column:15});e.trigger("keyboard","editor.action.showHover",{});void 0');
+  await wait('la documentación del símbolo importado', '[...document.querySelectorAll(".monaco-hover")].some(n => n.innerText.includes("Convierte a un saludo."))');
+  await key('Escape');
+  await evaluate('e.trigger("keyboard","undo",{});void 0');
+  assert.equal(await evaluate('e.getValue()'), source);
+  await wait('el regreso del diagnóstico tras deshacer', markers + '.some(m => m.code === "2304")');
+  assert.equal(fs.readFileSync(path.join(workspace, name), 'utf8'), source);
+  console.log('Sugerencia, importación automática, ayuda, deshacer y diagnóstico actualizado OK');
+}
+
+desktop({
+  fixtures: [], run,
+  setup(workspace) {
+    fs.writeFileSync(path.join(workspace, name), source);
+    fs.writeFileSync(path.join(workspace, 'tsconfig.json'), JSON.stringify({
+      compilerOptions: { strict: true, target: 'ES2020', module: 'commonjs' }, include: ['*.ts'],
+    }));
+    fs.writeFileSync(path.join(workspace, 'utilidades.ts'),
+      '/** Convierte a un saludo. */\nexport function saludarEnForge(nombre: string) {\n  return "Hola " + nombre;\n}\n');
+  },
+}).catch(error => { console.error(error); process.exitCode = 1; });

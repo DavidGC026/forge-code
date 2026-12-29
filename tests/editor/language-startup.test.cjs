@@ -10,7 +10,7 @@ function setup(t) {
     start: () => new Promise(resolve => starts.push(resolve)),
     stop: async () => true,
     notification: (method, params) => messages.push([method, params]),
-    request: async () => [{name:'saludo', kind:14, range:{start:{line:0,character:0}}}],
+    request: async () => [{name:'saludo', kind:14, range:{start:{line:0,character:0},end:{line:0,character:6}}}],
   } } };
   t.after(async () => { await lspClient.stopWorkspace(); delete global.window; });
   return { messages, starts };

@@ -1,8 +1,8 @@
 # LSP nativo (TypeScript / JavaScript)
 
-Forge Code trae un language server **propio** para TS/JS. No es el bridge
-de extensiones del Milestone 5: una extensión que lance un server no
-se engancha aquí.
+Forge Code incluye un servidor de lenguaje para proyectos TS/JS. Los
+proveedores de lenguaje de las extensiones se registran por separado y
+pueden convivir con él en Monaco, Símbolos y Problemas.
 
 ## Piezas
 
@@ -11,7 +11,8 @@ se engancha aquí.
 | Main | `electron/lsp-manager.ts` | Spawnea `typescript-language-server --stdio`, framing Content-Length, `initialize` / `initialized` |
 | IPC | `lsp:start`, `lsp:stop`, `lsp:request`, `lsp:notification` | El renderer no habla stdio |
 | Renderer | `src/lsp/client.ts` | `didOpen` / `didChange` (debounce) / `didClose`, completion, hover, diagnostics, document symbols |
-| Editor | `EditorArea.tsx` | Apaga el TS built-in de Monaco; conviven gramáticas TextMate + LSP |
+| Conversión | `src/lsp/responses.ts`, `completions.ts` | Rangos, documentación, símbolos, sugerencias y ediciones adicionales |
+| Editor | `MonacoWrapper.tsx` | Conserva el análisis sintáctico de Monaco y usa el LSP para los diagnósticos semánticos |
 | Outline | `ExplorerPanel` | Símbolos del documento activo |
 | Problems | `BottomPanel` + status bar | `publishDiagnostics` → markers y panel |
 
@@ -30,9 +31,26 @@ Mientras arranca el proceso, cada pestaña TS/JS conserva su última versión
 para `didOpen`. El cierre de la pestaña o el cambio de carpeta cancela esa
 entrega. Si falla el arranque, el cliente no marca el servicio como listo.
 
-No hay formatters, linters ni language features aportados por
-extensiones. Eso es Milestone 5
-([extensions-roadmap.md](./extensions-roadmap.md)).
+## Sugerencias y diagnósticos
+
+Las respuestas se comprueban contra el documento abierto y la versión del
+modelo. Escribir, cerrar el archivo o cancelar la consulta invalida los datos
+pendientes. Una notificación de diagnóstico con versión debe coincidir con la
+enviada al servidor. Sin versión, Forge solo la admite si el archivo está
+abierto y no tiene una edición pendiente de envío.
+
+`completionItem/resolve` permite completar el detalle y añadir importaciones
+sin cambiar el texto elegido. Antes de mostrar la lista se consultan hasta
+tres candidatos con módulo de origen que empiezan por la palabra escrita.
+Los demás se resuelven al seleccionarlos. El servidor tiene que anunciar el
+símbolo en el proyecto. Forge descarta las ediciones adicionales superpuestas
+o fuera del modelo y trata la ayuda como Markdown sin permisos para comandos.
+El esquema admite símbolos anidados y listas de ubicaciones del archivo actual.
+
+`tests/smoke/typescript.cjs` abre un proyecto temporal con la aplicación
+empaquetada, acepta la importación de un módulo vecino, consulta su ayuda y
+deshace la inserción. También verifica que los diagnósticos se actualicen sin
+escribir en disco. El escenario forma parte de `pnpm test:desktop`.
 
 ## Remoto
 

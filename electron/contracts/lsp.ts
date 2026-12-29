@@ -75,3 +75,24 @@ export function readDiagnostics(value: unknown): LspPublishDiagnosticsParams | u
   }
   return { uri: value.uri, version: value.version, diagnostics };
 }
+
+/** Convert an absolute filesystem path to a file:// URI.
+ *
+ *  Handles Windows drive letters (C:\foo → file:///C:/foo) and forward
+ *  slashes consistently. Each segment is URI-encoded so spaces and unicode
+ *  characters survive the round-trip.
+ */
+export function pathToFileUri(p: string): string {
+  if (!p) return '';
+  let s = p.replace(/\\/g, '/');
+  if (/^[a-zA-Z]:\//.test(s)) {
+    s = '/' + s;
+  }
+  return (
+    'file://' +
+    s
+      .split('/')
+      .map((seg) => encodeURIComponent(seg).replace(/%3A/g, ':'))
+      .join('/')
+  );
+}

@@ -135,14 +135,15 @@ PTY no arranca, vuelve a ejecutar `rebuild:native`.
 | `pnpm rebuild:native` | Rebuild de `node-pty` contra la ABI de Electron |
 
 El AppImage incluye Monaco y TypeScript. Se pueden abrir documentos y
-consultar símbolos TS/JS sin red y sin instalar dependencias en el proyecto.
+consultar símbolos y aceptar sugerencias de [TypeScript y JavaScript](./docs/lsp.md)
+con documentación e importaciones automáticas sin red.
 Las pruebas del editor están en `tests/editor/` y las de extensiones en
 `tests/extensions/`. Después de empaquetar, `pnpm test:desktop` verifica las
 [tareas, pruebas y depuración](./docs/extensions-phase7-progress.md),
-los [paneles web, editores y cuadernos](./docs/extensions-phase8-progress.md)
+los [paneles web, editores y cuadernos](./docs/extensions-phase8-progress.md),
 las [extensiones de navegador, las carpetas y los documentos virtuales](./docs/extensions-phase9-progress.md),
 la [tienda y la recuperación en modo seguro](./docs/extensions-phase10-progress.md)
-en una sesión gráfica de Linux. Se puede usar `xvfb-run -a pnpm test:desktop`
+y la edición nativa con TypeScript en una sesión gráfica de Linux. Se puede usar `xvfb-run -a pnpm test:desktop`
 cuando no haya una pantalla física.
 
 Los informes JSON y Markdown se guardan en `reports/`. Después de ejecutar
