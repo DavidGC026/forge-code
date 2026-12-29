@@ -341,6 +341,7 @@ export interface ElectronAPI {
     installVsix: () => Promise<InstalledExtensionPayload | null>;
     versions: (id: string) => Promise<CatalogVersion[]>;
     installFromOpenVsx: (extensionId: string, choice?: CatalogChoice) => Promise<InstalledExtensionPayload>;
+    recommendations: (workspace: string) => Promise<import('./extensions/domain/recommendations').Recommendations>;
     searchOpenVsx: (query: string, size?: number, offset?: number) => Promise<MarketplaceSearchPayload>;
     detail: (extensionId: string, version?: string) => Promise<MarketplaceExtensionDetailPayload>;
     list: () => Promise<ExtensionListPayload>;
@@ -842,6 +843,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     versions: (id: string) => ipcRenderer.invoke('ext:versions', id),
     installFromOpenVsx: (extensionId: string, choice?: CatalogChoice) =>
       ipcRenderer.invoke('ext:installFromOpenVsx', extensionId, choice),
+    recommendations: workspace => ipcRenderer.invoke('ext:recommendations', workspace),
     searchOpenVsx: (query: string, size?: number, offset?: number) =>
       ipcRenderer.invoke('ext:searchOpenVsx', query, size, offset),
     detail: (extensionId: string, version?: string) => ipcRenderer.invoke('ext:detail', extensionId, version),

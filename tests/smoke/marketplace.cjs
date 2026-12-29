@@ -1,5 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { desktop } = require('./desktop.cjs');
 
 async function run({ evaluate, wait, insertText, click, reload }) {
@@ -12,6 +14,15 @@ async function run({ evaluate, wait, insertText, click, reload }) {
   await wait('la barra de actividad', '!!document.querySelector("[title=Extensiones]")');
   await evaluate('document.querySelector("[title=Extensiones]").click()');
   await wait('el inventario', rows + ' === 3');
+  await click('Recomendadas');
+  const aside = 'document.querySelector("aside").innerText';
+  await wait('las recomendaciones', aside + '.includes("forge-tests.workbench") && ' + aside + '.includes(".prettierrc")');
+  assert.ok(!await evaluate(aside + '.includes("dbaeumer.vscode-eslint")'));
+  await click('Ocultar esbenp.prettier-vscode');
+  await wait('el filtro del perfil', aside + '.includes("Mostrar ocultas (1)")');
+  await click('Abrir instalada forge-tests.workbench');
+  await wait('la ficha local', article + '?.includes("VSIX local")');
+  await click('Instaladas');
   await click('Administrar perfiles');
   const name = 'document.querySelector("dialog input[aria-label=\'Nombre del perfil\']")';
   await wait('los perfiles', 'document.querySelector("dialog")?.innerText.includes("Predeterminado")');
@@ -79,9 +90,26 @@ async function run({ evaluate, wait, insertText, click, reload }) {
   assert.ok(await evaluate('electronAPI.ext.updates.snapshot().then(s => s.mode === "notify" && s.paused)'));
   await click('Temas e iconos');
   await wait('el tema al recargar', theme + '?.getAttribute("aria-pressed") === "true"');
+  await click('Recomendadas');
+  await wait('la exclusión guardada', aside + '.includes("Mostrar ocultas (1)")');
+  await evaluate('document.querySelector("section[aria-label^=Recomendaciones] input").click()');
+  await click('Mostrar esbenp.prettier-vscode');
+  await click('Consultar en Open VSX esbenp.prettier-vscode');
+  await wait('la ficha pública sin red', article + '?.includes("esbenp.prettier-vscode") && ' + article + '?.includes("Reintentar")');
+  await evaluate('electronAPI.ext.revokeWorkspaceTrust()');
+  await wait('el modo restringido', aside + '.includes("cuando la carpeta es de confianza")');
+  assert.ok(await evaluate('electronAPI.ext.trustStatus().then(s => electronAPI.ext.recommendations(s.workspace).then(() => false, () => true))'));
+  console.log('Recomendaciones locales, exclusiones y restricción por confianza OK');
   console.log('Traducción, texto predeterminado e identidad de tema al recargar OK');
   console.log('Filtros, habilitación, acciones locales y recuperación sin red OK');
 }
 
-desktop({ fixtures: ['status', 'workbench', 'localized'], setup() {}, run })
+desktop({ fixtures: ['status', 'workbench', 'localized'], setup(workspace) {
+  fs.mkdirSync(path.join(workspace, '.vscode'));
+  fs.writeFileSync(path.join(workspace, '.vscode/extensions.json'), JSON.stringify({
+    recommendations: ['forge-tests.workbench'], unwantedRecommendations: ['dbaeumer.vscode-eslint'],
+  }));
+  fs.writeFileSync(path.join(workspace, '.prettierrc'), '{}');
+  fs.writeFileSync(path.join(workspace, 'eslint.config.js'), 'throw Error()');
+}, run })
   .catch(error => { console.error(error); process.exitCode = 1; });

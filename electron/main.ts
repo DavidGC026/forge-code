@@ -3,6 +3,7 @@ import { loadConfig, saveConfig } from './config';
 import { confirmSsh } from './extensions/ipc/ssh-approval';
 import { sshTarget, buildRemoteWorkspaceUri, parseRemoteWorkspaceUri } from './extensions/domain/ssh-workspace';
 import { createRemoteFileSystemObserver } from './extensions/infrastructure/remote-file-system-observer';
+import { registerRecommendations } from './extensions/ipc/recommendations';
 import { registerProfiles } from './profiles/ipc';
 import { saveDocument, saveRemoteDocument } from './document-save';
 import { app, BrowserWindow, protocol, ipcMain, dialog, nativeImage, clipboard, screen, shell } from 'electron';
@@ -1788,6 +1789,7 @@ ipcMain.handle('ext:installVsix', async () => {
   return result;
 });
 
+registerRecommendations(visibleWorkspace, getWorkspaceTrustStatus);
 ipcMain.handle('ext:versions', (_event, id: string) => catalogVersions(id));
 
 ipcMain.handle('ext:installFromOpenVsx', async (_event, extensionId: string, choice?: import('./extensions/domain/catalog').CatalogChoice) => {

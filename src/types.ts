@@ -444,7 +444,7 @@ export interface WorkspaceTrustStatus {
   state: 'trusted' | 'restricted';
   /** False while the user has never decided for this workspace. */
   decided: boolean;
-  /** Remote workspaces stay restricted and cannot be granted trust yet. */
+  /** SSH trust is granted for the current session only. */
   remote: boolean;
   canGrant: boolean;
 }
@@ -945,6 +945,7 @@ export interface ElectronAPI {
     /** Downloads and installs `publisher.name` from open-vsx.org. */
     versions: (id: string) => Promise<CatalogVersion[]>;
     installFromOpenVsx: (extensionId: string, choice?: CatalogChoice) => Promise<InstalledExtension>;
+    recommendations: (workspace: string) => Promise<import('../electron/extensions/domain/recommendations').Recommendations>;
     searchOpenVsx: (query: string, size?: number, offset?: number) => Promise<MarketplaceSearchResult>;
     /** Full metadata + README for the extension-detail tab. */
     detail: (extensionId: string, version?: string) => Promise<MarketplaceExtensionDetail>;

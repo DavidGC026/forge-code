@@ -2,7 +2,7 @@ import type { InstalledExtension, MarketplaceExtension } from '../types';
 
 export const filters = {
   installed: 'Instaladas', enabled: 'Habilitadas', disabled: 'Deshabilitadas',
-  updates: 'Actualizaciones', builtin: 'Integradas', market: 'Open VSX',
+  updates: 'Actualizaciones', recommended: 'Recomendadas', builtin: 'Integradas', market: 'Open VSX',
 } as const;
 
 export type ExtensionFilter = keyof typeof filters;
@@ -44,4 +44,11 @@ export function extensionCard(input: InstalledExtension | MarketplaceExtension):
     downloadCount: 0, reviewCount: 0, iconUrl: null, averageRating: null,
     verified: false, deprecated: false, lastUpdated: null,
   };
+}
+
+export function packageCard(id: string): MarketplaceExtension {
+  const dot = id.lastIndexOf('.');
+  const name = id.slice(dot + 1);
+  return { id, name, displayName: name, namespace: id.slice(0, dot), description: '', version: '',
+    iconUrl: null, downloadCount: 0, averageRating: null, reviewCount: 0, verified: false, deprecated: false, lastUpdated: null };
 }

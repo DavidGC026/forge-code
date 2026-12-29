@@ -226,3 +226,18 @@ prueba de cambio entre ventanas comprobó el título y la persistencia de
 valores distintos de `localStorage`. Los perfiles separan preferencias
 de un mismo usuario del sistema. Comparten acceso a los archivos del
 equipo y al servicio de llavero. No se importan ni eliminan perfiles.
+
+## M10.10 · Recomendaciones de proyecto
+
+El filtro `@recommended` muestra los motivos de cada sugerencia y permite
+ocultarla en el perfil. Lee dos archivos JSONC opcionales de hasta 64 KiB
+y comprueba nombres conocidos de configuración de Prettier y ESLint. Se
+deduplican los identificadores y se aplican todas las exclusiones antes de
+limitar el resultado a 100. No se recorre el árbol ni se ejecutan scripts
+del proyecto. Una solicitud debe corresponder a la ventana y a la carpeta
+local de confianza antes y después de la lectura.
+
+Se comprobaron enlaces, documentos demasiado grandes o dañados, exclusiones
+y mayúsculas. La prueba de escritorio sin red cubre la apertura local,
+ocultar y restaurar tras recargar, consulta explícita de una ficha pública
+y revocación de la confianza. No hay lectura de espacios multirraíz ni SSH.

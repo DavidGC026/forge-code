@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
-import { ChevronDown, FileArchive, Filter, Loader2, Palette, RefreshCw, Search, UserCircle, X } from 'lucide-react';
+import { ChevronDown, FileArchive, Filter, Lightbulb, Loader2, Palette, RefreshCw, Search, UserCircle, X } from 'lucide-react';
 import { useStore } from '../store';
 import { filters, parseSearch, type ExtensionFilter } from '../extensions/extensionSearch';
 import { showProfiles } from './Extensions/Profiles';
 import { tool } from './Extensions/ExtensionIcon';
 import { BuiltinList, InstalledList } from './Extensions/InstalledList';
 import { UpdateOptions } from './Extensions/Updates';
+import Recommendations from './Extensions/Recommendations';
 import MarketplaceList from './Extensions/MarketplaceList';
 import ThemePicker from './Extensions/ThemePicker';
 import WorkspaceTrustBanner from './WorkspaceTrustBanner';
@@ -26,6 +27,7 @@ export default function ExtensionsPanel() {
   const scroll = useRef<HTMLDivElement>(null);
   const { filter, query } = parseSearch(search, scope);
   const pending = Object.keys(updates).length;
+  const recommended = filter === 'recommended';
   const market = filter === 'market';
   const choose = (value: ExtensionFilter, keep = true) => {
     const tag = value === 'market' || value === 'installed' ? '' : '@' + value + ' ';
@@ -77,11 +79,13 @@ export default function ExtensionsPanel() {
         </label>
       </div>
       <div className="flex items-center gap-2 flex-wrap">
-        <button className={tab(!market && !themes)} onClick={() => choose('installed')}
-          aria-pressed={!market && !themes} aria-label="Instaladas">Instaladas
+        <button className={tab(!market && !themes && !recommended)} onClick={() => choose('installed')}
+          aria-pressed={!market && !themes && !recommended} aria-label="Instaladas">Instaladas
           <span className="ml-1 text-forge-text-dim">{total}</span>
         </button>
         <button className={tab(market && !themes)} aria-pressed={market && !themes} onClick={() => choose('market')}>Open VSX</button>
+        <button className={tab(recommended && !themes)} aria-label="Recomendadas" title="Recomendadas por el proyecto"
+          aria-pressed={recommended && !themes} onClick={() => choose('recommended')}><Lightbulb size={13}/></button>
         {pending > 0 && filter !== 'updates' && <button onClick={() => choose('updates', false)}
           aria-label={'Ver ' + pending + ' actualizaciones'} title="Actualizaciones disponibles"
           className="ml-auto text-[10px] px-1.5 rounded bg-forge-accent/15 text-rose-300">{pending}</button>}
@@ -97,7 +101,8 @@ export default function ExtensionsPanel() {
         <span>{filters[filter]}</span>
         <button className={tool} title="Quitar filtro" aria-label="Quitar filtro" onClick={() => choose('installed')}><X size={12}/></button>
       </div>}
-      {themes ? <ThemePicker/> : market ? <MarketplaceList query={query}/> : filter === 'builtin' ? <BuiltinList query={query}/> :
+      {themes ? <ThemePicker/> : market ? <MarketplaceList query={query}/> :
+        recommended ? <Recommendations query={query}/> : filter === 'builtin' ? <BuiltinList query={query}/> :
         <>
           {filter === 'updates' && <UpdateOptions/>}
           <InstalledList filter={filter} query={query} discover={() => choose('market')}/>

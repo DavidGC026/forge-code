@@ -375,7 +375,7 @@ Trabajo:
 - [Perfiles locales, actualizaciones configurables y canales](./extensions-marketplace.md).
 - Compatibility dashboard por extensión y API faltante.
 - Runtime status, activation time, logs, crash history y export diagnostic.
-- Recommendations, extension packs y workspace recommendations.
+- [Recomendaciones de proyecto y paquetes de extensiones](./extensions-marketplace.md).
 - [Filtros locales y ficha sin red](./extensions-phase10-progress.md) con `@installed`, `@enabled`, `@disabled`, `@updates`, `@builtin`.
 - [Verificación de descargas, validación de ZIP y recuperación de la instalación](./extensions-phase10-progress.md).
 - Matriz CI por SO, arquitectura, local/remoto y versión de API objetivo.

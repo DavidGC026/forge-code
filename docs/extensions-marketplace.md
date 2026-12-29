@@ -29,6 +29,7 @@ también permite elegir estos grupos.
 | `@enabled` | Habilitadas, incluso si necesitan confianza para activarse |
 | `@disabled` | Deshabilitadas |
 | `@updates` | Actualizaciones, preferencias, avisos y descargas pendientes |
+| `@recommended` | Sugerencias del proyecto y su origen |
 | `@builtin` | Tema y formateador incluidos con Forge |
 | `@market` | Consulta pública en Open VSX |
 
@@ -42,6 +43,29 @@ El icono de paleta abre los temas de color, archivos y acciones. Cuando una
 extensión ha registrado un formateador puedes elegirlo en la ficha o en
 **Preferencias**. Los accesos a agentes de terminal se identifican por el
 comando que se va a lanzar. Consulta [IA y agentes](./ai-and-agents.md).
+
+## Recomendar extensiones al equipo
+
+En una carpeta local de confianza, pulsa la bombilla o usa `@recommended`.
+La lista muestra las recomendaciones de `.vscode/extensions.json` y
+`.forge/extensions.json`. Ambos admiten comentarios y comas finales.
+
+```json
+{
+  "recommendations": ["esbenp.prettier-vscode"],
+  "unwantedRecommendations": ["dbaeumer.vscode-eslint"]
+}
+```
+
+Forge también reconoce archivos de configuración de Prettier y ESLint en
+la raíz sin ejecutarlos. Las exclusiones de cualquiera de los dos archivos
+tienen prioridad. Para ocultar una sugerencia solo en tu perfil usa el
+botón del ojo. **Mostrar ocultas** permite recuperarla. Después de editar
+el proyecto usa **Volver a leer recomendaciones**.
+
+Las extensiones instaladas abren su ficha local. El enlace **Ver en Open VSX**
+consulta el identificador elegido. La lista se prepara sin enviar datos a la
+tienda y sin instalar paquetes.
 
 ## Instalar
 

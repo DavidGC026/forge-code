@@ -27,6 +27,7 @@ El motor declarativo cerró en el Milestone 2.
 | Área | Estado | Observaciones |
 | --- | --- | --- |
 | Perfiles | `partial` | Apertura desde la interfaz y CLI. Inventario, ajustes y confianza por perfil. Sin importación, sincronización entre equipos ni eliminación |
+| Recomendaciones | `partial` | `@recommended`, listas de la carpeta local de confianza, exclusiones, configuración de ESLint y Prettier y ocultación por perfil. Sin espacios multirraíz ni SSH |
 | Open VSX search/detail | `partial` | [Búsqueda paginada y ficha por versión](./extensions-phase10-progress.md). Filtros locales, plataforma, API de destino y documentación. Se acota el historial consultado y el README |
 | Instalación Open VSX | `compatible` | Control de versión, identidad y procedencia. Verificación de SHA-256 y firma del archivo cuando se publican. Dependencias declaradas en el registro y el VSIX antes de activar. Paquetes opcionales por separado |
 | VSIX local | `partial` | [Validación de ZIP](./extensions-phase10-progress.md), rutas y cuotas antes de extraer. SHA-256 local. Sin origen de catálogo ni instalación automática de dependencias |

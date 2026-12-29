@@ -76,6 +76,11 @@ con una lista de selección y validación de texto en el editor empaquetado. Con
 [matriz de compatibilidad](./docs/extensions-compatibility.md) antes de
 instalar una extensión.
 
+Abre **Archivo → Perfiles** para crear un perfil local o usa
+`--profile "Trabajo"` al iniciar Forge. En **Extensiones**, usa
+`@recommended` para ver las sugerencias del proyecto y `@updates` para
+configurar las comprobaciones. Consulta la [guía de la tienda](./docs/extensions-marketplace.md).
+
 Documentación: [docs/README.md](./docs/README.md). Identidad, rutas y
 compatibilidad de datos: [brand-and-rename.md](./docs/brand-and-rename.md).
 
