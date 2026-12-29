@@ -30,16 +30,14 @@ import type { EntryPointResolverDeps, ModuleSystemLike } from './module-loader';
 import { createExtensionContext, disposeSubscriptions } from './extension-context';
 import type { ExtensionContext, MementoStore } from './extension-context';
 import { createVscodeApi } from './vscode-api/facade';
-import { createFileSystemApi } from './vscode-api/workspace-fs';
+import { createWorkspaceApi } from './vscode-api/workspace';
 import { asExtension, currentExtension } from './owner';
 import { LanguageProviders } from './language-providers';
 import { HostDiagnostics } from './vscode-api/diagnostics';
 import { HostWindowUi } from './vscode-api/window-ui';
 import type { UiHostEvent } from '../extensions/domain/workbench-ui';
-import { HostWorkspaceFiles } from './vscode-api/workspace-files';
-import { resourcePath, resourceUri } from './vscode-api/resource-uri';
+import { resourcePath } from './vscode-api/resource-uri';
 import type { WorkspaceFileEvent } from '../extensions/domain/workspace-glob';
-import { WorkspaceEdit, TextEditorEdit, serializeEdit } from './vscode-api/workspace-edit';
 import { Uri } from './vscode-api/primitives';
 import { DocumentRegistry } from './document-registry';
 import { EditorRegistry } from './editor-registry';
@@ -83,6 +81,8 @@ export interface ExtensionRuntimeOptions {
    *  synchronously because `workspace.getConfiguration(...).get()` is
    *  synchronous in VS Code and extensions rely on that. */
   configuration?: () => Record<string, unknown>;
+  scopes?: () => Record<string, unknown>;
+  trusted?: boolean;
   /** Documents open in the workbench when this generation started. */
   documents?: TextDocumentState[];
   /** Editors open then, and which one had focus. */
@@ -106,7 +106,7 @@ export class ExtensionRuntime {
   private readonly apis = new Map<string, unknown>();
   private readonly commands: HostCommandRegistry;
   private readonly windows = new Map<string, HostWindowUi>();
-  private readonly workspaceFiles = new Map<string, HostWorkspaceFiles>();
+  private readonly workspaces = new Map<string, ReturnType<typeof createWorkspaceApi>>();
   /** Shared: a document is the same object for every extension, exactly as
    *  it is the same file. */
   readonly documents: DocumentRegistry;
@@ -183,8 +183,8 @@ export class ExtensionRuntime {
     for (const ui of this.windows.values()) void ui.dispose();
     this.windows.clear();
     this.providers.release();
-    for (const files of this.workspaceFiles.values()) void files.dispose();
-    this.workspaceFiles.clear();
+    for (const workspace of this.workspaces.values()) void workspace.dispose();
+    this.workspaces.clear();
     this.uninstallHook?.();
     this.loaded.clear();
     this.apis.clear();
@@ -285,7 +285,7 @@ export class ExtensionRuntime {
       });
       entry.context = context;
       this.windows.get(descriptor.id)?.resume();
-      this.workspaceFiles.get(descriptor.id)?.resume();
+      this.workspaces.get(descriptor.id)?.resume();
 
       const module = this.options.loadModule(resolution.entryPoint) as LoadedExtension['module'];
       entry.module = module ?? null;
@@ -374,8 +374,8 @@ export class ExtensionRuntime {
     for (const id of [...this.loaded.keys()]) {
       await this.deactivate(id);
     }
-    for (const id of [...this.workspaceFiles.keys()]) await this.disposeExtensionResources(id);
-    this.workspaceFiles.clear();
+    for (const id of [...this.workspaces.keys()]) await this.disposeExtensionResources(id);
+    this.workspaces.clear();
     for (const ui of this.windows.values()) await ui.dispose();
     this.windows.clear();
     this.uninstallHook?.();
@@ -547,164 +547,14 @@ export class ExtensionRuntime {
     };
   }
 
-  /**
-   * `workspace.getConfiguration`. Served from a snapshot main keeps in step,
-   * not from a round-trip: VS Code's `get()` is synchronous and extensions
-   * call it inside `activate()` and inside event handlers, where returning a
-   * promise would break them.
-   */
-  private workspaceApiFor(extensionId: string): Record<string, unknown> {
-    const files = new HostWorkspaceFiles({
-      request: (operation, payload) => {
-        if (!this.options.request) return Promise.reject(new RpcError('HOST_UNAVAILABLE', 'El host no tiene conexión con Forge.'));
-        return this.options.request(`workspace.files.${operation}`, payload, extensionId);
-      },
-      warn: (message) => this.options.log('warn', message, extensionId),
-    });
-    this.workspaceFiles.set(extensionId, files);
-    const snapshot = () => this.options.configuration?.() ?? {};
-    const registry = this.documents;
-    const workspacePath = this.options.workspacePath;
-    const folderUri = workspacePath ? resourceUri(workspacePath) : null;
-    const folders = folderUri
-      ? [{ uri: folderUri, name: basenameOf(workspacePath as string), index: 0 }]
-      : undefined;
+  private workspaceApiFor(extensionId: string) {
+    const workspace = createWorkspaceApi(this.options, this.documents, extensionId);
+    this.workspaces.set(extensionId, workspace);
+    return workspace.api;
+  }
 
-    return {
-      createFileSystemWatcher: files.createFileSystemWatcher,
-      findFiles: files.findFiles,
-      // Documents are workbench state, shared by every extension; what is
-      // per-extension is only the subscription, which its `deactivate`
-      // disposes along with the rest of `context.subscriptions`.
-      get textDocuments() {
-        return registry.textDocuments;
-      },
-      onDidOpenTextDocument: registry.onDidOpenTextDocument,
-      onDidChangeTextDocument: registry.onDidChangeTextDocument,
-      onDidSaveTextDocument: registry.onDidSaveTextDocument,
-      onDidCloseTextDocument: registry.onDidCloseTextDocument,
-      saveAll: async (includeUntitled = false) => {
-        for (const document of registry.textDocuments) {
-          if (!document.isDirty || (document.isUntitled && !includeUntitled)) continue;
-          if (!await asExtension(extensionId, () => document.save())) return false;
-        }
-        return true;
-      },
-
-      openTextDocument: async (target: { fsPath?: string } | string) => {
-        const uri = typeof target === 'string' ? target
-          : target instanceof Uri ? resourcePath(target) : target?.fsPath ?? '';
-        if (!uri) {
-          throw new RpcError('INVALID_PAYLOAD', 'openTextDocument requiere una ruta.');
-        }
-        const known = registry.get(uri);
-        if (known) return known;
-        if (!this.options.request) {
-          this.options.reportUnsupportedApi('workspace.openTextDocument', extensionId);
-          throw new RpcError(
-            'UNSUPPORTED_API',
-            'El host no puede abrir documentos sin conexión con Forge.',
-          );
-        }
-        // Not open in the workbench: main reads it from disk. No tab is
-        // opened — an extension must not reorder the user's editor.
-        const answer = await this.options.request(
-          'documents.open',
-          { uri },
-          extensionId,
-        ) as TextDocumentState | null;
-        if (!answer) {
-          throw new RpcError('INVALID_PAYLOAD', `No se pudo abrir "${uri}".`);
-        }
-        return registry.adopt(answer);
-      },
-
-      applyEdit: async (edit: WorkspaceEdit) => {
-        if (!(edit instanceof WorkspaceEdit)) {
-          throw new RpcError('INVALID_PAYLOAD', 'applyEdit requiere un WorkspaceEdit.');
-        }
-        if (edit.size === 0) return true;
-        if (!this.options.request) {
-          this.options.reportUnsupportedApi('workspace.applyEdit', extensionId);
-          throw new RpcError(
-            'UNSUPPORTED_API',
-            'El host no puede aplicar ediciones sin conexión con Forge.',
-          );
-        }
-        // The version travels with each file: it is what lets main refuse an
-        // edit computed against text the user has since changed.
-        const payload = edit.serialize(
-          (uri) => registry.get(uri)?.version ?? null,
-        );
-        const answer = await this.options.request('workspace.applyEdit', payload, extensionId) as
-          { applied?: unknown; reason?: unknown } | null;
-        if (answer?.applied !== true && typeof answer?.reason === 'string') {
-          this.options.log('info', `edición rechazada: ${answer.reason}`, extensionId);
-        }
-        return answer?.applied === true;
-      },
-
-      fs: createFileSystemApi((operation, payload) => {
-        if (!this.options.request) {
-          this.options.reportUnsupportedApi(`workspace.fs.${operation}`, extensionId);
-          throw new RpcError(
-            'UNSUPPORTED_API',
-            'El host no puede acceder al sistema de archivos sin conexión con Forge.',
-          );
-        }
-        return this.options.request(`workspace.fs.${operation}`, payload, extensionId);
-      }),
-
-      // A single folder: Forge opens one at a time. Reporting an array of
-      // one (instead of pretending multi-root works) is what keeps an
-      // extension iterating over folders correct today and correct later.
-      workspaceFolders: folders,
-      name: workspacePath ? basenameOf(workspacePath) : undefined,
-      workspaceFile: undefined,
-
-      getWorkspaceFolder: (uri: { fsPath?: string } | string) => {
-        if (!folders || !folderUri) return undefined;
-        const target = typeof uri === 'string' ? uri : uri instanceof Uri ? resourcePath(uri) : uri?.fsPath ?? '';
-        return target && isInsidePath(workspacePath as string, target) ? folders[0] : undefined;
-      },
-
-      asRelativePath: (
-        pathOrUri: { fsPath?: string } | string,
-        includeWorkspaceFolder?: boolean,
-      ) => {
-        const target = typeof pathOrUri === 'string' ? pathOrUri : pathOrUri instanceof Uri ? resourcePath(pathOrUri) : pathOrUri?.fsPath ?? '';
-        if (!workspacePath || !isInsidePath(workspacePath, target)) return target;
-        const relative = target.slice(workspacePath.length).replace(/^[\\/]+/, '');
-        return includeWorkspaceFolder
-          ? `${basenameOf(workspacePath)}/${relative}`
-          : relative;
-      },
-      getConfiguration: (section?: string) => {
-        const prefix = section ? `${section}.` : '';
-        const resolve = (key: string): unknown => snapshot()[`${prefix}${key}`];
-        return {
-          get: (key: string, defaultValue?: unknown) => {
-            const value = resolve(key);
-            return value === undefined ? defaultValue : value;
-          },
-          has: (key: string) => resolve(key) !== undefined,
-          inspect: (key: string) => {
-            const value = resolve(key);
-            // Forge resolves precedence in main and ships the effective
-            // value; claiming to know which scope it came from would be a
-            // guess, so only the resolved one is reported.
-            return value === undefined ? undefined : { key: `${prefix}${key}`, globalValue: value };
-          },
-          update: async () => {
-            this.options.reportUnsupportedApi('workspace.getConfiguration().update', extensionId);
-            throw new RpcError(
-              'UNSUPPORTED_API',
-              'Escribir configuración desde una extensión todavía no está soportado.',
-            );
-          },
-        };
-      },
-    };
+  acceptConfiguration(keys: string[]) {
+    for (const workspace of this.workspaces.values()) workspace.settings.changed(keys);
   }
 
   private resultFor(entry: LoadedExtension, durationMs: number): ExtensionActivationResult {
@@ -719,37 +569,18 @@ export class ExtensionRuntime {
   }
 
   acceptWorkspaceFileEvent(owner: string, event: WorkspaceFileEvent): void {
-    this.workspaceFiles.get(owner)?.accept(event);
+    this.workspaces.get(owner)?.files.accept(event);
   }
 
   private async disposeExtensionResources(owner: string): Promise<void> {
     this.providers.release(owner);
     this.diagnostics.release(owner);
     await this.windows.get(owner)?.dispose();
-    const files = this.workspaceFiles.get(owner);
-    if (!files) return;
-    await files.dispose();
+    await this.workspaces.get(owner)?.dispose();
   }
 }
 
 function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
-}
-
-/** Last segment of a path, without pulling `path` into this module: the
- *  host may be reasoning about a remote URI, where the platform separator
- *  is not the right question. */
-function basenameOf(target: string): string {
-  const cleaned = target.replace(/[\\/]+$/, '');
-  const index = Math.max(cleaned.lastIndexOf('/'), cleaned.lastIndexOf('\\'));
-  return index === -1 ? cleaned : cleaned.slice(index + 1);
-}
-
-/** String containment with a separator boundary, mirroring the policy main
- *  applies (`domain/file-access.ts`). */
-function isInsidePath(parent: string, target: string): boolean {
-  const base = parent.replace(/\\/g, '/').replace(/\/+$/, '');
-  const candidate = target.replace(/\\/g, '/');
-  return candidate === base || candidate.startsWith(`${base}/`);
 }

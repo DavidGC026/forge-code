@@ -117,8 +117,8 @@ export class ConfigurationService {
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, { ownerId, schema }]) => {
         const overrideValue = overrides.has(key) ? overrides.get(key) : undefined;
-        const userValue = key in userValues ? userValues[key] : undefined;
-        const workspaceValue = key in workspaceValues ? workspaceValues[key] : undefined;
+        const userValue = Object.prototype.hasOwnProperty.call(userValues, key) ? userValues[key] : undefined;
+        const workspaceValue = Object.prototype.hasOwnProperty.call(workspaceValues, key) ? workspaceValues[key] : undefined;
         const [effectiveValue, effectiveSource]: [unknown, ConfigurationValueSource] =
           workspaceValue !== undefined
             ? [workspaceValue, 'workspace']
@@ -161,6 +161,9 @@ export class ConfigurationService {
    */
   setValue(key: string, value: unknown, scope: WritableConfigurationScope): void {
     if (!key.trim()) throw new ConfigurationValueError('La clave del setting está vacía.');
+    if (key.split('.').some(part => ['__proto__', 'prototype', 'constructor'].includes(part))) {
+      throw new ConfigurationValueError('Clave de configuración no permitida.');
+    }
     if (value !== undefined) {
       const declared = this.inspectAll().find((entry) => entry.key === key);
       if (declared && !matchesType(value, declared.type)) {

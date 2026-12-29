@@ -40,7 +40,7 @@ El motor declarativo cerró en el Milestone 2.
 | Recursos declarativos | `partial` | Readers aislados, path traversal y symlinks bloqueados en extract; falta validación de corpus público |
 | Analyzer | `partial` | Nivel `none` / `partial` / `full` + blockers tipados por carga real; sin evidencia runtime |
 | Grammars | `declarative` | TextMate real (vscode-textmate + oniguruma WASM) con estado multi-línea e inyecciones |
-| Configuration | `partial` | Scopes default < override < user < workspace, validación y settings UI; las extensiones la leen desde el host (snapshot en step), escribirla desde una extensión aún no |
+| Configuration | `partial` | Valores de fábrica, ajustes del usuario y de la carpeta, `inspect` y `onDidChangeConfiguration`. Una extensión puede escribir sus propios ajustes declarados en carpetas de confianza. Sin ámbitos por lenguaje |
 | Commands | `partial` | `registerCommand`/`executeCommand`/`getCommands` ejecutan en el host desde la paleta, el menú del editor y keybindings; los comandos del propio workbench aún no son invocables desde una extensión |
 | Keybindings | `declarative` | Chords single-stroke por plataforma, gated por `when`, tras los atajos nativos |
 | Menus | `declarative` | `explorer/context` y `editor/context` con `when` y grupos de VS Code |
@@ -59,7 +59,7 @@ El motor declarativo cerró en el Milestone 2.
 | Salida, selección y entrada | `partial` | Canales normales y de registro en Salida, selección simple y múltiple, separadores, `validateInput` y cancelación. Listas de hasta 2500 opciones y canales de 128 Ki caracteres. Sin los constructores persistentes `createQuickPick` y `createInputBox` |
 | Progreso y portapapeles | `partial` | `window.withProgress` muestra una notificación cancelable independientemente de la ubicación pedida. `env.clipboard` lee o escribe texto con confianza y permiso explícito por operación |
 | Almacenamiento | `partial` | `globalState` y `workspaceState` locales. `context.secrets` cifra con el llavero del sistema en carpetas de confianza y comunica cambios locales. Verificado en GNOME. Sin sincronización entre máquinas |
-| VS Code API | `partial` | Facade por extensión con primitivas (`Disposable`, `EventEmitter`, `Uri`, cancelación), enums, `commands`, `window.show*Message`, `workspace.getConfiguration` (snapshot síncrono, sólo lectura) y `ExtensionContext`; el resto lanza `UnsupportedApiError` y se reporta para el análisis de compatibilidad |
+| VS Code API | `partial` | Facade por extensión con primitivas (`Disposable`, `EventEmitter`, `Uri`, cancelación), enums, `commands`, `window.show*Message`, `workspace.getConfiguration` y `workspace.isTrusted` y `ExtensionContext`; el resto lanza `UnsupportedApiError` y se reporta para el análisis de compatibilidad |
 | LSP/DAP/tasks/testing | `unsupported` | Forge tiene LSP/Git/terminal nativos, aún sin bridge de extensiones |
 | Views/webviews/notebooks | `unsupported` | Sin workbench contribution hosts |
 | Remote extension host | `unsupported` | Remote SSH no ejecuta extensiones junto al workspace |

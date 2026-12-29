@@ -33,6 +33,7 @@ import { ExtensionRuntime } from './extension-runtime';
 import type { ExtensionRuntimeOptions } from './extension-runtime';
 import type { ModuleSystemLike } from './module-loader';
 import type { CommandBridge } from './host-commands';
+import { changedSettings } from './vscode-api/configuration';
 import { createFsMementoStore } from './fs-memento-store';
 
 /** Message main sends to hand over the channel (mirrors the launcher). */
@@ -54,6 +55,8 @@ export interface BootstrapResponderOptions {
 }
 
 export interface RuntimeFactoryInput {
+  trusted: boolean;
+  scopes: () => Record<string, unknown>;
   apiVersion: string;
   workspacePath: string | null;
   documents: NonNullable<ExtensionRuntimeOptions['documents']>;
@@ -102,6 +105,8 @@ function createDefaultRuntime(input: RuntimeFactoryInput): ExtensionRuntime {
     reportUnsupportedApi: input.reportUnsupportedApi,
     commandBridge: input.commandBridge,
     request: input.request,
+    trusted: input.trusted,
+    scopes: input.scopes,
     configuration: input.configuration,
   });
 }
@@ -123,6 +128,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
   // Effective configuration, as main resolved it. Kept here (not fetched per
   // read) because `workspace.getConfiguration(...).get()` is synchronous.
   let configuration: Record<string, unknown> = {};
+  let scopes: Record<string, unknown> = {};
 
   // The host's own outbound requests (`window.showMessage`, …). Ids are
   // per sender, so they may collide with main's; there is no ambiguity
@@ -256,7 +262,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
         case 'lifecycle.initialize': {
           const payload = message.payload as
             | { protocol?: unknown; apiVersion?: unknown; extensions?: unknown;
-                workspace?: unknown; configuration?: unknown; documents?: unknown;
+                workspace?: unknown; configuration?: unknown; scopes?: unknown; trust?: unknown; documents?: unknown;
                 editors?: unknown }
             | null;
           if (!payload || typeof payload !== 'object'
@@ -270,6 +276,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
           generation = message.gen;
           const workspacePath = typeof payload.workspace === 'string' ? payload.workspace : null;
           configuration = plainRecord(payload.configuration);
+          scopes = plainRecord(payload.scopes);
           const descriptors = descriptorsFrom(payload.extensions, warn);
           const documents = Array.isArray(payload.documents)
             ? payload.documents
@@ -301,6 +308,8 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
             },
             request: (method, payload, extensionId) => hostRequest(method, payload, extensionId),
             configuration: () => configuration,
+            scopes: () => scopes,
+            trusted: payload.trust === true,
             documents,
             editors: {
               editors: Array.isArray((payload as { editors?: { editors?: unknown } }).editors?.editors)
@@ -418,8 +427,13 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
         case 'configuration.update': {
           // Main owns precedence (default < override < user < workspace) and
           // ships the resolved values; the host never merges scopes itself.
-          const payload = message.payload as { values?: unknown } | null;
-          configuration = plainRecord(payload?.values);
+          const payload = message.payload as { values?: unknown; scopes?: unknown } | null;
+          const values = plainRecord(payload?.values);
+          const details = plainRecord(payload?.scopes);
+          const keys = [...new Set([...changedSettings(configuration, values), ...changedSettings(scopes, details)])];
+          configuration = values;
+          scopes = details;
+          requireRuntime().acceptConfiguration(keys);
           return reply(message, 'response', { ok: true, keys: Object.keys(configuration).length });
         }
         case 'commands.execute': {

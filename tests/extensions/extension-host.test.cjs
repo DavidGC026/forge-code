@@ -493,6 +493,8 @@ function createLoadingResponder() {
       commandBridge: input.commandBridge,
       request: input.request,
       configuration: input.configuration,
+      trusted: input.trusted,
+      scopes: input.scopes,
       documents: input.documents,
       editors: input.editors,
     }),
@@ -1383,4 +1385,26 @@ test('a refactor across two files applies whole, and a stale version rejects it 
 
   assert.equal(stale.applied, false);
   assert.match(stale.reason, /cambió mientras/);
+});
+
+test('bootstrap dispatches configuration events after installing the new snapshot and trust', async t => {
+  const host = createLoadingResponder();
+  await host.request('lifecycle.initialize', {
+    protocol: 1, apiVersion: '1.85.0', extensions: [hostDescriptor('healthy')],
+    workspace: '/work', trust: true, configuration: { 'a.n': 1 },
+  });
+  t.after(() => host.request('lifecycle.shutdown', {}));
+  await host.request('lifecycle.activate', { id: 'forge-tests.healthy' });
+  const api = require('node:module')._load('vscode',
+    { filename: path.join(hostDescriptor('healthy').dir, 'out', 'extension.js') }, false);
+  const calls = [];
+  assert.equal(api.workspace.isTrusted, true);
+  api.workspace.onDidChangeConfiguration(change => {
+    const cfg = api.workspace.getConfiguration('a');
+    calls.push([change.affectsConfiguration('a'), cfg.n, cfg.inspect('n').workspaceValue]);
+  });
+  const next = { values: { 'a.n': 2 }, scopes: { 'a.n': { workspaceValue: 2 } } };
+  await host.request('configuration.update', next);
+  await host.request('configuration.update', next);
+  assert.deepEqual(calls, [[true, 2, 2]]);
 });

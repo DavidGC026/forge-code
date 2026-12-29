@@ -93,6 +93,7 @@ import {
   CheckExtensionUpdates,
   type ExtensionUpdateInfo,
 } from './extensions/application/check-extension-updates';
+import { hostSettings, writeHostSetting } from './extensions/application/host-configuration';
 import {
   ConfigurationService,
   type ConfigurationInspection,
@@ -720,13 +721,17 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
       extensions,
       workspace: workspaceProvider(),
       trust: getWorkspaceTrustStatus().state === 'trusted',
-      configuration: effectiveConfigurationSnapshot(),
+      ...hostConfigurationSnapshot(),
       documents: openDocumentsSnapshot(),
       editors: editorLayout,
     };
   },
   onRequest: async (envelope) => {
     if (!hostSession.current) throw new RpcError('CANCELLED', 'La generación finalizó.');
+    if (envelope.method === 'configuration.write') {
+      const owner = envelope.extensionId ?? '';
+      return writeHostSetting(configurationService, getWorkspaceTrustStatus().state === 'trusted', owner, envelope.payload);
+    }
     if (envelope.method === 'languages.register') {
       return languageBridge.service.update(envelope.extensionId ?? '', envelope.payload as ProviderChange);
     }
@@ -820,14 +825,11 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
   },
 });
 
-/** Every declared setting with the value the ConfigurationService resolves,
- *  flattened by key. This is what `workspace.getConfiguration()` reads. */
-function effectiveConfigurationSnapshot(): Record<string, unknown> {
-  const snapshot: Record<string, unknown> = {};
-  for (const entry of configurationService.inspectAll()) {
-    snapshot[entry.key] = entry.effectiveValue;
-  }
-  return snapshot;
+function hostConfigurationSnapshot() {
+  const state = getWorkspaceTrustStatus().state;
+  const restricted = new Set(extensionRegistry.list().filter(record => record.enabled)
+    .flatMap(record => resolveExtensionTrust(record, state).restrictedConfigurations));
+  return hostSettings(configurationService.inspectAll(), restricted);
 }
 
 // ── Documentos ──────────────────────────────────────────────────────────
@@ -954,7 +956,7 @@ const workspaceFilesService = new WorkspaceFilesService({
   fs: extensionFileSystemPort,
   access: extensionFileSystem,
   workspace: () => workspaceProvider(),
-  configuration: effectiveConfigurationSnapshot,
+  configuration: () => hostConfigurationSnapshot().configuration,
   emit: (owner, event) => {
     if (!hostSession.current || extensionHost.state.status !== 'running') return;
     void extensionHost.request('workspace.files.changed', event, { extensionId: owner })
@@ -1169,8 +1171,9 @@ extensionHost.onEvent((event) => {
 // may not even read.
 configurationService.onDidChange(() => {
   if (!hostSession.current || extensionHost.state.status !== 'running') return;
+  const { configuration: values, scopes } = hostConfigurationSnapshot();
   void extensionHost
-    .request('configuration.update', { values: effectiveConfigurationSnapshot() })
+    .request('configuration.update', { values, scopes })
     .catch((err) => console.warn('[forge:ext-host] configuración no propagada:', err.message));
 });
 

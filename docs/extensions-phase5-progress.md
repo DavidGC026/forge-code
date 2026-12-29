@@ -63,3 +63,21 @@ teclear el punto y coma con la opción activada. El completado insertó
 la firma, el número de revisión en la ayuda, la cancelación de una consulta
 lenta al cambiar el texto y la retirada de los proveedores al deshabilitar
 la extensión.
+
+## Configuración de proveedores
+
+El host recibe la decisión de confianza y conserva el origen de cada
+preferencia. `workspace.getConfiguration('sección')` expone propiedades
+enumerables, `get`, `has`, `inspect` y `update`. Los eventos
+`onDidChangeConfiguration` se emiten después de aplicar los nuevos datos.
+`affectsConfiguration` respeta los segmentos de cada clave. Cambiar de
+carpeta o cambiar la confianza reinicia el host de la carpeta única.
+
+En modo restringido el host omite los valores de proyecto para las claves
+marcadas como restringidas. Solo se permite escribir en una carpeta de
+confianza y sobre preferencias declaradas por la propia extensión.
+El ámbito de usuario es explícito. El ámbito predeterminado es la carpeta
+abierta. Una clave sin valor borra la preferencia de ese ámbito.
+El archivo `.forge/settings.json` se reemplaza por escritura atómica.
+Forge conserva los archivos dañados y rechaza enlaces en `.forge` y
+`settings.json`. No se admiten ajustes por lenguaje ni por varias raíces.
