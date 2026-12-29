@@ -1,4 +1,5 @@
 import * as path from 'path';
+import type { RemotePermissions } from './remote-permissions';
 import type { WorkspaceTrustStore } from './ports/workspace-trust-store';
 import type { InstalledExtensionRecord } from '../domain/extension-manifest';
 import {
@@ -14,7 +15,8 @@ export interface WorkspaceTrustServiceOptions {
   store: WorkspaceTrustStore;
   /** Open workspace: local absolute path, remote URI, or null for none. */
   workspace: () => string | null;
-  /** Remote workspaces are out of scope for trust in this increment. */
+  /** Omit to keep remote workspaces permanently restricted. */
+  remote?: RemotePermissions;
   isRemote?: (workspace: string) => boolean;
   /** Decisions kept; the oldest are dropped past this bound. */
   maxDecisions?: number;
@@ -91,12 +93,13 @@ export class WorkspaceTrustService {
       };
     }
     if (this.isRemote(workspace)) {
+      const session = this.options.remote?.status(workspace);
       return {
         workspace,
-        state: 'restricted',
-        decided: false,
+        state: session?.trusted ? 'trusted' : 'restricted',
+        decided: session?.decided ?? false,
         remote: true,
-        canGrant: false,
+        canGrant: session?.canGrant ?? false,
       };
     }
 
@@ -140,9 +143,10 @@ export class WorkspaceTrustService {
       throw new WorkspaceTrustError('No hay ningún workspace abierto que marcar.');
     }
     if (this.isRemote(workspace)) {
-      throw new WorkspaceTrustError(
-        'Los workspaces remotos no pueden marcarse como confiables todavía.',
-      );
+      if (!this.options.remote?.status(workspace).canGrant)
+        throw new WorkspaceTrustError('Esta carpeta remota no admite decisiones de confianza.');
+      this.options.remote.decide(workspace, trusted);
+      return this.notifyChange();
     }
 
     const target = canonical(workspace);
@@ -158,6 +162,10 @@ export class WorkspaceTrustService {
       );
     }
 
+    return this.notifyChange();
+  }
+
+  private notifyChange() {
     const status = this.status();
     for (const listener of [...this.listeners]) {
       // A faulty subscriber must not undo a decision already persisted.
@@ -183,7 +191,7 @@ export class WorkspaceTrustService {
   private findDecision(
     target: string,
   ): { decision: WorkspaceTrustDecision; exact: boolean } | null {
-    const decisions = this.read();
+    const decisions = this.read().filter(entry => !this.isRemote(entry.workspace));
     const exact = decisions.find((decision) => canonical(decision.workspace) === target);
     if (exact) return { decision: exact, exact: true };
 

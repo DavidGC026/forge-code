@@ -1,6 +1,18 @@
 import type { EditorRevealRequest, OpenFilePathOptions } from '../contract';
 
+export function displayPath(path: string) {
+  if (!path.startsWith('ssh://')) return path;
+  try { return decodeURI(path); } catch { return path; }
+}
+
+export function resourceName(path: string) {
+  const last = path.split(/[\\/]/).filter(Boolean).pop() || path;
+  if (!path.startsWith('ssh://')) return last;
+  try { return decodeURIComponent(last); } catch { return last; }
+}
+
 export function joinPath(parent: string, name: string): string {
+  if (parent.startsWith('ssh://')) name = encodeURI(name);
   const sep = parent.includes('\\') && !parent.includes('/') ? '\\' : '/';
   return parent.endsWith(sep) ? `${parent}${name}` : `${parent}${sep}${name}`;
 }

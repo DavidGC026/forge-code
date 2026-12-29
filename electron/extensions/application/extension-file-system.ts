@@ -148,8 +148,18 @@ export class ExtensionFileSystem {
     }
     // Resolving first is what makes a symlink out of the workspace fail:
     // the string looks contained, the real path does not.
-    const real = await this.options.fs.realpath(target);
+    // Even a realpath probe must not open a new connection on behalf of
+    // an extension. Reject a foreign authority before calling the bridge.
     const rawScopes = this.options.scopesFor(extensionId);
+    const namespace = namespaceOf(target);
+    if (namespace !== 'local' && ![rawScopes.workspace, rawScopes.extensionDir, ...rawScopes.storagePaths]
+      .some(scope => !!scope && namespaceOf(scope) === namespace)) {
+      throw new ExtensionFileSystemError('NoPermissions', 'El equipo solicitado no pertenece al proyecto.');
+    }
+    const real = await this.options.fs.realpath(target);
+    if (namespaceOf(real) !== namespace) {
+      throw new ExtensionFileSystemError('NoPermissions', 'El recurso cambió de equipo al resolver la ruta.');
+    }
     // An opened folder can itself be a symlink. Compare canonical scopes
     // against canonical targets, including when a scope changes on disk.
     const [workspace, extensionDir, ...storagePaths] = await Promise.all([

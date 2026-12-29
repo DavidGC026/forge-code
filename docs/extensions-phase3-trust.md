@@ -52,9 +52,9 @@ Completado:
 - **Precedencia de decisiones**: decisión explícita del propio workspace >
   ancestro más cercano con decisión (si es "no confiable", protege todo su
   subárbol aunque un abuelo esté confiado) > sin decisión ⇒ restringido.
-  Las carpetas nuevas y los workspaces remotos empiezan **sin** confianza; a
-  un workspace remoto ni siquiera se le puede conceder (`canGrant: false`,
-  `WorkspaceTrustError` si se intenta).
+  Las carpetas nuevas y remotas empiezan **sin** confianza. Desde
+  [M9.4](./extensions-phase9-progress.md) se puede confiar en una carpeta
+  SSH durante la sesión actual.
 - **IPC** (`ext:trust:status`, `ext:trust:grant`, `ext:trust:revoke` +
   broadcast `ext:trust:changed`), calcado de `ext:config:*`: main es el
   único que decide, y cada decisión —o cambio de workspace desde
@@ -160,10 +160,9 @@ previo a este incremento.
   `forge-config.json` bajo su propia clave y no en `.forge/settings.json`
   del proyecto. Un workspace no puede declararse confiable a sí mismo, que
   es justo la amenaza "workspace malicioso" del modelo (§1).
-- **Los workspaces remotos no se pueden confiar todavía**: el estado remoto
-  se reporta (`remote: true`, `canGrant: false`) en vez de fingir una
-  decisión. Confiar en un host remoto exige identidad del host, y eso
-  pertenece al milestone remoto, no a éste.
+- Las decisiones persistentes siguen limitadas a rutas locales. Una
+  carpeta SSH requiere validar el destino y confirmar la ruta exacta en
+  cada sesión.
 - **Herencia por carpeta padre, con corte explícito**: confiar en la raíz de
   un proyecto y que cada subcarpeta vuelva a preguntar sería ruido que
   entrena al usuario a aceptar sin leer. Se hereda hacia abajo, pero la

@@ -1,3 +1,4 @@
+import { resourceName } from './store/utils/editorPaths';
 import DocumentDialogs from './components/Editor/DocumentDialogs';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './store';
@@ -70,10 +71,6 @@ function toFileUri(filePath: string): string {
 function lineCount(content: string): number {
   if (!content) return 1;
   return content.split(/\r\n|\r|\n/).length;
-}
-
-function basename(filePath: string): string {
-  return filePath.split(/[\\/]/).pop() || filePath;
 }
 
 function buildClaudeEditorState(): ClaudeIdeEditorState {
@@ -455,7 +452,7 @@ export default function App() {
           t.path === filePath ||
           toFileUri(t.path) === filePath ||
           t.name === filePath ||
-          basename(t.path) === filePath
+          resourceName(t.path) === filePath
         ));
         if (!tab) {
           return { success: false, saved: false, message: `Document not open: ${filePath}` };
@@ -468,7 +465,7 @@ export default function App() {
         const tab = state.openTabs.find((t) => (
           t.name === tabName ||
           t.path === tabName ||
-          basename(t.path) === tabName
+          resourceName(t.path) === tabName
         ));
         if (!tab) return { closed: false };
         return { closed: await state.closeTab(tab.id) };

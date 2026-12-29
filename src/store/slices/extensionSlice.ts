@@ -51,7 +51,7 @@ export interface ExtensionSlice {
   /** Trust of the open workspace. Restricted Mode is the default: nothing
    *  is assumed trusted until the user says so. */
   workspaceTrust: WorkspaceTrustStatus;
-  /** Last trust error (e.g. granting trust to a remote workspace). */
+  /** Last trust error, e.g. when switching folders during a prompt. */
   workspaceTrustError: string | null;
   /** Extension host state, mirrored from main. `null` outside Electron. */
   extensionHostState: ExtensionHostState | null;
@@ -499,7 +499,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
       }
       set({
         workspaceTrust: trusted
-          ? await api.grantWorkspaceTrust()
+          ? await api.grantWorkspaceTrust(get().workspaceTrust.workspace ?? undefined)
           : await api.revokeWorkspaceTrust(),
       });
       // Activation policy follows trust, so the payloads must be re-read.

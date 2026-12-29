@@ -144,7 +144,8 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
     ) => {
       const target = typeof pathOrUri === 'string' ? pathOrUri : pathOrUri instanceof Uri ? resourcePath(pathOrUri) : pathOrUri?.fsPath ?? '';
       if (!workspacePath || !isInsidePath(workspacePath, target)) return target;
-      const relative = target.slice(workspacePath.length).replace(/^[\\/]+/, '');
+      let relative = target.slice(workspacePath.length).replace(/^[\\/]+/, '');
+      if (workspacePath.startsWith('ssh://')) relative = decodeURI(relative);
       return includeWorkspaceFolder
         ? `${basenameOf(workspacePath)}/${relative}`
         : relative;
@@ -173,7 +174,8 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
 function basenameOf(target: string): string {
   const cleaned = target.replace(/[\\/]+$/, '');
   const index = Math.max(cleaned.lastIndexOf('/'), cleaned.lastIndexOf('\\'));
-  return index === -1 ? cleaned : cleaned.slice(index + 1);
+  const name = index === -1 ? cleaned : cleaned.slice(index + 1);
+  return target.startsWith('ssh://') ? decodeURIComponent(name) : name;
 }
 
 /** String containment with a separator boundary, mirroring the policy main

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NotebookText, Blocks, ChevronRight, Command, FileCode2, GitBranch, Globe, Pin, Save, TerminalSquare, X } from 'lucide-react';
 import { useStore } from '../../store';
+import { displayPath } from '../../store/utils/editorPaths';
 import { ResourceIcon } from '../Extensions/ResourceIcon';
 import { EditorActions } from '../Extensions/ActionsMenu';
 import type { Tab } from '../../types';
@@ -76,10 +77,12 @@ export function EditorToolbar() {
 // Tabs retain drag, pin and close actions; selection has a visible border.
 // ─────────────────────────────────────────────────────────────────────────
 function relativizePath(workspacePath: string | null, fullPath: string): string {
-  if (!workspacePath) return fullPath;
+  if (!workspacePath) return displayPath(fullPath);
   const norm = fullPath.replace(/\\/g, '/');
   const ws = workspacePath.replace(/\\/g, '/');
-  return norm.startsWith(ws + '/') ? norm.slice(ws.length + 1) : fullPath;
+  const file = displayPath(norm);
+  const folder = displayPath(ws).replace(/\/$/, '');
+  return file.startsWith(folder + '/') ? file.slice(folder.length + 1) : displayPath(fullPath);
 }
 
 function TabContextMenu({
@@ -240,7 +243,7 @@ export function TabBar() {
 
             <button
               role="tab" aria-selected={isActive} tabIndex={isActive || (!hasActiveTab && index === 0) ? 0 : -1}
-              title={`${tab.webview?.owner ?? tab.path}${tab.isUnsaved ? ' · Sin guardar' : ''}`}
+              title={`${tab.webview?.owner ?? displayPath(tab.path)}${tab.isUnsaved ? ' · Sin guardar' : ''}`}
               className="min-w-0 flex-1 truncate text-left text-[12px] h-full"
               onKeyDown={(e) => {
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;

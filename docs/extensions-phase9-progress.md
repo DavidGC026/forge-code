@@ -72,3 +72,29 @@ para Node puede usar esas API cuando se elige la entrada `main`.
 - `node tests/smoke/browser.cjs` instala dos VSIX en un perfil temporal del
   ejecutable Linux. Comprueba el Worker real, comandos de Node, ayuda al
   editar, archivos binarios, recuperación y revocación de confianza.
+
+## M9.4 · Confianza en una carpeta SSH
+
+**Extensiones → Confiar durante esta sesión** pide confirmar el equipo
+y la ruta absoluta de la carpeta. Se puede cancelar o **Retirar confianza**
+en cualquier momento. La decisión vive en memoria, solo para la dirección
+exacta. Se descarta al cambiar de carpeta, entrar en modo seguro o cerrar
+la aplicación. Los proyectos locales siguen usando sus propias decisiones
+persistentes.
+
+La confianza permite activar las extensiones locales y web compatibles.
+Transferir una extensión para ejecutar Node en el servidor requiere una
+autorización adicional por identificador, versión y paquete. El permiso se
+invalida al actualizar, deshabilitar o quitar esa extensión.
+
+El selector SSH admite `usuario@equipo`, direcciones IP y alias de la
+configuración de OpenSSH. Para las conexiones no interactivas se exige una
+clave de equipo conocida. Antes de resolver un recurso remoto solicitado por
+una extensión se comprueba su equipo. Las rutas conservan su codificación
+al hacer E/S y se muestran decodificadas en las pestañas y el Explorador.
+
+Las pruebas de `remote-permissions.test.cjs` y `ssh-paths.test.cjs` cubren
+direcciones, límites de confianza, selección de paquetes y caracteres
+especiales. En Linux se comprobó con OpenSSH local, una ventana de Forge y
+un perfil temporal la cancelación, la aceptación, la lectura y escritura de
+bytes desde un Worker y la revocación del permiso.

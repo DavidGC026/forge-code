@@ -1,5 +1,6 @@
 // Composition root for installation, contributions and isolated extension hosts.
 import { webWorkerHost } from './extensions/infrastructure/hosts/web-worker';
+import { RemotePermissions } from './extensions/application/remote-permissions';
 import { HostSession } from './extensions/application/host-session';
 import { effectiveActivationEvents } from './extensions/domain/activation-events';
 import type { EditorRequests } from './extensions/ipc/editor-requests';
@@ -339,7 +340,7 @@ const updateChecker = new CheckExtensionUpdates({
 
 // Main owns which workspace is open; the facade only needs a provider that
 // yields it verbatim — a local path, a remote URI, or null. Trust cares
-// about remote workspaces (they can never be trusted), so the raw value is
+// about remote workspaces (session-specific decisions), so the raw value is
 // what crosses the boundary and the local-only view is derived here.
 let workspaceProvider: () => string | null = () => null;
 
@@ -378,7 +379,9 @@ const configurationService = new ConfigurationService({
 
 // Trust decisions live under their own forge-config.json key: they are a
 // property of the workspace, not of any installed extension.
+const remotePermissions = new RemotePermissions();
 const workspaceTrustService = new WorkspaceTrustService({
+  remote: remotePermissions,
   store: new ForgeWorkspaceTrustStore({ readConfig: loadConfig, writeConfig: saveConfig }),
   workspace: () => workspaceProvider(),
 });
@@ -399,6 +402,7 @@ export function getSafeModeStatus(): SafeModeStatus {
  *  status; throws `SafeModeError` when the command line holds it on. */
 export async function setSafeMode(enabled: boolean, reason?: string): Promise<SafeModeStatus> {
   const status = safeModeService.set(enabled, reason);
+  if (status.active) remotePermissions.clear();
   await syncExtensionHost(enabled ? 'modo seguro activado' : 'modo seguro desactivado');
   return status;
 }
@@ -416,7 +420,7 @@ export function getWorkspaceTrustStatus(): WorkspaceTrustStatusPayload {
 
 /** Records the user's decision for the open workspace. Throws
  *  `WorkspaceTrustError` when the workspace cannot hold one (none open, or
- *  remote). */
+ *  a malformed remote URI). */
 export function setWorkspaceTrusted(trusted: boolean): WorkspaceTrustStatusPayload {
   return trusted ? workspaceTrustService.grant() : workspaceTrustService.revoke();
 }
@@ -438,12 +442,16 @@ const rollback = new RollbackExtension({
 });
 
 export function installVsixFromPath(vsixPath: string): InstalledExtensionPayload {
-  return entryToPayload(installFromVsix.install(vsixPath));
+  const record = installFromVsix.install(vsixPath);
+  remotePermissions.forget(record.id);
+  return entryToPayload(record);
 }
 
 /** Re-points an installed extension at its retained previous version. */
 export function rollbackExtension(id: string): InstalledExtensionPayload {
-  return entryToPayload(rollback.rollback(id));
+  const record = rollback.rollback(id);
+  remotePermissions.forget(record.id);
+  return entryToPayload(record);
 }
 
 /** Installed extensions with a newer version published in the catalog. */
@@ -491,7 +499,9 @@ export function sweepExtensionStore(): void {
 // VSCode forks — the Microsoft marketplace is licensed for MS products only.
 
 export async function installFromOpenVsx(extensionId: string): Promise<InstalledExtensionPayload> {
-  return entryToPayload(await installById.install(extensionId));
+  const record = await installById.install(extensionId);
+  remotePermissions.forget(record.id);
+  return entryToPayload(record);
 }
 
 function asNumber(value: unknown, fallback = 0): number {
@@ -645,6 +655,7 @@ export async function getOpenVsxDetail(
 export function setExtensionEnabled(id: string, enabled: boolean): boolean {
   const entry = extensionRegistry.get(id);
   if (!entry || entry.enabled === enabled) return Boolean(entry);
+  if (!enabled) remotePermissions.forget(id);
   extensionRegistry.upsert({ ...entry, enabled });
   return true;
 }
@@ -666,6 +677,7 @@ export function uninstallExtension(id: string): boolean {
   } catch (err) {
     console.warn('[forge:ext] failed to remove extension dir:', (err as Error).message);
   }
+  remotePermissions.forget(id);
   extensionRegistry.remove(id);
   return true;
 }
@@ -1219,7 +1231,7 @@ export const desktopFeatures = new DesktopFeatures({
   webviewStorage: new EncryptedSecretStore(() => path.join(app.getPath('userData'), 'extension-webviews'), safeStorage),
   taskDiagnostics: groups => editorOverlays.taskDiagnostics(groups),
   workspace: localWorkspaceDir,
-  host: extensionHost, trusted: () => getWorkspaceTrustStatus().state === 'trusted',
+  host: extensionHost, trusted: () => !!localWorkspaceDir() && getWorkspaceTrustStatus().state === 'trusted',
   access: extensionFileSystem, fs: extensionFileSystemPort,
   activate: (owner, reason) => activationService.activate(owner, reason),
 });
@@ -1391,6 +1403,7 @@ export async function syncExtensionHost(reason: string): Promise<void> {
 }
 
 export function changeExtensionWorkspace(): Promise<void> {
+  remotePermissions.clear();
   documentMirror.clear();
   editorLayout = { editors: [], activeUri: null };
   return syncExtensionHost('cambio de carpeta');

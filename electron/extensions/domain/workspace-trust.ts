@@ -10,7 +10,7 @@ export type WorkspaceTrustState = 'trusted' | 'restricted';
 
 /** A persisted user decision about one workspace. */
 export interface WorkspaceTrustDecision {
-  /** Local absolute path of the workspace the decision applies to. */
+  /** Absolute local path of the workspace the decision applies to. */
   workspace: string;
   trusted: boolean;
   /** ISO timestamp; also the pruning key when the list grows. */
@@ -24,7 +24,7 @@ export interface WorkspaceTrustStatus {
   /** False while the user has never decided for this workspace. */
   decided: boolean;
   /** Remote workspaces never inherit a local decision (see §3 of the
-   *  security document): they start — and stay — restricted. */
+   *  security document). Their exact grant lives only in this session. */
   remote: boolean;
   /** True when the workspace could be trusted by an explicit user action. */
   canGrant: boolean;

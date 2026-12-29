@@ -1,3 +1,5 @@
+import { confirmSsh } from './extensions/ipc/ssh-approval';
+import { sshTarget, buildRemoteWorkspaceUri, parseRemoteWorkspaceUri } from './extensions/domain/ssh-workspace';
 import { createRemoteFileSystemObserver } from './extensions/infrastructure/remote-file-system-observer';
 import './app-identity';
 import { saveDocument, saveRemoteDocument } from './document-save';
@@ -313,11 +315,6 @@ interface TreeNode {
   children?: TreeNode[];
 }
 
-interface RemoteWorkspace {
-  target: string;
-  path: string;
-}
-
 function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
@@ -338,28 +335,6 @@ function remoteDirectoryExpression(remotePath: string): string {
 
 function isRemoteWorkspacePath(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith('ssh://');
-}
-
-function parseRemoteWorkspaceUri(uri: string): RemoteWorkspace {
-  if (!isRemoteWorkspacePath(uri)) {
-    throw new Error('Ruta remota inválida.');
-  }
-  const rest = uri.slice('ssh://'.length);
-  const slash = rest.indexOf('/');
-  if (slash <= 0) throw new Error('La ruta remota debe incluir host y carpeta.');
-  const target = decodeURIComponent(rest.slice(0, slash));
-  const remotePath = decodeURI(rest.slice(slash)) || '/';
-  if (!target || /[\s\x00-\x1f]/.test(target)) {
-    throw new Error('Host SSH inválido.');
-  }
-  return { target, path: remotePath };
-}
-
-function buildRemoteWorkspaceUri(target: string, remotePath: string): string {
-  const cleanTarget = target.trim();
-  let cleanPath = remotePath.trim() || '~';
-  if (!cleanPath.startsWith('/')) cleanPath = `~/${cleanPath.replace(/^~\/?/, '')}`;
-  return `ssh://${encodeURIComponent(cleanTarget)}${encodeURI(cleanPath)}`;
 }
 
 function splitRemoteParent(filePath: string): string {
@@ -391,8 +366,8 @@ function runSshCommand(
       '-o',
       'BatchMode=yes',
       '-o',
-      'ConnectTimeout=10',
-      target,
+      'ConnectTimeout=10', '-o', 'StrictHostKeyChecking=yes',
+      '--', sshTarget(target),
       command,
     ], { stdio: ['pipe', 'pipe', 'pipe'] });
 
@@ -417,7 +392,7 @@ function runSshCommand(
 
 function runInteractiveSshCommand(target: string, command: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const child = spawn('ssh', ['-o', 'ConnectTimeout=10', target, command], {
+    const child = spawn('ssh', ['-o', 'ConnectTimeout=10', '--', sshTarget(target), command], {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const stdout: Buffer[] = [];
@@ -437,7 +412,7 @@ async function assertRemoteDirectory(target: string, remotePath: string): Promis
     target,
     `cd ${remoteDirectoryExpression(remotePath)} && pwd -P`,
   );
-  const resolved = out.toString('utf8').trim();
+  const resolved = out.toString('utf8').replace(/\r?\n$/, '');
   if (!resolved) throw new Error('No se pudo resolver la carpeta remota.');
   return resolved;
 }
@@ -469,10 +444,10 @@ async function readRemoteDirectoryRecursive(uri: string): Promise<TreeNode[]> {
   const remote = parseRemoteWorkspaceUri(uri);
   const command = [
     `cd ${shellQuote(remote.path)} || exit 2`,
-    `find . -maxdepth 11 \\( -name node_modules -o -name dist -o -name dist-electron \\) -prune -o -mindepth 1 -exec sh -c 'for p do if [ -d "$p" ]; then printf "d\\t%s\\n" "$p"; else printf "f\\t%s\\n" "$p"; fi; done' sh {} +`,
+    `find -P . -mindepth 1 -maxdepth 11 \\( -name node_modules -o -name dist -o -name dist-electron \\) -prune -o -printf '%y\\t%p\\0'`,
   ].join(' && ');
   const output = await runSshCommand(remote.target, command);
-  const rows = output.toString('utf8').split('\n').filter(Boolean);
+  const rows = output.toString('utf8').split('\0').filter(Boolean);
   const root: TreeNode[] = [];
   const dirs = new Map<string, TreeNode[]>();
   dirs.set('.', root);
@@ -1028,7 +1003,7 @@ const terminalBridge = new TerminalBridge({
     if (!isRemoteWorkspacePath(cwd)) return;
     const remote = parseRemoteWorkspaceUri(cwd);
     const command = 'cd ' + shellQuote(remote.path) + ' && exec "${SHELL:-/bin/sh}" -l';
-    return { executable: 'ssh', args: ['-tt', remote.target, command], cwd: os.homedir() };
+    return { executable: 'ssh', args: ['-tt', '--', remote.target, command], cwd: os.homedir() };
   },
 });
 terminalBridge.register();
@@ -1942,7 +1917,9 @@ ipcMain.handle('ext:safe-mode:status', async () => getSafeModeStatus());
 
 ipcMain.handle('ext:safe-mode:set', async (_event, enabled: boolean, reason?: string) => {
   try {
-    return { ok: true as const, status: await setSafeMode(Boolean(enabled), reason) };
+    const status = await setSafeMode(Boolean(enabled), reason);
+    if (status.active && getWorkspaceTrustStatus().remote) broadcastWorkspaceTrust(getWorkspaceTrustStatus());
+    return { ok: true as const, status };
   } catch (err) {
     if (err instanceof SafeModeError) {
       return { ok: false as const, error: err.message, status: getSafeModeStatus() };
@@ -2006,7 +1983,18 @@ ipcMain.handle('ext:trust:status', async () => {
   return getWorkspaceTrustStatus();
 });
 
-ipcMain.handle('ext:trust:grant', async () => {
+function visibleWorkspace(event: Electron.IpcMainInvokeEvent) {
+  const folder = windowWorkspaces.get(event.sender);
+  return folder === currentWorkspacePath ? folder : undefined;
+}
+
+ipcMain.handle('ext:trust:grant', async (event, expected?: string) => {
+  const previous = getWorkspaceTrustStatus();
+  if (expected !== undefined && expected !== previous.workspace) throw new Error('Cambió la carpeta activa.');
+  if (previous.remote && previous.workspace) {
+    if (expected !== previous.workspace) throw new Error('Se requiere confirmar la carpeta SSH exacta.');
+    if (!await confirmSsh(event, expected, () => visibleWorkspace(event))) return getWorkspaceTrustStatus();
+  }
   const status = setWorkspaceTrusted(true);
   await trustUpdate;
   return status;

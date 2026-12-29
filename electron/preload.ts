@@ -358,7 +358,7 @@ export interface ElectronAPI {
     trustStatus: () => Promise<WorkspaceTrustStatus>;
     /** Records that the user trusts the open workspace. Rejects when there
      *  is none open or it is remote. */
-    grantWorkspaceTrust: () => Promise<WorkspaceTrustStatus>;
+    grantWorkspaceTrust: (workspace?: string) => Promise<WorkspaceTrustStatus>;
     /** Returns the open workspace to Restricted Mode. */
     revokeWorkspaceTrust: () => Promise<WorkspaceTrustStatus>;
     /** Fires after every trust decision and on workspace switch. */
@@ -968,7 +968,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       };
     },
     trustStatus: () => ipcRenderer.invoke('ext:trust:status'),
-    grantWorkspaceTrust: () => ipcRenderer.invoke('ext:trust:grant'),
+    grantWorkspaceTrust: workspace => ipcRenderer.invoke('ext:trust:grant', workspace),
     revokeWorkspaceTrust: () => ipcRenderer.invoke('ext:trust:revoke'),
     onTrustChanged: (callback: (status: WorkspaceTrustStatus) => void) => {
       const handler = (_event: unknown, status: WorkspaceTrustStatus) => {

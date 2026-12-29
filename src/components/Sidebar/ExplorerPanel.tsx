@@ -1,3 +1,4 @@
+import { displayPath, resourceName } from '../../store/utils/editorPaths';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useStore } from '../../store';
 import { OutlineSection } from './OutlineSection';
@@ -743,8 +744,7 @@ export default function ExplorerPanel() {
   const folderDisplayName = useMemo(() => {
     if (workspaceName) return workspaceName;
     if (!workspacePath) return '';
-    const segments = workspacePath.split(/[\\/]/).filter(Boolean);
-    return segments.length > 0 ? segments[segments.length - 1] : workspacePath;
+    return resourceName(workspacePath);
   }, [workspaceName, workspacePath]);
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -817,8 +817,8 @@ export default function ExplorerPanel() {
 
   const handleCtxCopyRelativePath = useCallback(() => {
     if (!ctxMenu || !workspacePath) return;
-    const norm = ctxMenu.node.path.replace(/\\/g, '/');
-    const ws = workspacePath.replace(/\\/g, '/');
+    const norm = displayPath(ctxMenu.node.path).replace(/\\/g, '/');
+    const ws = displayPath(workspacePath).replace(/\\/g, '/');
     const rel = norm.startsWith(ws + '/') ? norm.slice(ws.length + 1) : ctxMenu.node.path;
     void navigator.clipboard.writeText(rel);
   }, [ctxMenu, workspacePath]);
@@ -881,7 +881,7 @@ export default function ExplorerPanel() {
       {/* Top bar: folder name + add button */}
       <div className="flex items-center justify-between h-[36px] px-3 border-b border-forge-border/40">
         <button
-          title={workspacePath ?? undefined}
+          title={workspacePath ? displayPath(workspacePath) : undefined}
           onContextMenu={(e) => {
             e.preventDefault();
             e.stopPropagation();

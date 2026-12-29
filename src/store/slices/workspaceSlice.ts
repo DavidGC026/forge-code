@@ -1,3 +1,4 @@
+import { resourceName } from '../utils/editorPaths';
 import type { Slice, WorkspaceSlice, SelectedNode } from '../contract';
 import { lspClient } from '../../lsp/client';
 import type { FsChangeEvent } from '../../types';
@@ -38,10 +39,7 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
 
       const tree = await window.electronAPI.readDirectory(resolvedFolderPath);
       if (!await get().canClose()) return;
-      // Use a regex that handles both forward and back slashes (Windows paths
-      // with only backslashes were previously returning the whole path here).
-      const segments = resolvedFolderPath.split(/[\\/]/).filter(Boolean);
-      const name = segments.length > 0 ? segments[segments.length - 1] : resolvedFolderPath;
+      const name = resourceName(resolvedFolderPath);
 
       set({
         workspacePath: resolvedFolderPath,

@@ -1,3 +1,4 @@
+import { displayPath } from './store/utils/editorPaths.ts';
 import { associations } from './extensions/languageAssociations.ts';
 
 // ── Tree Node (file explorer) ──────────────────────────────────────────
@@ -161,6 +162,7 @@ export const extensionToLanguage: Record<string, string> = {
 };
 
 export function getLanguageFromPath(filePath: string): string {
+  filePath = displayPath(filePath);
   const name = filePath.split(/[\\/]/).pop() || '';
   const contributed = associations.language(filePath);
   if (contributed) return contributed;
@@ -991,7 +993,7 @@ export interface ElectronAPI {
     /** Trust of the open workspace; Restricted Mode is the default. */
     trustStatus: () => Promise<WorkspaceTrustStatus>;
     /** Records that the user trusts the open workspace. */
-    grantWorkspaceTrust: () => Promise<WorkspaceTrustStatus>;
+    grantWorkspaceTrust: (workspace?: string) => Promise<WorkspaceTrustStatus>;
     /** Returns the open workspace to Restricted Mode. */
     revokeWorkspaceTrust: () => Promise<WorkspaceTrustStatus>;
     /** Fires after every trust decision and on workspace switch. */

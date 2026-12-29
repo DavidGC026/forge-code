@@ -2,7 +2,7 @@ import { openWith } from '../../extensions/openWith';
 import { mergeProblems } from '../../extensions/diagnosticMarkers';
 import type { Slice, EditorSlice, OpenFilePathOptions, SelectedNodeKind } from '../contract';
 import { getLanguageFromPath, isImageFile, type InstalledExtension, type MarketplaceExtension, type Tab, type TreeNode, type CursorPosition, type Problem } from '../../types';
-import { countLines, findTextReveal, notifyActiveLanguage, resolveWorkspacePath } from '../utils/editorPaths';
+import { countLines, findTextReveal, notifyActiveLanguage, resourceName, resolveWorkspacePath } from '../utils/editorPaths';
 
 export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
   openTabs: [],
@@ -146,7 +146,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
       // data URL to the renderer instead so <img> can decode it natively.
       if (!options?.asText && isImageFile(resolvedPath)) {
         const { dataUrl, size } = await window.electronAPI.readImageDataUrl(resolvedPath);
-        const name = resolvedPath.split(/[\\/]/).pop() || resolvedPath;
+        const name = resourceName(resolvedPath);
         const newTab: Tab = {
           id: resolvedPath,
           name,
@@ -179,7 +179,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
       const content = await window.electronAPI.readFile(resolvedPath);
       const language = getLanguageFromPath(resolvedPath);
       notifyActiveLanguage(language);
-      const name = resolvedPath.split(/[\\/]/).pop() || resolvedPath;
+      const name = resourceName(resolvedPath);
       const reveal = findTextReveal(content, options);
 
       const newTab: Tab = {

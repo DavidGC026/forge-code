@@ -115,8 +115,7 @@ export class WorkspaceFilesService {
 
   private async rootFor(owner: string, root: string): Promise<string> {
     const normalized = normalizeResource(root);
-    const canonical = await this.options.fs.realpath(normalized);
-    return this.options.access.authorise(owner, canonical, 'read');
+    return this.options.access.authorise(owner, normalized, 'read');
   }
 
   private scan(task: OwnedTask, root: string, glob: WorkspaceGlob, excludes: WorkspaceGlob[],
