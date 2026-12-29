@@ -17,6 +17,10 @@ export function matchesResponse(reply: RpcEnvelope, request: { method: string; e
 }
 
 export function interactiveRequest(method: string, payload: unknown) {
+  if (method === 'features.debug') {
+    const hook = payload as { kind?: string; before?: unknown };
+    return hook?.kind === 'reserve' && typeof hook.before === 'string' && !!hook.before;
+  }
   if (method === 'workspace.applyEdit') return !!(payload as { rename?: unknown })?.rename;
   if (method === 'window.ui') return ['question', 'progress.start', 'clipboard'].includes(
     (payload as { op?: string })?.op ?? '');

@@ -157,8 +157,8 @@ propietaria. La API permite registrar proveedores, fábricas y observadores,
 iniciar y detener una sesión, enviar peticiones propias, seguir los eventos
 y escribir en la consola. El proceso principal también comprueba la
 confianza y la ubicación de cada archivo que se pretende abrir.
-No se ejecutan sustituciones interactivas, configuraciones compuestas
-ni configuraciones con tareas previas o posteriores.
+No se ejecutan sustituciones interactivas ni configuraciones compuestas.
+Las tareas de inicio y cierre se detallan en el incremento 7.10.
 
 En la aplicación empaquetada de Linux el VSIX `debug` inició ambas
 variantes del adaptador. Las dos se detuvieron en el punto de la línea 2,
@@ -248,6 +248,28 @@ definiciones de otros proveedores y los comandos nativos del proyecto.
 La cancelación mientras se resuelve una tarea impide iniciar después
 la terminal. El ensayo de escritorio `execution.cjs` comprueba la lista,
 la definición recibida por el VSIX y el historial sin duplicados.
+
+## 7.10 — Tareas antes y después de depurar
+
+Una configuración de depuración puede indicar `preLaunchTask` y
+`postDebugTask` por etiqueta del proyecto. El valor `${defaultBuildTask}`
+elige la única tarea de grupo `build` con `isDefault: true`. En cada paso
+se vuelve a leer el archivo de tareas de la carpeta local de confianza.
+También se admiten las dependencias y los tipos resueltos por proveedores.
+
+La tarea previa debe terminar con éxito antes de iniciar el adaptador.
+La tarea posterior se solicita una sola vez tras terminar una sesión que
+sí se inició. El cierre del host y el cambio de carpeta cancelan los
+pasos activos. Durante la espera se ve la etiqueta en **Depurar** y se
+puede cancelar con **Mayús+F5**. Hay un límite de dos minutos por paso,
+incluidas sus dependencias. Un fallo señala la etiqueta en el panel.
+Los resultados y las salidas permanecen en **Tareas** y **Terminal**.
+
+La prueba `tests/smoke/debug-tasks.cjs` inicia desde F5 una compilación
+que devuelve 7 y cancela una tarea de espera. En ambos casos el adaptador
+queda sin iniciar. En el tercer intento una tarea de extensión precede
+a la compilación predeterminada. El ensayo comprueba el marcador escrito
+por la compilación y el que añade la tarea final después de la sesión.
 
 ## Verificación del ejecutable de Linux
 

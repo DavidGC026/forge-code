@@ -21,7 +21,9 @@ const reasons = new Map([
 
 function Session({ session }: { session: ActiveDebug }) {
   const paused = session.phase === 'paused';
-  const label = session.reason && reasons.get(session.reason) || status[session.phase];
+  const label = session.task
+    ? (session.task.phase === 'before' ? 'Tarea previa · ' : 'Tarea posterior · ') + session.task.name
+    : session.reason && reasons.get(session.reason) || status[session.phase];
   const button = (action: DebugStep, title: string, Icon: typeof Play) =>
     <button className={tool} aria-label={title} title={title} onClick={() => void debugControl({ action })}>
       <Icon size={14} className={action === 'stop' ? 'text-forge-accent' : action === 'continue' ? 'text-emerald-400' : ''} />
@@ -39,7 +41,7 @@ function Session({ session }: { session: ActiveDebug }) {
       </>}
       {session.phase === 'running' && button('pause', 'Pausar', Pause)}
       {session.canRestart && session.phase !== 'stopping' && button('restart', 'Reiniciar', RotateCcw)}
-      {session.phase !== 'stopping' && button('stop', 'Detener (Mayús+F5)', Square)}
+      {(session.task || session.phase !== 'stopping') && button('stop', 'Detener (Mayús+F5)', Square)}
       <button className={tool} onClick={() => useStore.getState().setBottomTab('debug')}
         aria-label="Abrir consola de depuración" title="Abrir consola de depuración"><TerminalSquare size={14} /></button>
     </div>

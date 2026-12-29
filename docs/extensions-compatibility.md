@@ -83,7 +83,7 @@ de cada función, con los límites conocidos.
 | Tareas | `partial` | Proveedores, resolución de tipos de extensión desde `tasks.json`, dependencias, procesos, shell y ejecución personalizada. Estado, cancelación y avisos con `problemMatchers` y `problemPatterns` al terminar. Visibilidad por extensión |
 | Terminales | `partial` | Terminales de sistema y pseudoterminales persistentes en el panel. API limitada a sesiones de la propia extensión en carpetas locales de confianza |
 | Pruebas | `partial` | Árbol por controlador, perfiles, selección, cancelación, resultados y navegación a fallos |
-| Depuración | `partial` | `debuggers`, configuración, observadores y una sesión DAP local. Adaptador integrado y proceso por entrada estándar verificados |
+| Depuración | `partial` | `debuggers`, configuración con tareas de inicio y cierre, observadores y una sesión DAP local. Adaptador integrado y proceso por entrada estándar verificados |
 | Tema activo | `partial` | `activeColorTheme` y eventos de cambio por identidad, con variantes claras, oscuras y de alto contraste |
 | Marcas de editor | `partial` | Estilos, rangos móviles, texto virtual, ayuda y regla de desplazamiento. Sin imágenes ni CSS libre |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |

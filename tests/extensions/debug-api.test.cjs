@@ -18,14 +18,14 @@ const dir = path.resolve(__dirname, '../fixtures/extensions/host/debug');
 const spec = new VscodeManifestReader().read(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
 const owner = spec.id, type = 'forge-ensayo';
 
-function setup(t, trusted = true) {
+function setup(t, trusted = true, runTask) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-debug-'));
   const program = path.join(root, 'tareas.txt');
   fs.writeFileSync(program, 'uno\ndos\ntres');
   const events = [];
   const state = { trusted, realpath: async file => file };
   const service = new DebugService({
-    trusted: () => state.trusted, changed() {}, workspace: () => root,
+    runTask, trusted: () => state.trusted, changed() {}, workspace: () => root,
     authorise: (_, file) => state.realpath(file), realpath: file => state.realpath(file),
     file: async file => fs.existsSync(file),
     activate: async (id, event) => { events.push(event); assert.equal(id, owner); },
@@ -141,7 +141,79 @@ test('trust is checked on both endpoints, including direct commands and stale se
 
 test('prelaunch tasks and interactive substitutions cannot be silently skipped', async t => {
   const { api, config, service } = setup(t);
-  await assert.rejects(api.startDebugging(undefined, { ...config, preLaunchTask: 'build' }), /tareas/);
+  assert.equal(await api.startDebugging(undefined, { ...config, preLaunchTask: 'build' }), false);
+  assert.match(service.snapshot().error, /tareas/);
+  await assert.rejects(api.startDebugging(undefined, { ...config, postDebugTask: {} }), /tareas/);
   await assert.rejects(api.startDebugging(undefined, { ...config, extra: '${command:example}' }), /interactiva/);
   assert.equal(service.snapshot().session, undefined);
+});
+
+const turn = () => new Promise(resolve => setImmediate(resolve));
+
+test('a failed prelaunch task prevents the adapter, a running task can be cancelled and a late success is ignored', async t => {
+  const calls = [];
+  let complete;
+  const { api, config, service, request, events } = setup(t, true, async (name, signal) => {
+    calls.push({ name, signal });
+    return name === 'fallar' ? false : new Promise(resolve => { complete = resolve; });
+  });
+  const launch = name => api.startDebugging(undefined, { ...config, preLaunchTask: name, postDebugTask: 'final' });
+  assert.equal(await launch('fallar'), false);
+  assert.match(service.snapshot().error, /previa «fallar»/);
+  assert.ok(!events.includes('initialize'));
+  const job = launch('compilar');
+  await turn();
+  const { session } = service.snapshot();
+  assert.deepEqual(session.task, { phase: 'before', name: 'compilar' });
+  assert.equal(await request('stop', { session: session.key + 1 }), false);
+  assert.equal(await request('stop', { session: session.key }), true);
+  assert.equal(await job, false);
+  assert.ok(calls[1].signal.aborted);
+  complete(true);
+  await turn();
+  assert.deepEqual(calls.map(call => call.name), ['fallar', 'compilar']);
+  assert.equal(service.snapshot().session, undefined);
+  assert.ok(!events.includes('initialize'));
+});
+
+test('the default build precedes adapter startup and postDebugTask is run once after termination', async t => {
+  const calls = [];
+  let finish;
+  const { api, config, events, service } = setup(t, true, async name => {
+    calls.push(name);
+    if (name === 'final') return new Promise(resolve => { finish = resolve; });
+    assert.ok(!events.includes('initialize'));
+    return true;
+  });
+  assert.ok(await api.startDebugging(undefined, { ...config, preLaunchTask: '${defaultBuildTask}', postDebugTask: 'final' }));
+  assert.ok(events.includes('started'));
+  assert.deepEqual(calls, ['${defaultBuildTask}']);
+  await api.stopDebugging();
+  await turn();
+  const { session } = service.snapshot();
+  assert.equal(session.phase, 'stopping');
+  assert.deepEqual(session.task, { phase: 'after', name: 'final' });
+  assert.equal(service.update(owner, { kind: 'end', session: 1, started: true, output: '' }), false);
+  assert.equal(await api.startDebugging(undefined, config), false);
+  finish(false);
+  await turn();
+  assert.equal(service.snapshot().session, undefined);
+  assert.match(service.snapshot().error, /posterior «final»/);
+  assert.deepEqual(calls, ['${defaultBuildTask}', 'final']);
+});
+
+test('changing generation cancels the hook and never starts an adapter in the new workspace', async t => {
+  let pending;
+  const { api, config, events, service } = setup(t, true, async (_name, signal) => {
+    pending = signal;
+    return new Promise(() => {});
+  });
+  const job = api.startDebugging(undefined, { ...config, preLaunchTask: 'preparar' });
+  await turn();
+  service.begin([spec]);
+  assert.equal(await job, false);
+  assert.equal(pending.aborted, true);
+  assert.equal(service.snapshot().session, undefined);
+  assert.equal(service.snapshot().error, undefined);
+  assert.ok(!events.includes('initialize'));
 });

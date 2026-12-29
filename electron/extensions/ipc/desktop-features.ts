@@ -100,6 +100,7 @@ export class DesktopFeatures {
         { extensionId: owner, timeoutMs: 20_000 }),
     });
     this.debug = new DebugService({
+      runTask: (name, signal) => this.tasks.runNamed(name, signal),
       ...access, realpath: file => options.fs.realpath(file),
       activate: options.activate, changed: () => this.debugFeed.changed(),
       send: (owner, payload) => options.host.request('features.event', { name: 'debug', payload },

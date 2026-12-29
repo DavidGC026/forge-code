@@ -49,9 +49,15 @@ export function readDebuggers(raw: unknown, os?: string) {
   return list;
 }
 
+export const debugTaskLimit = 120_000;
+export function debugTaskName(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 128 && value.trim() === value &&
+    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
+}
+export type DebugTask = { name: string; phase: 'before' | 'after' };
 export type DebugOffer = { name: string; type: string; ticket: number; from: 'project' | 'provider' | 'extension' };
 export type DebugChoice = Omit<DebugOffer, 'ticket'> & { key: number; owner: string };
-export type ActiveDebug = DebugState & { key: number; name: string; type: string; owner: string };
+export type ActiveDebug = DebugState & { task?: DebugTask; key: number; name: string; type: string; owner: string };
 export type DebugSnapshot = {
   revision: number; available: boolean; loading: boolean; choices: DebugChoice[];
   points: DebugPoint[]; session?: ActiveDebug; error?: string; output: string;
@@ -69,9 +75,9 @@ export type HostDebugRequest =
   | ({ session: number } & DebugControl);
 export type DebugUpdate =
   | { kind: 'providers'; available: boolean }
-  | { kind: 'reserve'; session: number; name: string; type: string }
+  | { kind: 'reserve'; session: number; name: string; type: string; before?: string; after?: string }
   | { kind: 'state'; session: number; state: DebugState; verified: DebugPoint[]; output: string }
-  | { kind: 'end'; session: number; output: string; error?: string };
+  | { kind: 'end'; session: number; output: string; error?: string; started?: boolean };
 export type DebugResponse = boolean | DebugValue[] | (Span & { path: string });
 export type DebugApi = {
   snapshot(): Promise<DebugSnapshot>;

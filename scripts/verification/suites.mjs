@@ -29,6 +29,7 @@ const portable = new Set((
 
 export const smoke = {
   schemas: 'Validación JSON', 'project-tasks': 'Tareas de proyecto',
+  'debug-tasks': 'Tareas antes y después de depurar',
   execution: 'Tareas, pruebas y depuración', webviews: 'Vistas web', recovery: 'Restauración de paneles',
   editors: 'Editores personalizados', notebooks: 'Cuadernos', browser: 'Web Worker',
   virtual: 'Documentos virtuales', marketplace: 'Tienda y perfiles', health: 'Diagnóstico y recuperación',

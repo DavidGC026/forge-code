@@ -2,7 +2,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import type { ExtensionHostDescriptor } from '../../extensions/domain/rpc-protocol';
 import { debugLimits, type DebugPoint } from '../../extensions/domain/debug-session';
-import type { Configuration, DebugUpdate, HostDebugRequest } from '../../extensions/domain/debug';
+import { debugTaskName, type Configuration, type DebugUpdate, type HostDebugRequest } from '../../extensions/domain/debug';
 import { asExtension } from '../owner';
 import type { FeaturePorts } from '../feature-ports';
 import { EventEmitter, Range, Uri } from '../vscode-api/primitives';
@@ -130,7 +130,7 @@ class OwnerDebug {
     this.timer = undefined;
     this.active = undefined;
     this.setPoints([]);
-    this.notify({ kind: 'end', session: entry.handle, output: this.output,
+    this.notify({ kind: 'end', session: entry.handle, output: this.output, started: entry.started && !this.disposed,
       error: error && 'No se pudo completar la sesión de depuración.' });
     if (entry.started) {
       this.terminated.fire(entry.session);
@@ -149,12 +149,13 @@ class OwnerDebug {
     try {
       const configuration = await limited(this.configs.resolve(input));
       if (!configuration || this.disposed) return false;
-      if (configuration.preLaunchTask || configuration.postDebugTask)
-        throw new Error('La configuración tiene tareas previas o posteriores que aún no se pueden coordinar.');
+      const { preLaunchTask: before, postDebugTask: after } = configuration;
+      if ((before !== undefined && !debugTaskName(before)) || (after !== undefined && !debugTaskName(after)))
+        throw new Error('Las tareas de depuración deben indicarse por nombre.');
       if (noDebug) configuration.noDebug = true;
       const { type, name } = configuration;
       const handle = this.next();
-      const response = await this.send({ kind: 'reserve', name, type, session: handle }) as { points?: DebugPoint[] };
+      const response = await this.send({ kind: 'reserve', name, type, session: handle, before, after }) as { points?: DebugPoint[] };
       if (!Array.isArray(response?.points)) return false;
       if (this.disposed) { this.notify({ kind: 'end', session: handle, output: '' }); return false; }
       this.setPoints(response.points);
