@@ -1,4 +1,4 @@
-import path from 'path';
+import { DebugPoints, type PointStore } from './debug-points';
 import { stripVTControlCharacters } from 'util';
 import {
   debugLimits, debugNumber, debugText, emptyInspection, readDebugState, readValues, type DebugControl, type DebugPoint,
@@ -7,11 +7,12 @@ import {
   debugTaskLimit, debugTaskName, debugType, type ActiveDebug, type DebugChoice, type DebuggerContribution, type DebugOffer, type DebugRequest,
   type DebugResponse, type DebugSnapshot, type DebugUpdate, type HostDebugRequest,
 } from '../domain/debug';
-import { executionTarget, inside, type LocationAccess } from './execution-target';
+import { executionTarget, type LocationAccess } from './execution-target';
 import { parseActivationEvent } from '../domain/activation-events';
 
 export type DebugOwner = { id: string; debuggers?: DebuggerContribution[]; activationEvents?: readonly string[] };
 type Options = LocationAccess & {
+  store?: PointStore;
   runTask?(name: string, signal: AbortSignal): Promise<boolean>;
   realpath(file: string): Promise<string>;
   activate(owner: string, reason: string): Promise<void>;
@@ -46,12 +47,29 @@ export class DebugService {
   private declarations = new Map<string, string>();
   private registered = new Set<string>();
   private choices = new Map<number, Configuration>();
+  private readonly marks: DebugPoints;
   private points: DebugPoint[] = [];
   private active?: Entry;
   private loading = false;
   private output = '';
   private error?: string;
-  constructor(private options: Options) {}
+  constructor(private options: Options) {
+    this.marks = new DebugPoints(options, async () => {
+      this.points = this.marks.values;
+      this.changed();
+      const entry = this.active;
+      if (!entry || entry.hook) return;
+      try { await this.options.send(entry.view.owner, { action: 'points', session: entry.handle, points: this.points }); }
+      catch {
+        if (entry === this.active) {
+          this.error = 'No se pudieron comunicar los puntos al depurador.';
+          this.changed();
+        }
+      }
+    });
+  }
+
+  listen() { return this.marks.listen(); }
 
   begin(records: DebugOwner[]) {
     this.active?.hook?.abort();
@@ -60,6 +78,7 @@ export class DebugService {
     this.registered.clear();
     this.choices.clear();
     this.points = [];
+    this.marks.begin(records.length > 0);
     this.output = '';
     this.active = undefined;
     this.loading = false;
@@ -79,11 +98,11 @@ export class DebugService {
     return {
       revision: this.revision, available: !!(this.declarations.size || this.registered.size || this.active),
       loading: this.loading, choices: Array.from(this.choices.values(), entry => entry.choice),
-      points: this.points, output: this.output, error: this.error, session: this.active?.view,
+      points: this.points, output: this.output, error: this.error ?? this.marks.warning, session: this.active?.view,
     };
   }
 
-  update(owner: string, change: DebugUpdate) {
+  update(owner: string, change: DebugUpdate): boolean | { points: DebugPoint[] } | Promise<boolean | { points: DebugPoint[] }> {
     if (!this.allowed() || !this.owners.has(owner) || !change) return false;
     if (change.kind === 'providers') {
       if (change.available) this.registered.add(owner);
@@ -97,6 +116,10 @@ export class DebugService {
     const handle = change.session;
     if (!debugNumber(handle) || !handle) return false;
     if (change.kind === 'reserve') {
+      if (this.marks.ready) {
+        const owners = this.owners;
+        return this.marks.ready.then(() => owners === this.owners ? this.update(owner, change) : false);
+      }
       const name = debugText(change.name);
       if (!name || !debugType(change.type) || this.active ||
           (!this.declarations.has(owner) && !this.registered.has(owner))) return false;
@@ -222,27 +245,6 @@ export class DebugService {
     }
   }
 
-  private async mark(query: Extract<DebugRequest, { action: 'toggle' | 'clear' | 'refresh' | 'removeAll' }>) {
-    const owners = this.owners;
-    if (query.action === 'removeAll') this.points = [];
-    else if (query.action === 'toggle') {
-      const root = this.options.workspace();
-      const { path: file, line } = query;
-      if (!root || !debugNumber(line) || !line || typeof file !== 'string' || file.length > 4096 ||
-          !path.isAbsolute(file) || !inside(root, file)) return false;
-      const [base, target] = await Promise.all([this.options.realpath(root), this.options.realpath(file)]);
-      if (!inside(base, target) || !await this.options.file(target) || this.owners !== owners || !this.allowed()) return false;
-      const matches = (point: DebugPoint) => point.path === file && point.line === line;
-      if (this.points.some(matches)) this.points = this.points.filter(point => !matches(point));
-      else if (this.points.length < debugLimits.points) this.points = [...this.points, { path: file, line }];
-      else return false;
-    }
-    this.changed();
-    const entry = this.active;
-    if (entry && !entry.hook) await this.options.send(entry.view.owner, { action: 'points', session: entry.handle, points: this.points });
-    return true;
-  }
-
   async request(query: DebugRequest): Promise<DebugResponse> {
     if (!this.allowed() || !query) return false;
     const owners = this.owners;
@@ -256,7 +258,8 @@ export class DebugService {
         this.changed();
         return true;
       }
-      if (query.action === 'toggle' || query.action === 'removeAll') return await this.mark(query);
+      if (query.action === 'toggle') return await this.marks.mark({ path: query.path, line: query.line });
+      if (query.action === 'removeAll') return await this.marks.mark();
       if (query.action === 'launch') {
         const config = this.choices.get(query.key);
         if (this.active || this.loading || !config) return false;

@@ -90,7 +90,7 @@ de cada función, con los límites conocidos.
 | Entorno de terminal | `partial` | `environmentVariableCollection` en memoria para terminales nuevas de la ventana local de confianza. Sin persistencia, SSH, entorno estricto ni cambios en sesiones abiertas |
 | Terminales | `partial` | Terminales de sistema y pseudoterminales persistentes en el panel. API limitada a sesiones de la propia extensión en carpetas locales de confianza |
 | Pruebas | `partial` | Árbol por controlador, perfiles, selección, ejecución continua, cancelación, resultados, navegación a fallos y cobertura por archivo con marcas en Monaco |
-| Depuración | `partial` | `debuggers`, configuración con tareas de inicio y cierre, observadores y una sesión DAP local. Adaptador integrado y proceso por entrada estándar verificados |
+| Depuración | `partial` | `debuggers`, configuración con tareas de inicio y cierre, observadores, puntos de interrupción persistentes por carpeta y una sesión DAP local. Adaptador integrado y proceso por entrada estándar verificados |
 | Tema activo | `partial` | `activeColorTheme` y eventos de cambio por identidad, con variantes claras, oscuras y de alto contraste |
 | Marcas de editor | `partial` | Estilos, rangos móviles, texto virtual, ayuda y regla de desplazamiento. Sin imágenes ni CSS libre |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |

@@ -1,7 +1,9 @@
 import { TerminalEnvironment } from '../application/terminal-environment';
 import { NotebookBridge } from './notebooks';
 import type { NotebookOwner } from '../application/notebooks/service';
-import { BrowserWindow, shell, webContents } from 'electron';
+import path from 'node:path';
+import { ProfileBreakpoints } from '../infrastructure/profile-breakpoints';
+import { app, BrowserWindow, shell, webContents } from 'electron';
 import { WebviewBridge } from './webviews/bridge';
 import type { WebOwner } from '../application/webview-service';
 import type { WebUpdate } from '../domain/webviews';
@@ -48,6 +50,8 @@ type Options = {
   access: ExtensionFileSystem;
   fs: ExtensionFileSystemPort;
 };
+
+const profileBreakpoints = new ProfileBreakpoints(() => path.join(app.getPath('userData'), 'debug-breakpoints.json'));
 
 function control<T>(web: Electron.WebContents, channel: string, handler: (query: T) => unknown) {
   web.ipc.handle(channel + ':request', ({ sender, senderFrame }, query: T) => {
@@ -103,6 +107,7 @@ export class DesktopFeatures {
         { extensionId: owner, timeoutMs: 20_000 }),
     });
     this.debug = new DebugService({
+      store: profileBreakpoints,
       runTask: (name, signal) => this.tasks.runNamed(name, signal),
       ...access, realpath: file => options.fs.realpath(file),
       activate: options.activate, changed: () => this.debugFeed.changed(),
@@ -236,6 +241,7 @@ export class DesktopFeatures {
     this.webviews.register(web);
     this.notebooks.register(web);
     this.debugFeed.register(web);
+    web.once('destroyed', this.debug.listen());
     control<DebugRequest>(web, 'ext:debug', query => this.debug.request(query));
     this.testFeed.register(web);
     control<TestRequest>(web, 'ext:tests', query => this.tests.request(query));

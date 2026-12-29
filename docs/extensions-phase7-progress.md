@@ -191,8 +191,15 @@ El adaptador interpreta las expresiones y puede ejecutar código.
 Se probaron en Linux los atajos y el margen del editor, los botones de
 pausa, reinicio y cierre, un hilo auxiliar, la segunda posición de la pila,
 una variable anidada, el historial de consola y ambos adaptadores de ensayo.
-Los puntos conservan su línea durante la generación del host. No se
-persisten tras recargar ni se reajustan al editar el archivo.
+Los puntos marcados con F9 o en el margen se guardan por perfil y carpeta
+local de confianza en `debug-breakpoints.json`. Solo se guardan rutas
+relativas y números de línea, con un identificador de carpeta. Se conservan
+hasta 256 puntos por carpeta y las 64 carpetas más recientes dentro del
+presupuesto de almacenamiento. Las ventanas del mismo perfil se actualizan
+entre sí. Al restaurarlos se comprueba que los archivos sigan dentro de la
+carpeta y se espera la verificación del adaptador. Al revocar la confianza
+se ocultan hasta recuperarla. No se reajusta su línea al editar el archivo.
+Los puntos programáticos pertenecen a la extensión que los registró.
 
 ## 7.8 — Tareas del proyecto
 
