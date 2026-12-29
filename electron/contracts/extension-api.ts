@@ -197,6 +197,7 @@ export type ExtensionApi = {
   /** Reports the language the user is looking at, for `onLanguage:`. */
   notifyLanguage: (language: string) => void;
   /** Mirrors an open buffer for `workspace.textDocuments`. */
+  prepareSave: (uri: string, version: number, reason: 1 | 2 | 3) => Promise<string | null | false>;
   syncDocument: (event: DocumentSyncPayload) => void;
   /** Publishes the editor layout for `window.activeTextEditor`. */
   syncEditors: (payload: EditorSyncPayload) => void;

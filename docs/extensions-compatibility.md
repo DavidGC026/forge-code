@@ -67,6 +67,7 @@ de cada función, con los límites conocidos.
 | Colecciones de diagnósticos | `partial` | `DiagnosticCollection`, `getDiagnostics` y cambios de colección. Marcas en Monaco y Problemas junto al LSP nativo, con validación de versión y limpieza al deshabilitar |
 | Formato | `partial` | Documento, selección y caracteres disparadores. **Formato al escribir** es opcional. Las respuestas caducan al cambiar la revisión |
 | Sugerencias y ayuda | `partial` | Completado con snippets, hover y firmas. Selectores por lenguaje, esquema y patrón. Resolución diferida de documentación y ediciones, sin comandos incrustados |
+| Antes de guardar | `partial` | `onWillSaveTextDocument`, `waitUntil` y `TextDocumentSaveReason`. Las ediciones solo se aplican a la misma revisión del documento en carpetas de confianza |
 | Text documents | `partial` | `workspace.textDocuments`, `openTextDocument`, eventos con un cambio UTF-16 por revisión, `TextDocument.save` y `workspace.saveAll`. Para guardar, el documento debe estar abierto en la carpeta de confianza y coincidir con el buffer de Forge |
 | Sistemas de archivos de extensiones | `partial` | [Carpetas de sesión](./extensions-phase9-progress.md) con lector y escritor por proveedor, búsqueda, observación y permisos por raíz en proyectos locales de confianza |
 | Documentos virtuales | `partial` | [Proveedores de texto](./extensions-phase9-progress.md) de Node local y navegador, esquemas propios, apertura, cambios, cancelación y pestañas de solo lectura en proyectos de confianza |

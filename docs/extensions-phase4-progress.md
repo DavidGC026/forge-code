@@ -472,3 +472,25 @@ botones por elemento, los cambios de título y filtro, Escape y la
 limpieza al reiniciar. Los contratos también cubren mensajes obsoletos
 y extensiones simultáneas. La prueba de API ausente utiliza ahora
 `window.registerTerminalLinkProvider`.
+
+## Participantes del guardado
+
+Antes de guardar un documento de texto de una carpeta de confianza,
+Forge anuncia `workspace.onWillSaveTextDocument` con motivo manual o
+automático. Cada extensión activa puede aportar promesas de ediciones con
+`waitUntil` durante el evento. Se esperan hasta 1200 ms. La selección de
+participantes incluye los procesos que ya están activos. En SSH solo se
+comunica el documento si pertenece al destino y la carpeta autorizados.
+
+El proceso principal vuelve a comprobar los permisos, la generación,
+la versión y los rangos. Solo admite cambios al archivo actual. Un
+conjunto incompatible se descarta. En el editor activo las ediciones
+se agrupan para deshacerlas juntas. Si llega texto nuevo durante la
+preparación, se conserva el borrador y se detiene esa escritura. Se
+mantienen las comprobaciones de conflicto con el disco del guardado
+ordinario. Los cuadernos y editores personalizados siguen su propio flujo.
+
+`tests/smoke/activation.cjs` verifica el recorrido completo con un VSIX
+que aporta una edición asíncrona y compara el texto final en Monaco, disco
+y el evento posterior. Los contratos cubren espera acotada, dos propietarios,
+revocación de la sesión, cambios concurrentes y guardado recursivo.

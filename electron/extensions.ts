@@ -20,6 +20,7 @@ import { app, BrowserWindow, safeStorage } from 'electron';
 import { ExtensionSecrets } from './extensions/application/extension-secrets';
 import { EncryptedSecretStore } from './extensions/infrastructure/encrypted-secret-store';
 import * as path from 'path';
+import { saveParticipants } from './extensions/application/save-participants';
 import { RoutedExtensionHost } from './extensions/infrastructure/hosts/routed-host';
 import { executable } from './extensions/domain/host-placement';
 import type { InstalledExtensionRecord } from './extensions/domain/extension-manifest';
@@ -578,6 +579,20 @@ export function createExtensionRuntime(
 
   // `workspace.applyEdit`. All or nothing: everything is validated —policy,
   // versions, overlaps— before a single character is written.
+  const prepareSave = saveParticipants({
+    generation: () => hostSession.current && extensionHost.state.status === 'running' &&
+      getWorkspaceTrustStatus().state === 'trusted' ? extensionHost.state.generation : null,
+    read: uri => documentMirror.get(uri),
+    request: (uri, version, reason) => extensionHost.request('documents.willSave', { uri, version, reason }, { timeoutMs: 1600 }),
+    authorize: async (owner, uri) => {
+      const entry = extensionRegistry.get(owner);
+      if (!entry || !entry.enabled || !executable(placementFor(entry, 'trusted')))
+        throw new RpcError('CANCELLED', 'La extensión ya no está disponible.');
+      if (customResource(uri)) await mounts.authorise(owner, uri, true);
+      else await extensionFileSystem.authorise(owner, uri, 'write');
+    },
+    apply: async (uri, edits, expected) => !!editorRequests && editorRequests.apply(uri, edits, expected),
+  });
   const workspaceEditService = new WorkspaceEditService({
     mirror: documentMirror,
     registeredRename: (owner, id) => languageBridge.service.registered(owner, id, 'rename'),
@@ -907,6 +922,7 @@ export function createExtensionRuntime(
     fileOperation,
     syncExtensionEditors,
     configureExtensionEditors,
+    prepareSave,
     syncExtensionDocument,
     configureExtensionRemoteFileSystem,
     resolveExtensionMessage,

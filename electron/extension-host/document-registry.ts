@@ -13,6 +13,7 @@
  *   to the extension that made it, so `deactivate` takes its listeners with
  *   it (the ownership pattern of `HostCommandRegistry`).
  */
+import { SaveEvents } from './vscode-api/save-event';
 import { EventEmitter, Range } from './vscode-api/primitives';
 import type { Event } from './vscode-api/primitives';
 import { TextDocument } from './vscode-api/text-document';
@@ -25,6 +26,7 @@ export interface TextDocumentChangeEvent {
 }
 
 export class DocumentRegistry {
+  readonly willSave = new SaveEvents();
   private readonly adopted = new Set<string>();
   private readonly documents = new Map<string, TextDocument>();
   private readonly onOpen = new EventEmitter<TextDocument>();
@@ -138,12 +140,13 @@ export class DocumentRegistry {
     this.onOpen.dispose();
     this.onChange.dispose();
     this.onSave.dispose();
+    this.willSave.dispose();
     this.onClose.dispose();
   }
 
   private create(state: TextDocumentState): TextDocument {
     return new TextDocument(state, (document) => (
-      this.requestSave ? this.requestSave(document.fileName, document.version) : Promise.resolve(false)
+      this.requestSave && !this.willSave.inProgress(document) ? this.requestSave(document.fileName, document.version) : Promise.resolve(false)
     ));
   }
 }

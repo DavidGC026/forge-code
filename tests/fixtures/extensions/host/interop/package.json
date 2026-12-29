@@ -9,6 +9,7 @@
   "contributes": {
     "commands": [
       { "command": "fixture.interop.state", "title": "Consultar activación" },
+      { "command": "fixture.interop.save", "title": "Probar edición antes de guardar" },
       { "command": "fixture.interop.close", "title": "Cerrar pestaña de prueba" }
     ]
   }

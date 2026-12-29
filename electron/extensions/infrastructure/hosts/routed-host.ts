@@ -168,6 +168,16 @@ export class RoutedExtensionHost implements ExtensionHost {
       if (!this.live(child)) throw unavailable();
       return child.send(method, payload, options);
     }
+    if (!owner && method === 'documents.willSave') {
+      const responses = [this.local.request(method, payload, options)];
+      for (const child of this.children.values()) {
+        if (!this.live(child) || child.host.state.status !== 'running') continue;
+        responses.push(child.send(method, payload, options).then(result =>
+          this.live(child) && Array.isArray(result) ? result.filter(group => group?.owner === child.owner) : []));
+      }
+      const results = await Promise.allSettled(responses);
+      return results.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
+    }
     if (!owner && shared.has(method)) {
       for (const child of this.children.values()) {
         if (child.host.state.status === 'starting') {

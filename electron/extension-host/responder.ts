@@ -181,6 +181,15 @@ export function createHostResponder(options: Required<Pick<BootstrapResponderOpt
           const result = await parent.run(message.id, () => requireRuntime().activate(extensionIdOf(message)));
           return reply(message, 'response', result);
         }
+        case 'documents.willSave': {
+          const { uri, version, reason } = plainRecord(message.payload);
+          const registry = requireRuntime().documents;
+          const doc = typeof uri === 'string' && registry.get(uri);
+          if (!doc || doc.version !== version || typeof reason !== 'number' || ![1, 2, 3].includes(reason))
+            return reply(message, 'response', []);
+          const groups = await registry.willSave.collect(doc, reason);
+          return reply(message, 'response', groups);
+        }
         case 'documents.sync': {
           // The renderer's view of the buffers, relayed by main. Each kind is
           // applied by the registry, which is what fires the extension-facing

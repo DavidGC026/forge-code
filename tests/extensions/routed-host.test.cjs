@@ -9,6 +9,8 @@ function setup(t) {
   const events = [], calls = [];
   const build = target => createFakeLauncher(timers, {
     respond(envelope) {
+      if (envelope.method === 'documents.willSave') return responseTo(envelope,
+        [{ owner: 'test.' + target, edits: [] }, ...(target === 'web' ? [{ owner: 'test.node', edits: [] }] : [])]);
       if (['lifecycle.activate', 'commands.execute'].includes(envelope.method)) return responseTo(envelope, target);
       if (envelope.kind !== 'request') return null;
     },
@@ -78,4 +80,13 @@ test('rechaza llamadas con otra identidad y retira comandos del proceso que fina
   assert.equal(host.state.status, 'running');
   assert.equal(await send('node', 'commands.execute'), 'node');
   await assert.rejects(send('web', 'commands.execute'));
+});
+
+test('antes de guardar pregunta solo a procesos activos y mantiene la identidad de cada Worker', async t => {
+  const { host, send, launchers } = setup(t);
+  await host.start();
+  await send('web');
+  const changes = await host.request('documents.willSave', { uri: '/w/a', reason: 1, version: 5 });
+  assert.deepEqual(changes.map(c => c.owner), ['test.node', 'test.web']);
+  assert.equal(launchers.ssh.generations.length, 0);
 });

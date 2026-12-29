@@ -1,3 +1,4 @@
+import { attributeRequest } from './rejections';
 import { AsyncLocalStorage } from 'async_hooks';
 import { interactiveRequest, matchesResponse, RPC_PENDING_LIMIT, RpcError, RPC_PROTOCOL_VERSION, type RpcEnvelope, type RpcLogLevel } from '../extensions/domain/rpc-protocol';
 import { UI_TIMEOUT } from '../extensions/domain/workbench-ui';
@@ -61,7 +62,8 @@ export function hostMessages(options: BootstrapResponderOptions, generation: () 
     payload: unknown,
     extensionId?: string,
     timeoutMs = method === 'window.ui' || interactiveRequest(method, payload) ? UI_TIMEOUT + 5_000 : 60_000,
-  ): Promise<unknown> => new Promise((resolve, reject) => {
+  ): Promise<unknown> => new Promise((resolve, failRequest) => {
+    const reject = (error: RpcError) => failRequest(attributeRequest(error, extensionId));
     if (!options.notify) {
       reject(new RpcError('HOST_UNAVAILABLE', 'El host no tiene canal hacia main.'));
       return;

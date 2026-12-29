@@ -6,12 +6,23 @@ exports.activate = async context => {
   if (optional) await optional.activate();
   const peer = api.extensions.getExtension('forge-tests.module');
   const tools = await peer.activate();
+  const saved = [];
   const changes = [];
   const operations = [];
   const tabs = api.window.tabGroups;
   const collection = context.environmentVariableCollection;
   collection.replace('FORGE_FIXTURE', 'uno');
   context.subscriptions.push(
+    api.workspace.onWillSaveTextDocument(event => {
+      if (event.reason !== api.TextDocumentSaveReason.Manual || event.document.getText() !== 'editado') return;
+      saved.push('antes');
+      event.waitUntil(Promise.resolve([api.TextEdit.insert(new api.Position(0, 7), '!')]));
+    }),
+    api.workspace.onDidSaveTextDocument(doc => saved.push(doc.getText())),
+    api.commands.registerCommand('fixture.interop.save', async () => {
+      const success = await api.window.activeTextEditor.document.save();
+      return { success, saved };
+    }),
     api.workspace.onWillCreateFiles(event => {
       event.waitUntil(Promise.resolve().then(() => { operations.push('creating ' + event.files[0].path.split('/').pop()); }));
     }),

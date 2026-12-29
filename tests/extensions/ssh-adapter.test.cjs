@@ -145,3 +145,12 @@ test('cambiar el paquete después de autorizarlo cancela la transferencia antes 
   assert.equal(execution.placement(entry, 'trusted', false).target, 'blocked');
   assert.equal(updates.length, 2);
 });
+
+test('el guardado solo se anuncia para documentos del destino SSH autorizado', async t => {
+  const { adapter } = harness(t);
+  for (const uri of ['/local', 'ssh://other/srv/proyecto%20uno/file']) {
+    assert.deepEqual(await adapter.forward('documents.willSave', { uri, reason: 1, version: 3 }, assert.fail), []);
+  }
+  const data = await adapter.forward('documents.willSave', { uri: file, reason: 2, version: 3, hidden: true }, async v => v);
+  assert.deepEqual(data, { uri: physical, reason: 2, version: 3 });
+});

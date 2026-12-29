@@ -52,6 +52,13 @@ async function run({ evaluate, wait }, workspace) {
   assert.equal((await evaluate(close)).result, false);
   await evaluate('e.getModel().undo()');
   await wait('la pestaña limpia', report + '.then(s=>!s.result.tabs[0][1])');
+  await evaluate('e.executeEdits("qa",[{range:e.getModel().getFullModelRange(),text:"editado"}])');
+  await wait('la revisión que se va a guardar', report + '.then(s=>s.result.tabs[0][1])');
+  const save = await evaluate(ext + 'executeCommand("fixture.interop.save",[])');
+  assert.deepEqual(save.result, { success: true, saved: ['antes', 'editado!'] });
+  assert.equal(fs.readFileSync(path.join(workspace, 'prueba.txt'), 'utf8'), 'editado!');
+  assert.equal(await evaluate('e.getValue()'), 'editado!');
+  console.log('Edición antes de guardar y notificación del contenido escrito OK');
   assert.equal((await evaluate(close)).result, true);
   await wait('el evento de cierre', report + '.then(s=>s.result.tabs.length===0 && s.result.changes.at(-1)===1)');
   const start = JSON.stringify(path.join(workspace, 'nuevo.txt'));

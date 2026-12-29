@@ -473,6 +473,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Fire-and-forget: `send`, not `invoke`. Opening a file must not wait
     // on an extension activating, nor fail when one does.
     notifyLanguage: (language: string) => ipcRenderer.send('ext:activate:language', language),
+    prepareSave: (uri, version, reason) => ipcRenderer.invoke('ext:documents:prepareSave', uri, version, reason),
     syncDocument: (event: DocumentSyncPayload) => ipcRenderer.send('ext:documents:sync', event),
     syncEditors: (payload: EditorSyncPayload) => ipcRenderer.send('ext:editors:sync', payload),
     onShowDocument: (callback: (request: EditorShowRequest) => void) => {

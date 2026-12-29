@@ -99,8 +99,9 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
     if (!before.mounted && !before.notebook && !before.custom && state.formatOnSave && id === state.activeTabId) {
       try { await state.formatActiveDocument?.(); } catch { /* best-effort formatting */ }
     }
-    const tab = find(id);
-    if (!tab || tab.path !== before.path || get().agentWritingPaths.has(tab.path)) return false;
+    const initial = find(id);
+    if (!initial || initial.path !== before.path || get().agentWritingPaths.has(initial.path)) return false;
+    let tab = initial;
     try {
       if (tab.notebook) return await saveNotebook(tab, !automatic && expected === undefined);
       if (tab.mounted?.disconnected) {
@@ -109,6 +110,20 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
       }
       if (tab.mounted && !tab.mounted.writable) return false;
       if (!tab.mounted && /^[a-z][a-z0-9+.-]+:/i.test(tab.path) && !tab.path.startsWith('ssh://')) return false;
+      const prepare = window.electronAPI.ext?.prepareSave;
+      if (prepare && !tab.custom) {
+        documentSyncService.change(tab.path, tab.content, tab.isUnsaved);
+        const version = documentSyncService.revisionFor(tab.path, tab.content);
+        if (version !== undefined) {
+          const result = await prepare(tab.path, version, automatic ? 2 : 1);
+          const current = find(id);
+          if (result === false || !current || current.path !== tab.path || current.content !== (result ?? tab.content) ||
+              current.savedContent !== tab.savedContent || get().agentWritingPaths.has(tab.path) || current.mounted?.disconnected)
+            return false;
+          tab = current;
+          cancelAutoSave(id);
+        }
+      }
       const save = (base: string | null) => tab.mounted
         ? window.electronAPI.ext.mounts.request({ action: 'save', key: tab.mounted.key,
           uri: tab.path, content: tab.content, expected: base })

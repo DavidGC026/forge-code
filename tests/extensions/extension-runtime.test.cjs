@@ -954,3 +954,17 @@ test('un rechazo se atribuye sin divulgar texto privado y los fallos ajenos sigu
   assert.equal(logs[0][2], 'one.test');
   assert.doesNotMatch(JSON.stringify(logs), /PRIVATE/);
 });
+
+test('una respuesta de error tardía conserva el propietario sin copiar el mensaje RPC', async () => {
+  const { hostMessages } = require('../../dist-electron/extension-host/host-messages.js');
+  const { reportRejection } = require('../../dist-electron/extension-host/rejections.js');
+  let sent;
+  const bus = hostMessages({ notify: envelope => { sent = envelope; } }, () => 2);
+  const request = bus.hostRequest('window.ui', {}, 'sample.test');
+  bus.settle({ ...sent, kind: 'error', payload: { code: 'INVALID_PAYLOAD', message: 'PRIVATE' } });
+  const errors = [];
+  const error = await request.catch(e => e);
+  assert.equal(reportRejection(error, (...args) => errors.push(args)), true);
+  assert.equal(errors[0][2], 'sample.test');
+  assert.doesNotMatch(JSON.stringify(errors), /PRIVATE/);
+});

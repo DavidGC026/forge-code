@@ -89,6 +89,13 @@ export function sshHost(options: Options): SeparateHost {
       current();
       const body = record(payload);
       switch (method) {
+        case 'documents.willSave': {
+          const uri = project.match(body.uri);
+          if (!uri) return [];
+          const result = await send({ uri, reason: body.reason, version: body.version });
+          current();
+          return result;
+        }
         case 'documents.sync': {
           const document = record(body.document);
           const uri = project.match(body.uri ?? document.uri);

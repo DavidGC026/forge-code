@@ -593,3 +593,66 @@ test('language queries flush exactly the matching pending text and never reuse a
   s.service.close(uri);
   assert.equal(s.service.revisionFor(uri, 'dos'), undefined);
 });
+
+test('antes de guardar espera cambios inmediatos, ignora tarde y evita una llamada recursiva', async () => {
+  const { asExtension } = require('../../dist-electron/extension-host/owner.js');
+  const { TextEdit } = require('../../dist-electron/extension-host/vscode-api/workspace-edit.js');
+  const registry = new DocumentRegistry(assert.fail);
+  const doc = registry.open({ uri: '/p/x', version: 1, content: 'hi', languageId: 'text', isDirty: true });
+  const edit = TextEdit.insert(new Position(0, 2), '!');
+  let late, saved, seen, reason;
+  asExtension('one', () => registry.willSave.event(e => {
+    late = e.waitUntil;
+    reason = e.reason;
+    seen = e.document;
+    saved = e.document.save();
+    e.waitUntil(Promise.resolve([edit]));
+    e.waitUntil(Promise.reject(new Error('fallo aislado')));
+  }));
+  asExtension('two', () => registry.willSave.event(e => {
+    e.waitUntil(new Promise(() => {}));
+  }));
+  const result = await registry.willSave.collect(doc, 2, 15);
+  assert.equal(await saved, false);
+  assert.equal(seen, doc);
+  assert.equal(reason, 2);
+  assert.throws(() => late(Promise.resolve([edit])));
+  assert.deepEqual(result, [{ owner: 'one', edits: [
+    { startLine: 0, startCharacter: 2, endLine: 0, endCharacter: 2, newText: '!' },
+  ] }]);
+  const pending = registry.willSave.collect(doc, 1, 5);
+  registry.change('/p/x', { version: 2, content: 'usr' });
+  assert.deepEqual(await pending, []);
+  registry.dispose();
+});
+
+test('guardado con participantes valida cada propietario y la versión, y aplica un único grupo', async () => {
+  const { saveParticipants } = require('../../dist-electron/extensions/application/save-participants.js');
+  let generation = 1, applies = 0;
+  const doc = { version: 1, content: 'x' };
+  const edit = { startLine: 0, startCharacter: 0, endLine: 0, endCharacter: 1, newText: 'z' };
+  const request = async () => [{ owner: 'one', edits: [edit] }];
+  const ports = {
+    generation: () => generation, read: () => doc, request, authorize: async () => {},
+    apply: async (uri, edits, expected) => {
+      assert.equal(uri, '/file');
+      assert.deepEqual(edits, [edit]);
+      assert.equal(expected, 'x');
+      doc.content = 'z';
+      doc.version++;
+      applies++;
+      return true;
+    },
+  };
+  const run = options => saveParticipants({ ...ports, ...options })('/file', 1, 1);
+  assert.equal(await run({ generation: () => null }), null);
+  assert.equal(await run({ authorize: async () => { throw Error('no'); } }), null);
+  assert.equal(await run({ request: async () => [{ owner: 'one', edits: [edit, edit] }] }), null);
+  assert.equal(await run({ request: async () => [{ owner: 'one', edits: [{ ...edit, startLine: -1 }] }] }), null);
+  assert.equal(await run({ authorize: async () => { generation++; } }), null);
+  assert.equal(await run({ apply: async () => false }), false);
+  assert.equal(applies, 0);
+  assert.equal(await run(), 'z');
+  assert.equal(applies, 1);
+  assert.equal(await run(), null);
+});

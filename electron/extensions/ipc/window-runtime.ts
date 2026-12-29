@@ -173,6 +173,9 @@ export function registerWindowRuntime(window: BrowserWindow, runtime: ExtensionR
   editorRequests.register(web);
   configureExtensionEditors(editorRequests, actions.save);
 
+  ipcMain.handle('ext:documents:prepareSave', (event, uri: string, version: number, reason: number) =>
+    event.senderFrame === web.mainFrame ? runtime.prepareSave(uri, version, reason) : null);
+
   ipcMain.on('ext:documents:sync', (event, payload: unknown) => {
     if (editorRequests.track(event.sender, payload)) syncExtensionDocument(payload);
   });

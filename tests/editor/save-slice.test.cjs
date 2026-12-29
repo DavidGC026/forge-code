@@ -17,7 +17,7 @@ function setup(saveDocument = async () => ({saved: true})) {
   const out = {};
   new Function('exports','window','require',compiled)(out,win,id=>{
     if (id.endsWith('/registry')) return { documentSyncService:{
-      save:(...args)=>events.push(['save',...args]),change:(...args)=>events.push(['change',...args]),
+      revisionFor:()=>1, save:(...args)=>events.push(['save',...args]),change:(...args)=>events.push(['change',...args]),
     }};
     if (id.endsWith('/ipcError')) return {cleanIpcError:s=>s};
     throw Error(id);
@@ -179,4 +179,27 @@ test('un borrador desconectado exige copia manual y respeta la cancelación del 
   assert.equal(state().openTabs[0].isUnsaved, false);
   assert.deepEqual(calls, []);
   assert.deepEqual(events, []);
+});
+
+test('conserva lo escrito mientras una extensión prepara el guardado', async () => {
+  const { state, update, calls, win } = setup();
+  let done;
+  win.electronAPI.ext = { prepareSave: (uri, version, reason) => {
+    assert.equal(reason, 2);
+    return new Promise(resolve => { done = resolve; });
+  } };
+  const saving = state().saveFile('a', true);
+  await tick();
+  update('a', 'más reciente');
+  done(null);
+  assert.equal(await saving, false);
+  assert.deepEqual(calls, []);
+  assert.equal(state().openTabs[0].content, 'más reciente');
+  win.electronAPI.ext.prepareSave = async (uri, version, reason) => {
+    assert.equal(reason, 1);
+    update('a', 'formateado');
+    return 'formateado';
+  };
+  assert.equal(await state().saveFile('a'), true);
+  assert.deepEqual(calls, [['a', 'formateado', 'base']]);
 });

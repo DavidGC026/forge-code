@@ -84,6 +84,7 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
     },
     onDidOpenTextDocument: events.wrap(extensionId, registry.onDidOpenTextDocument),
     onDidChangeTextDocument: events.wrap(extensionId, registry.onDidChangeTextDocument),
+    onWillSaveTextDocument: events.wrap(extensionId, registry.willSave.event),
     onDidSaveTextDocument: events.wrap(extensionId, registry.onDidSaveTextDocument),
     onDidCloseTextDocument: events.wrap(extensionId, registry.onDidCloseTextDocument),
     saveAll: async (includeUntitled = false) => {
