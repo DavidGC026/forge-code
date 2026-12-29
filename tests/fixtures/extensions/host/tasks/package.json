@@ -8,6 +8,13 @@
   "capabilities": { "untrustedWorkspaces": { "supported": true } },
   "contributes": {
     "taskDefinitions": [{ "type": "ensayo", "required": ["id"], "properties": { "id": { "type": "string" } } }],
+    "problemPatterns": [
+      { "name": "revision", "regexp": "^(.+):(\\d+):(\\d+)-(\\d+): (\\w+) (\\w+): (.+)$",
+        "file": 1, "line": 2, "column": 3, "endColumn": 4, "severity": 5, "code": 6, "message": 7 }
+    ],
+    "problemMatchers": [
+      { "name": "revision", "source": "Taller", "fileLocation": "relative", "pattern": "$revision" }
+    ],
     "commands": [
       { "command": "fixture.tasks.stats", "title": "Estado de las tareas" },
       { "command": "fixture.tasks.direct", "title": "Iniciar una tarea de ensayo" }

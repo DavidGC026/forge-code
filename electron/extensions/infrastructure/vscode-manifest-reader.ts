@@ -1,4 +1,5 @@
 import { readTaskDefinitions } from '../domain/tasks';
+import { readProblemPatterns, readProblemMatchers } from '../domain/problem-matchers';
 import { readAuthProviders } from '../domain/authentication';
 import { iconDefaults } from '../domain/product-icons';
 import { readViews, readContainers } from '../domain/view-manifest';
@@ -417,6 +418,8 @@ export class VscodeManifestReader implements ManifestReader {
       keybindings: normalizeKeybindings(contributes),
       grammars: normalizeGrammars(contributes),
       ...(Array.isArray(contributes.taskDefinitions) && { taskDefinitions: readTaskDefinitions(contributes.taskDefinitions) }),
+      ...(Array.isArray(contributes.problemPatterns) && { problemPatterns: readProblemPatterns(contributes.problemPatterns) }),
+      ...(Array.isArray(contributes.problemMatchers) && { problemMatchers: readProblemMatchers(contributes.problemMatchers) }),
       ...(Array.isArray(contributes.authentication) && { authentication: readAuthProviders(contributes.authentication) }),
       ...(Array.isArray(contributes.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(contributes.semanticTokenScopes) }),
       menus: normalizeMenus(contributes),

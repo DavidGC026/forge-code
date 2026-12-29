@@ -316,7 +316,7 @@ confianza. Se probaron una consola, un proceso breve y una pseudoterminal.
 
 Trabajo:
 
-- Proveedores y ejecuciones disponibles. Integrar los patrones de problemas.
+- Proveedores, ejecuciones y patrones de problemas disponibles al finalizar.
 - Terminal API sobre el servicio PTY persistente.
 - Testing API y panel de resultados.
 - Debug configuration providers y tracker factories.

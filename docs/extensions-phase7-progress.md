@@ -73,3 +73,25 @@ En Linux, el VSIX `tasks` verificó una lista cargada bajo demanda, argumentos
 literales y con espacios, un intérprete con entorno propio, código 4 en una
 tarea virtual, detención de un proceso largo y bloqueo tras revocar la
 confianza. Al concederla de nuevo la tarea volvió a ejecutarse.
+
+## 7.3 — Mensajes de las tareas en Problemas
+
+Al finalizar el proceso o la pseudoterminal, Forge analiza los primeros
+1 048 576 caracteres de salida. Admite los formatos de texto de
+`$tsc`, `$gcc`, `$msCompile`, `$eslint-compact` y `$eslint-stylish`,
+además de patrones de una o varias líneas y referencias a patrones y
+bases de la propia extensión. El análisis de `$tsc-watch` se hace al
+finalizar. La detección continua de ciclos de compilación queda pendiente.
+
+Un hilo separado interpreta las expresiones con un límite de 1,8 segundos,
+25 000 líneas y 1 000 avisos en 128 archivos por ejecución. Hay dos hilos
+simultáneos como máximo. Solo se pueden abrir archivos existentes dentro de
+la carpeta de trabajo, tras comprobar la ruta real. Se conservan las
+últimas 24 colecciones. Repetir la misma tarea sustituye sus avisos.
+Detenerla o reiniciar el host descarta los resultados pendientes.
+
+El VSIX `tasks` emite un aviso con color y otro fuera del proyecto.
+En la prueba de Linux se mostró uno. El contador de la tarea abrió
+**Problemas** y el aviso seleccionó las cuatro primeras letras de la
+tercera línea de `tareas.txt`. Al repetir la tarea sin errores se
+retiraron el subrayado y el aviso.

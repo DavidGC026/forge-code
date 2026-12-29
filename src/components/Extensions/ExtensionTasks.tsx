@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, CircleSlash, XCircle, ListChecks, Loader2, Play, RefreshCw, Square } from 'lucide-react';
+import { useStore } from '../../store';
 import { useSnapshot } from '../../extensions/useSnapshot';
 import type { TaskRequest, TaskRun, TaskStatus } from '../../../electron/extensions/domain/tasks';
 
@@ -23,7 +24,10 @@ function Run({ item, stop }: { item: TaskRun; stop(): void }) {
       <div className="truncate text-forge-text-strong">{item.name}</div>
       <div className="text-forge-text/75">
         {statuses[item.status]}{item.code !== undefined ? ' · salida ' + item.code : ''}
-        {item.problems ? ' · ' + item.problems + (item.problems === 1 ? ' problema' : ' problemas') : ''}
+        {!!item.problems && <> · <button className="text-forge-gold hover:underline"
+          onClick={() => useStore.getState().setBottomTab('problems')}>
+          {item.problems}{item.problems === 1 ? ' problema' : ' problemas'}
+        </button></>}
       </div>
     </div>
     {busy && <button className="p-1.5 rounded hover:bg-white/5 text-forge-accent"

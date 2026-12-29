@@ -22,6 +22,8 @@ export interface LoadedContributionCounts {
   /** Menu items surfaced in workbench context menus (declared inline). */
   menus: number;
   taskDefinitions: number;
+  problemPatterns: number;
+  problemMatchers: number;
   authentication: number;
   views: number;
   viewsContainers: number;

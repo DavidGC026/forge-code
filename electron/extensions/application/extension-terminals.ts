@@ -1,4 +1,5 @@
 import path from 'path';
+import type { TaskMonitor } from './task-problems';
 import {
   readLaunch, terminalName, terminalLimits, TerminalExitReason, type TerminalAction, type TerminalPresentation,
   type TerminalStarted, type TerminalEvent, type TerminalLaunch,
@@ -16,6 +17,7 @@ type Options = {
   workspace(): string | null;
   client(): TerminalClient | undefined;
   authorise(owner: string, path: string): Promise<string>;
+  monitor?(owner: string, run: number, cwd: string): TaskMonitor | null | undefined;
   start(launch: Launch): TerminalProcess;
   send(owner: string, event: TerminalEvent): Promise<unknown>;
 };
@@ -74,7 +76,7 @@ export class ExtensionTerminals {
     if (reason === 'extension') this.present({ kind: 'remove', id: entry.id, owner: entry.owner }, entry.client);
   }
 
-  private async create(owner: string, handle: number, raw: TerminalLaunch): Promise<TerminalStarted | null> {
+  private async create(owner: string, handle: number, raw: TerminalLaunch, taskRun?: number): Promise<TerminalStarted | null> {
     const key = owner + ':' + handle;
     const root = this.options.workspace();
     const launch = readLaunch(raw);
@@ -91,6 +93,8 @@ export class ExtensionTerminals {
       if (/^[a-z][\w+.-]*:\/\//i.test(cwd)) return null;
       const real = await this.options.authorise(owner, path.resolve(root, cwd));
       if (entry.ended || !this.options.trusted() || this.options.workspace() !== root || client.isDestroyed()) return null;
+      const monitor = taskRun === undefined ? undefined : this.options.monitor?.(owner, taskRun, real);
+      if (monitor === null) return null;
       const child = entry.virtual ? this.virtual(entry) : this.options.start({
         executable: launch.shellPath, args: launch.shellArgs, env: launch.env, strictEnv: launch.strictEnv, cwd: real,
       });
@@ -101,7 +105,11 @@ export class ExtensionTerminals {
           entry.interacted = true;
           this.notify(entry, { kind: 'interact' });
         },
-        exit: (code, reason) => this.finish(entry, code, reason),
+        data: monitor?.data,
+        exit: (code, reason) => {
+          monitor?.end(reason === 'process');
+          this.finish(entry, code, reason);
+        },
       });
       if (launch.message) this.options.hub.output(entry.id, launch.message + '\r\n');
       this.clients.add(client);
@@ -119,7 +127,7 @@ export class ExtensionTerminals {
   async handle(owner: string, query: TerminalAction) {
     if (!this.owners.has(owner) || !this.options.trusted() || !Number.isSafeInteger(query?.handle) || query.handle < 1)
       return false;
-    if (query.action === 'create') return this.create(owner, query.handle, query.options);
+    if (query.action === 'create') return this.create(owner, query.handle, query.options, query.taskRun);
     const entry = this.sessions.get(owner + ':' + query.handle);
     if (!entry?.id || entry.ended) return false;
     const { id, client } = entry;

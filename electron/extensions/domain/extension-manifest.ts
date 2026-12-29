@@ -190,6 +190,8 @@ export interface NormalizedExtensionManifest {
   menus: ExtensionMenuItemManifest[];
   views?: import('./view-manifest').ViewManifest[];
   taskDefinitions?: import('./tasks').TaskDeclaration[];
+  problemPatterns?: import('./problem-matchers').NamedPattern[];
+  problemMatchers?: import('./problem-matchers').NamedMatcher[];
   authentication?: import('./authentication').AuthProvider[];
   viewsContainers?: import('./view-manifest').ViewContainer[];
   /** Where the extension declares it is willing to run (`capabilities`). */

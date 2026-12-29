@@ -1,6 +1,9 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
 import { AuthenticationService, type AuthOwner } from '../application/authentication-service';
 import type { AuthChoice, AuthRegistration, ManageAuth } from '../domain/authentication';
+import { TaskProblems } from '../application/task-problems';
+import { OutputParser } from '../infrastructure/parse-task-output';
+import type { DiagnosticGroup } from '../domain/diagnostics';
 import { TaskService, type TaskOwner } from '../application/task-service';
 import type { TaskRequest, TaskUpdate } from '../domain/tasks';
 import { ExtensionTerminals } from '../application/extension-terminals';
@@ -18,6 +21,7 @@ import { publishSnapshot } from './snapshot';
 
 type Options = {
   host: ExtensionHost;
+  taskDiagnostics(groups: DiagnosticGroup[]): void;
   trusted(): boolean;
   workspace(): string | null;
   activate(owner: string, reason: string): Promise<void>;
@@ -38,7 +42,14 @@ export class DesktopFeatures {
 
   private terminals?: ExtensionTerminals;
   constructor(private options: Options) {
+    const parser = new OutputParser();
     this.tasks = new TaskService({
+      problems: new TaskProblems({
+        trusted: options.trusted, workspace: options.workspace, publish: options.taskDiagnostics,
+        authorise: (owner, target) => options.access.authorise(owner, target, 'read'),
+        file: async target => ((await options.fs.stat(target)).type & 1) === 1,
+        parse: (input, signal) => parser.parse(input, signal),
+      }),
       trusted: options.trusted, workspace: options.workspace, activate: options.activate,
       changed: () => this.taskFeed.changed(),
       send: (owner, payload) => options.host.request('features.event', { name: 'tasks', payload },
@@ -67,6 +78,7 @@ export class DesktopFeatures {
 
   connectTerminals(bridge: TerminalBridge, focused: () => Electron.WebContents | undefined) {
     this.terminals = new ExtensionTerminals({
+      monitor: (owner, task, cwd) => this.tasks.monitor(owner, task, cwd),
       hub: bridge.sessions, start: startProcess, trusted: this.options.trusted, workspace: this.options.workspace,
       authorise: (owner, target) => this.options.access.authorise(owner, target, 'read'),
       client: () => {

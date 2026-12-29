@@ -193,6 +193,8 @@ function entryToPayload(
     semanticTokenScopes: entry.semanticTokenScopes?.length ?? 0,
     menus: entry.menus.length,
     taskDefinitions: entry.taskDefinitions?.length ?? 0,
+    problemPatterns: entry.problemPatterns?.length ?? 0,
+    problemMatchers: entry.problemMatchers?.length ?? 0,
     authentication: entry.authentication?.length ?? 0,
     views: entry.views?.filter(view => view.type === 'tree').length ?? 0,
     viewsContainers: entry.viewsContainers?.length ?? 0,
@@ -1182,6 +1184,7 @@ const activationService = new ExtensionActivationService({
 });
 
 export const desktopFeatures = new DesktopFeatures({
+  taskDiagnostics: groups => editorOverlays.taskDiagnostics(groups),
   workspace: localWorkspaceDir,
   host: extensionHost, trusted: () => getWorkspaceTrustStatus().state === 'trusted',
   access: extensionFileSystem, fs: extensionFileSystemPort,

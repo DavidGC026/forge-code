@@ -2,18 +2,21 @@ import {
   taskLabel, taskLimit, taskType, type TaskCard, type TaskDeclaration, type TaskRequest, type TaskRun,
   type TaskOffer, type TaskSnapshot, type TaskUpdate, type HostTaskRequest,
 } from '../domain/tasks';
+import type { ProblemContributions } from '../domain/problem-matchers';
+import type { TaskProblems, TaskMonitor } from './task-problems';
 
-export type TaskOwner = { id: string; taskDefinitions?: readonly TaskDeclaration[]; activationEvents?: readonly string[] };
+export type TaskOwner = ProblemContributions & { id: string; taskDefinitions?: readonly TaskDeclaration[]; activationEvents?: readonly string[] };
 type Options = {
   trusted(): boolean;
   workspace(): string | null;
+  problems?: TaskProblems;
   changed(): void;
   activate(owner: string, reason: string): Promise<void>;
   send(owner: string, request: HostTaskRequest): Promise<unknown>;
 };
 type Registration = { owner: string; type: string; registration: number };
 type Entry = { card: TaskCard; source: Registration; ticket: number };
-type Run = { card: TaskRun; id: number };
+type Run = { card: TaskRun; id: number; attached?: boolean; watch?: (cwd: string) => TaskMonitor };
 const positive = (id: number) => Number.isSafeInteger(id) && id > 0;
 
 /** Only labels and monotonically increasing keys cross into the workbench.
@@ -31,6 +34,7 @@ export class TaskService {
   constructor(private options: Options) {}
 
   begin(records: TaskOwner[]) {
+    this.options.problems?.begin(records);
     this.owners = new Set(records.map(record => record.id));
     this.declarations = [];
     for (const record of records) {
@@ -83,7 +87,14 @@ export class TaskService {
         const label = taskLabel(data.label);
         if (current || !label || active.length >= taskLimit.running) return false;
         const key = this.next++;
-        this.runs.set(key, { id: data.run, card: { ...label, key, owner, status: 'starting', started: Date.now() } });
+        const card: TaskRun = { ...label, key, owner, status: 'starting', started: Date.now() };
+        const watch = this.options.problems?.start(card, Array.isArray(data.matchers) ? data.matchers : [], count => {
+          if (this.runs.get(key)?.card !== card) return;
+          if (count === null) this.error = 'No se pudo analizar la salida de la tarea.';
+          else card.problems = count;
+          this.changed();
+        });
+        this.runs.set(key, { id: data.run, card, watch });
         this.error = undefined;
       } else if (!current) return false;
       else if (data.kind === 'running') current.card.status = 'running';
@@ -97,6 +108,15 @@ export class TaskService {
     }
     this.changed();
     return true;
+  }
+
+  monitor(owner: string, id: number, cwd: string) {
+    const entry = [...this.runs.values()].find(run => run.card.owner === owner && run.id === id);
+    if (!entry || entry.card.ended !== undefined || entry.attached || !this.allowed()) return null;
+    entry.attached = true;
+    const watcher = entry.watch?.(cwd);
+    entry.watch = undefined;
+    return watcher;
   }
 
   private async refresh() {
