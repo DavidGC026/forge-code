@@ -1,4 +1,5 @@
 import { validProjectSymbols } from './project-symbols';
+import { validPasteSupport, validPasteInput, validPasteChoices } from './paste';
 import { validLegend, validSemanticResult, type TokenLegend } from './semantic-tokens';
 import { ticket, validColor, validColors, validHint } from './document-features';
 import { validTarget, validSymbols } from './navigation';
@@ -39,10 +40,13 @@ export function providerDefinition(value: ProviderDefinition): ProviderDefinitio
     if (!validLegend(value.legend)) invalid();
     legend = { tokenTypes: [...value.legend.tokenTypes], tokenModifiers: [...value.legend.tokenModifiers] };
   }
+  const paste = value.paste;
+  if (value.kind === 'paste' ? !validPasteSupport(paste) : paste !== undefined) invalid();
   const actionKinds = value.actionKinds;
   if (actionKinds && (!Array.isArray(actionKinds) || actionKinds.length > 64 ||
       actionKinds.some(k => typeof k !== 'string' || k.length > 256))) invalid();
   return { id: value.id, kind: value.kind, filters, triggers: names(value.triggers),
+    ...(paste && { paste: { provide: paste.provide, prepare: paste.prepare, kinds: [...paste.kinds] } }),
     retriggers: names(value.retriggers), actionKinds: actionKinds?.slice(), ...(legend && { legend }) };
 }
 
@@ -58,6 +62,8 @@ export function validInput(kind: ProviderKind, input: ProviderInput) {
   if (position && !validPosition(position)) return false;
   if (input.includeDeclaration !== undefined && typeof input.includeDeclaration !== 'boolean') return false;
   if (input.resolve !== undefined && !ticket(input.resolve)) return false;
+  if (kind === 'paste') return input.resolve === undefined ? validPasteInput(input.paste) : !input.paste;
+  if (input.paste !== undefined) return false;
   if (kind === 'workspaceSymbols') return !input.relation && (input.resolve !== undefined
     ? input.search === undefined : typeof input.search === 'string' && input.search.length <= 512);
   if (input.search !== undefined) return false;
@@ -126,6 +132,7 @@ export function validOutput(kind: ProviderKind, output: ProviderOutput | null, l
     case 'implementation':
     case 'references':
       return Array.isArray(output.value) && output.value.length <= 2000 && output.value.every(validTarget);
+    case 'paste': return validPasteChoices(output.value);
     case 'workspaceSymbols':
     case 'callHierarchy':
     case 'typeHierarchy': return validProjectSymbols(output.kind, output.value);

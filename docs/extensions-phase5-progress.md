@@ -336,3 +336,29 @@ desactivación retiran las asociaciones, incluso si hay una lectura en curso.
 archivo, una exclusión, dos avisos en el mismo manifiesto y el cambio de
 lenguaje con una pestaña abierta. Las [pruebas con paquetes de Open VSX](./extensions-public-corpus.md)
 cubren tres versiones de extensiones en perfiles existentes.
+
+
+## Pegado asistido
+
+`registerDocumentPasteEditProvider` permite preparar texto al copiar,
+transformarlo al pegar y resolver el cambio elegido. El editor usa los eventos
+de usuario de Monaco. No lee el portapapeles en segundo plano. Solo participa
+el host Node en una carpeta local de confianza. Los objetos auxiliares de
+`DataTransfer` permanecen en el host y se asocian al identificador de la copia.
+
+Se aceptan hasta 512 Ki caracteres, 100 selecciones y 32 propuestas por
+proveedor. La primera opción aplicable respeta `yieldTo`. Una plantilla usa el
+motor de snippets y un cambio de texto con ediciones adicionales se aplica
+en una sola operación de deshacer. Se omiten combinaciones de plantilla y
+ediciones adicionales, cambios de otros archivos y propuestas solapadas.
+El pegado de archivos, líneas completas o textos distintos por cursor conserva
+el comportamiento de Monaco. Si no hay propuesta o transcurren 1,5 segundos,
+se pega el texto original siempre que el editor y la selección sigan vigentes.
+
+Prueba de escritorio en una pantalla privada con la app ya empaquetada
+en Linux. Usa el portapapeles de esa pantalla y verifica la preparación de
+metadatos, la resolución, el cursor, deshacer y el caso sin propuestas.
+
+```sh
+xvfb-run -a env FORGE_ISOLATED_CLIPBOARD=1 node tests/smoke/paste.cjs
+```

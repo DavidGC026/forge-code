@@ -194,3 +194,82 @@ test('formatter preference lists active owners, filters only formatters and perm
   assert.deepEqual(enabledProviders(providers, 'builtin'), [providers[1]]);
   assert.deepEqual(enabledProviders(providers, 'missing.owner'), [providers[1]]);
 });
+
+const pasteInput = phase => ({ paste: { phase, text: 'texto', copyId: 'copy-1',
+  ranges: [{ startLine: 0, startCharacter: 0, endLine: 0, endCharacter: 1 }] } });
+
+test('paste requires an eligible local host and rechecks trust after processing', async t => {
+  let allowed = false, calls = 0;
+  const { api, service, query } = setup(t, { canPaste: owner => allowed && owner === 'a' });
+  api.registerDocumentPasteEditProvider('*', {
+    provideDocumentPasteEdits() { calls++; allowed = false; return { insertText: 'resultado' }; },
+  }, { pasteMimeTypes: ['text/plain'] });
+  const start = query({ input: pasteInput('paste') });
+  assert.equal(service.snapshot().providers.length, 0);
+  const paste = () => service.provide(1, { ...start, key: 1 });
+  assert.equal(await paste(), null);
+  assert.equal(calls, 0);
+  allowed = true;
+  assert.equal(await paste(), null);
+  assert.equal(calls, 1);
+});
+
+test('prepared paste retains custom items only for a matching copy and resolves the same edit once', async t => {
+  const { api, service, query, doc } = setup(t, { canPaste: () => true });
+  const { DataTransferItem, DocumentPasteEdit, DocumentDropOrPasteEditKind: Kind } =
+    require('../../dist-electron/extension-host/vscode-api/paste-types.js');
+  const { WorkspaceEdit } = require('../../dist-electron/extension-host/vscode-api/workspace-edit.js');
+  const custom = new DataTransferItem({ value: 2 });
+  const kind = Kind.TextUpdateImports.append('java');
+  assert.ok(Kind.Text.intersects(kind));
+  assert.equal(await custom.asString(), '{"value":2}');
+  const edit = new DocumentPasteEdit('antes', 'Con importación', kind);
+  api.registerDocumentPasteEditProvider('plaintext', {
+    prepareDocumentPaste(_, ranges, data) {
+      assert.ok(ranges[0] instanceof Range);
+      data.set('APPLICATION/FORGE', custom);
+    },
+    async provideDocumentPasteEdits(_, __, data, ctx) {
+      assert.equal(ctx.triggerKind, 0);
+      assert.equal(await data.get('text/plain').asString(), 'texto');
+      return data.get('application/forge') === custom ? [edit] : [];
+    },
+    resolveDocumentPasteEdit(item) {
+      assert.equal(edit, item);
+      item.insertText = 'después';
+      item.additionalEdit = new WorkspaceEdit();
+      item.additionalEdit.insert(doc.uri, new Position(0, 2), 'import');
+    },
+  }, { providedPasteEditKinds: [kind], pasteMimeTypes: ['text/plain'] });
+  const send = (input, sender = 1) => service.provide(sender, query({ input }));
+  await send(pasteInput('copy'));
+  const initial = (await send(pasteInput('paste'))).value[0];
+  assert.equal(initial.text, 'antes');
+  const resolve = { resolve: initial.handle };
+  assert.equal(await send(resolve, 2), null);
+  const result = (await send(resolve)).value[0];
+  assert.equal(result.text, 'después');
+  assert.equal(result.additional[0].newText, 'import');
+  assert.equal(await send(resolve), null);
+  const next = pasteInput('paste');
+  next.paste.copyId = 'new';
+  assert.deepEqual((await send(next)).value, []);
+});
+
+test('paste rejects an additional edit outside the document and bounds clipboard input', async t => {
+  const { api, service, query } = setup(t, { canPaste: () => true });
+  const { WorkspaceEdit } = require('../../dist-electron/extension-host/vscode-api/workspace-edit.js');
+  const other = new WorkspaceEdit();
+  other.insert('/w/otro.txt', new Position(0, 0), 'extra');
+  api.registerDocumentPasteEditProvider('*', {
+    provideDocumentPasteEdits() { return { insertText: 'x', additionalEdit: other }; },
+  });
+  const input = pasteInput('paste');
+  const send = () => service.provide(1, query({ input }));
+  assert.deepEqual((await send()).value, []);
+  input.paste.text = 'x'.repeat(524289);
+  assert.equal(await send(), null);
+  input.paste.text = 'x';
+  input.paste.ranges = [];
+  assert.equal(await send(), null);
+});

@@ -14,9 +14,9 @@ export class LanguageBridge {
   constructor(host: ExtensionHost, version: (uri: string) => number | undefined,
     authorise: (owner: string, target: string) => Promise<string>,
     confirmWebLink: (owner: string, target: string) => Promise<boolean>,
-    private readonly activateSymbols: () => Promise<void>) {
+    private readonly activateSymbols: () => Promise<void>, canPaste: (owner: string) => boolean) {
     this.service = new LanguageService({
-      version, authorise, confirmWebLink,
+      version, authorise, confirmWebLink, canPaste,
       changed: () => this.feed.changed(),
       request: (owner, query) => host.request('languages.provide', query, {
         extensionId: owner, timeoutMs: 10_000,

@@ -33,6 +33,7 @@ import { RelativePattern } from './workspace-files';
 import * as LanguageTypes from './language-types';
 import * as NotebookTypes from './notebook-types';
 import * as SemanticTypes from './semantic-types';
+import * as PasteTypes from './paste-types';
 import * as Symbols from './symbol-types';
 import * as DebugTypes from './debug-types';
 import * as TestTypes from './test-types';
@@ -109,6 +110,7 @@ export function createVscodeApi(options: VscodeFacadeOptions): Record<string, un
     CancellationError,
     ...VSCODE_ENUMS,
     ...LanguageTypes,
+    ...PasteTypes,
     ...Symbols,
     ...SemanticTypes,
     ...NotebookTypes,

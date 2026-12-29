@@ -390,6 +390,12 @@ export function createExtensionRuntime(
       items: ['Cancelar', 'Abrir enlace'],
     }, owner)).selected === 'Abrir enlace',
     () => fireExtensionActivation({ kind: 'workspaceSymbol' }),
+    owner => {
+      if (!hostSession.current || safeModeService.active || !localWorkspaceDir() ||
+          getWorkspaceTrustStatus().state !== 'trusted') return false;
+      const entry = extensionRegistry.get(owner);
+      return !!entry?.enabled && placementFor(entry, 'trusted').target === 'node';
+    },
   );
 
   const changedDuringStartup = new Set<string>();

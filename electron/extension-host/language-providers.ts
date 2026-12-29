@@ -1,3 +1,5 @@
+import { PasteProvider, pasteSupport, type PasteMetadata } from './paste-provider';
+import type { PasteSupport } from '../extensions/domain/paste';
 import { ProjectSymbols } from './project-symbols';
 import type { ProjectKind } from '../extensions/domain/project-symbols';
 import { SemanticSession } from './semantic-session';
@@ -35,6 +37,7 @@ type SignatureTriggers = { triggerCharacters?: string[]; retriggerCharacters?: s
 type Register = (selector: Selector, provider: Provider, ...triggers: string[]) => Disposable;
 
 const methods: Record<ProviderKind, string> = {
+  paste: 'provideDocumentPasteEdits',
   semantic: 'provideDocumentSemanticTokens', semanticRange: 'provideDocumentRangeSemanticTokens',
   colors: 'provideDocumentColors', links: 'provideDocumentLinks', inlays: 'provideInlayHints',
   linked: 'provideLinkedEditingRanges', workspaceSymbols: 'provideWorkspaceSymbols',
@@ -48,7 +51,7 @@ const methods: Record<ProviderKind, string> = {
   highlights: 'provideDocumentHighlights', folding: 'provideFoldingRanges', selections: 'provideSelectionRanges',
 };
 
-type BasicKind = Exclude<ProviderKind, ProjectKind | 'semantic' | 'semanticRange' | 'links' | 'colors' | 'inlays' | 'linked' | 'rename'>;
+type BasicKind = Exclude<ProviderKind, ProjectKind | 'paste' | 'semantic' | 'semanticRange' | 'links' | 'colors' | 'inlays' | 'linked' | 'rename'>;
 function argumentsFor(kind: BasicKind, doc: TextDocument, input: ProviderInput, token: CancellationToken) {
   const position = input.position && new Position(input.position.line, input.position.character);
   const range = input.range;
@@ -84,6 +87,7 @@ export class LanguageProviders {
   private registrations = new Map<number, Registration>();
   private pending = new Map<number, Call>();
 
+  private readonly paste = new PasteProvider();
   private readonly project = new ProjectSymbols();
   private readonly semantic = new SemanticSession();
   private readonly features = new DocumentFeatures();
@@ -92,6 +96,7 @@ export class LanguageProviders {
   constructor(private readonly options: Options) {
     this.actions = new HostActions(options.documents, options);
     const changed = (doc: TextDocument) => {
+      this.paste.release(entry => entry.document === doc);
       this.project.release(entry => entry.document === doc);
       this.features.release(entry => entry.document === doc);
       this.actions.release(call => call.document === doc);
@@ -131,6 +136,14 @@ export class LanguageProviders {
       registerTypeDefinitionProvider: register('typeDefinition'),
       registerImplementationProvider: register('implementation'),
       registerReferenceProvider: register('references'),
+      registerDocumentPasteEditProvider: (selector: Selector, provider: Provider, metadata: PasteMetadata = {}) => {
+        const info = pasteSupport(provider, metadata);
+        if (!info.prepare && !info.provide) {
+          this.options.warn(owner, 'El proveedor de pegado requiere formatos distintos de texto.');
+          return new Disposable(() => undefined);
+        }
+        return this.register(owner, 'paste', selector, provider, [], [], undefined, undefined, info);
+      },
       registerWorkspaceSymbolProvider: (provider: Provider) => this.register(owner, 'workspaceSymbols', '*', provider),
       registerCallHierarchyProvider: register('callHierarchy'),
       registerTypeHierarchyProvider: register('typeHierarchy'),
@@ -154,8 +167,8 @@ export class LanguageProviders {
   }
 
   private register(owner: string, kind: ProviderKind, selector: Selector, provider: Provider,
-    triggers: string[] = [], retriggers: string[] = [], actionKinds?: string[], legend?: TokenLegend) {
-    if (typeof provider?.[methods[kind]] !== 'function') throw new TypeError('Proveedor de lenguaje inválido.');
+    triggers: string[] = [], retriggers: string[] = [], actionKinds?: string[], legend?: TokenLegend, paste?: PasteSupport) {
+    if (!paste?.prepare && typeof provider?.[methods[kind]] !== 'function') throw new TypeError('Proveedor de lenguaje inválido.');
     if (this.registrations.size >= 1024) throw new RangeError('Demasiados proveedores de lenguaje.');
     const filters = normalizeSelector(selector);
     const score = compileSelector(filters);
@@ -165,6 +178,7 @@ export class LanguageProviders {
       if (!this.registrations.delete(id)) return;
       changes?.dispose();
       this.actions.release(call => call.id === id);
+      this.paste.release(entry => entry.id === id);
       this.project.release(entry => entry.id === id);
       this.features.release(entry => entry.id === id);
       this.semantic.release(entry => entry.provider === id);
@@ -187,7 +201,7 @@ export class LanguageProviders {
       });
     }
     this.registrations.set(id, { owner, kind, provider, score, disposable, legend });
-    void this.options.send(owner, { op: 'register', definition: { id, kind, filters, triggers, retriggers, actionKinds, legend } })
+    void this.options.send(owner, { op: 'register', definition: { id, kind, filters, triggers, retriggers, actionKinds, legend, ...(paste && { paste }) } })
       .catch(() => {
         this.registrations.delete(id);
         changes?.dispose();
@@ -213,6 +227,10 @@ export class LanguageProviders {
           this.project.provide(kind, entry.provider, query, undefined, source.token))]);
       }
       if (!document || document.version !== version || !entry.score(document)) return null;
+      if (kind === 'paste') {
+        return await Promise.race([cancelled, asExtension(owner, () =>
+          this.paste.provide(entry.provider, query, document, source.token))]);
+      }
       if (kind === 'callHierarchy' || kind === 'typeHierarchy') {
         return await Promise.race([cancelled, asExtension(owner, () =>
           this.project.provide(kind, entry.provider, query, document, source.token))]);

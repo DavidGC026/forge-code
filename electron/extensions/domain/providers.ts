@@ -1,4 +1,5 @@
 import { projectKinds, type ProjectKind, type ProjectSymbol, type Relation } from './project-symbols';
+import type { PasteInput, PasteChoice, PasteSupport } from './paste';
 import type { SemanticResult, TokenLegend } from './semantic-tokens';
 import type { DocumentOutputs, RGBA } from './document-features';
 import { locationKinds, type NavigationOutputs, type RevealQuery } from './navigation';
@@ -6,7 +7,7 @@ import type { Span } from './diagnostics';
 import type { TextEditPayload } from './text-edits';
 
 export const providerKinds = [
-  'semantic', 'semanticRange', 'links', 'colors', 'inlays', 'linked',
+  'semantic', 'semanticRange', 'paste', 'links', 'colors', 'inlays', 'linked',
   ...locationKinds, ...projectKinds, 'highlights', 'symbols', 'folding', 'selections', 'rename',
   'format', 'rangeFormat', 'typeFormat', 'hover', 'completion', 'signature', 'actions', 'lenses',
 ] as const;
@@ -24,6 +25,7 @@ export type ProviderDefinition = {
   filters: DocumentFilter[];
   triggers: string[];
   retriggers: string[];
+  paste?: PasteSupport;
   actionKinds?: string[];
   legend?: TokenLegend;
 };
@@ -34,6 +36,7 @@ export interface ProviderSnapshot {
   providers: RegisteredProvider[];
 }
 export type ProviderInput = {
+  paste?: PasteInput;
   search?: string;
   relation?: Relation;
   previous?: string;
@@ -74,6 +77,7 @@ export type RenameResult =
   | { phase: 'edit'; handle: number; files: number; edits: number }
   | { phase: 'reject'; message: string };
 export type ProviderOutputs = NavigationOutputs & Record<ProjectKind, ProjectSymbol[]> & DocumentOutputs & {
+  paste: PasteChoice[];
   semantic: SemanticResult;
   semanticRange: SemanticResult;
   rename: RenameResult;

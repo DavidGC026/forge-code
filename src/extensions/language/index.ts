@@ -9,6 +9,7 @@ import { documentFeatures } from './documentFeatures';
 import { renames } from './rename';
 import type { SemanticPalette } from '../themePalette';
 import { semantics } from './semantics';
+import { pastes } from './paste';
 import { primary } from './primary';
 
 class MonacoProviders {
@@ -134,7 +135,7 @@ class MonacoProviders {
       if (this.applied.has(entry.key)) continue;
       const binding = new ProviderBinding(this.monaco, entry, this.api, this.docs);
       try {
-        const registration = primary(binding) ?? codeActions(binding) ?? renames.register(binding)
+        const registration = primary(binding) ?? pastes.register(binding) ?? codeActions(binding) ?? renames.register(binding)
           ?? semantics(binding, this.palette) ?? documentFeatures(binding, this.open) ?? navigation(binding, this.open);
         if (!registration) { binding.dispose(); continue; }
         this.applied.set(entry.key, { dispose() {

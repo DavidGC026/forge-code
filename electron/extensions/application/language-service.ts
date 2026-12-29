@@ -7,6 +7,7 @@ import { locationKinds, type LocationKind, type RevealQuery, type Target } from 
 import { RpcError } from '../domain/rpc-protocol';
 
 interface Ports {
+  canPaste?(owner: string): boolean;
   version(uri: string): number | undefined;
   request(owner: string, query: HostProviderQuery): Promise<ProviderOutput | null>;
   cancel(owner: string, requestId: number): void;
@@ -48,7 +49,9 @@ export class LanguageService {
   }
 
   snapshot(): ProviderSnapshot {
-    return { revision: this.revision, providers: [...this.registrations.values()] };
+    const providers = [...this.registrations.values()].filter(provider =>
+      provider.kind !== 'paste' || this.ports.canPaste?.(provider.owner));
+    return { revision: this.revision, providers };
   }
   registered(owner: string, id: number, kind: RegisteredProvider['kind']) {
     return [...this.registrations.values()].some(p => p.owner === owner && p.id === id && p.kind === kind);
@@ -157,6 +160,8 @@ export class LanguageService {
         !Number.isSafeInteger(query.version) || typeof query.uri !== 'string' ||
         !validInput(provider.kind, query.input)) return null;
     const { uri, version, input } = query;
+    if (provider.kind === 'paste' && (!this.ports.canPaste?.(provider.owner) ||
+        (input.paste?.phase === 'copy' ? !provider.paste?.prepare : !provider.paste?.provide))) return null;
     if ((provider.kind === 'workspaceSymbols') !== (uri === '')) return null;
     const scope = sender + '/' + provider.key + '/';
     if (input.resolve !== undefined) {
@@ -173,13 +178,14 @@ export class LanguageService {
       const output = await this.ports.request(provider.owner, { id: provider.id, requestId, uri, version, input });
       if (this.pending.get(key) !== entry || this.version(uri) !== version ||
           !validOutput(provider.kind, output, provider.legend) || JSON.stringify(output).length > 4 * 1024 * 1024) return null;
+      if (provider.kind === 'paste' && !this.ports.canPaste?.(provider.owner)) return null;
       const current = () => this.pending.get(key) === entry && this.version(uri) === version;
       if (output && (output.kind === 'workspaceSymbols' || output.kind === 'callHierarchy' || output.kind === 'typeHierarchy')) {
         output.value = await this.filterLocations(output.value, entry, version, current);
         if (!current()) return null;
       }
       const details = output?.kind === 'completion' ? output.value.items :
-        output?.kind === 'links' || output?.kind === 'inlays' || output?.kind === 'workspaceSymbols' ||
+        output?.kind === 'paste' || output?.kind === 'links' || output?.kind === 'inlays' || output?.kind === 'workspaceSymbols' ||
         output?.kind === 'callHierarchy' || output?.kind === 'typeHierarchy' ? output.value : [];
       if (details.length) {
         for (const item of details) {

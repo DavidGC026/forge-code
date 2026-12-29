@@ -39,6 +39,7 @@ export function serializeProviderOutput(kind: ProviderKind, data: unknown, uri?:
     default: return navigationOutput(kind, data, uri);
     case 'semantic':
     case 'semanticRange':
+    case 'paste':
     case 'workspaceSymbols':
     case 'callHierarchy':
     case 'typeHierarchy':
