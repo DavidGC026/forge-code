@@ -58,6 +58,7 @@ function records(value: unknown): UnknownRecord[] {
 function themes(value: unknown, fallback: string): ExtensionThemeManifest[] {
   return records(value).flatMap((item) => typeof item.path === 'string' ? [{
     label: typeof item.label === 'string' ? item.label : fallback,
+    ...(typeof item.originalLabel === 'string' && { originalLabel: item.originalLabel }),
     uiTheme: typeof item.uiTheme === 'string' ? item.uiTheme : 'vs-dark',
     path: item.path,
   }] : []);

@@ -149,3 +149,25 @@ cancelación de la desinstalación, comandos y fichas locales sin red. En un
 perfil desechable con modo seguro se verificó la búsqueda pública, la
 segunda página, la selección de Prettier 10.4.0, su actualización a 11.0.3 y
 la reversión. El paquete incompatible 12.4.0 aparecía sin opción de instalar.
+
+## M10.7 · Textos del paquete
+
+Al instalar y al revertir, Forge lee los mensajes de `package.nls.json` y
+superpone las traducciones disponibles de `package.nls.es.json`. Una
+instalación anterior recupera estos textos en memoria al leer el inventario.
+Se admiten cadenas y objetos con `message`. Los archivos son opcionales y
+se limitan a 512 KiB cada uno.
+
+Solo se sustituyen las claves completas de textos de presentación, como
+títulos de comandos y descripciones de ajustes. El nombre original de un
+tema sigue determinando su identificador de Monaco. Se conservan las rutas,
+los identificadores, las reglas de activación y los valores de configuración.
+El alcance es el [manifiesto](https://code.visualstudio.com/api/references/extension-manifest)
+con el [formato de mensajes de VS Code](https://github.com/microsoft/vscode/blob/1.85.0/src/vs/platform/extensionManagement/common/extensionNls.ts).
+Los mensajes de ejecución de cada extensión son independientes.
+
+En el escritorio se comprobó la traducción de un VSIX de prueba, el respaldo
+al idioma original, la selección de **Noche clara** y su persistencia al
+reiniciar. Con una instalación previa de Prettier 10.4.0 se verificaron los
+títulos y las 32 descripciones. Tras revertir a 11.0.3 se vieron los 33
+ajustes sin claves de traducción pendientes.

@@ -60,7 +60,7 @@ export class FileThemeContributionReader implements ThemeContributionReader {
     return extension.themes.flatMap((theme) => {
       try {
         return [{
-          id: toMonacoThemeId(extension.id, theme.label),
+          id: toMonacoThemeId(extension.id, theme.originalLabel ?? theme.label),
           label: theme.label,
           uiTheme: theme.uiTheme,
           data: readTheme(extension.dir, theme.path),

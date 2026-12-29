@@ -1,0 +1,14 @@
+{
+  "name": "localized",
+  "publisher": "forge-tests",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "contributes": {
+    "themes": [{ "label": "%theme.name%", "uiTheme": "vs-dark", "path": "./night.json" }],
+    "configuration": { "properties": {
+      "localized.lines": { "type": "boolean", "default": true, "description": "%setting%" }
+    } }
+  }
+}

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { desktop } = require('./desktop.cjs');
 
-async function run({ evaluate, wait, insertText, click }) {
+async function run({ evaluate, wait, insertText, click, reload }) {
   const rows = 'document.querySelectorAll("aside button[aria-label^=\'Abrir ficha de\']").length';
   const article = 'document.querySelector("article")?.innerText';
   const search = async text => {
@@ -11,7 +11,7 @@ async function run({ evaluate, wait, insertText, click }) {
   };
   await wait('la barra de actividad', '!!document.querySelector("[title=Extensiones]")');
   await evaluate('document.querySelector("[title=Extensiones]").click()');
-  await wait('el inventario', rows + ' === 2');
+  await wait('el inventario', rows + ' === 3');
   await click('Abrir ficha de Forge · Controles');
   await wait('el paquete', article + '?.includes("VSIX local")');
   assert.ok(await evaluate(article + '.includes("forge-tests.workbench")'));
@@ -22,7 +22,7 @@ async function run({ evaluate, wait, insertText, click }) {
   await click('Habilitar');
   await wait('la salida del filtro', rows + ' === 0');
   await search('@enabled');
-  await wait('las habilitadas', rows + ' === 2');
+  await wait('las habilitadas', rows + ' === 3');
   await click('Desinstalar');
   await wait('la confirmación', '!!document.querySelector("dialog[open]")');
   await click('Cancelar');
@@ -38,9 +38,23 @@ async function run({ evaluate, wait, insertText, click }) {
   assert.ok(!await evaluate('document.body.innerText.includes("ERR_NAME_NOT_RESOLVED")'));
   await click('Resumen');
   await search('@installed');
-  await wait('el inventario local sin red', rows + ' === 2 && ' + article + '?.includes("VSIX local")');
+  await wait('el inventario local sin red', rows + ' === 3 && ' + article + '?.includes("VSIX local")');
+  await click('Abrir ficha de Forge · Colores');
+  await wait('el texto original sin traducción', article + '?.includes("Theme sample")');
+  await click('Configuración');
+  await wait('el texto en español', article + '?.includes("Mostrar números de línea")');
+  await click('Temas e iconos');
+  const theme = `document.querySelector('button[title="Noche clara · Forge · Colores"]')`;
+  await wait('el tema traducido', '!!' + theme);
+  await evaluate(theme + '.click()');
+  await wait('la clave de tema original', 'electronAPI.ext.list().then(s => s.activeTheme === "forge-tests-localized-theme-name")');
+  await reload();
+  await evaluate('if (!document.querySelector("input[aria-label=\'Buscar extensiones\']")) document.querySelector("[title=Extensiones]").click()');
+  await click('Temas e iconos');
+  await wait('el tema al recargar', theme + '?.getAttribute("aria-pressed") === "true"');
+  console.log('Traducción, texto predeterminado e identidad de tema al recargar OK');
   console.log('Filtros, habilitación, acciones locales y recuperación sin red OK');
 }
 
-desktop({ fixtures: ['status', 'workbench'], setup() {}, run })
+desktop({ fixtures: ['status', 'workbench', 'localized'], setup() {}, run })
   .catch(error => { console.error(error); process.exitCode = 1; });

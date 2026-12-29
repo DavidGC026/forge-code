@@ -1,6 +1,7 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { localizeManifest } from './manifest-localization';
 import { archiveFailure, contentPrefix, readVsix } from './vsix-archive';
 import type {
   ExtensionPackageStore,
@@ -76,12 +77,11 @@ export class VsixPackageStore implements ExtensionPackageStore {
         fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
         fs.writeFileSync(target, data, { flag: 'wx', mode: 0o600 });
       }
+      return { manifest: localizeManifest(result.manifest, stagingDir), sha256: archive.sha256, stagingDir };
     } catch (err) {
       fs.rmSync(stagingDir, { recursive: true, force: true });
       throw archiveFailure(err);
     }
-
-    return { manifest: result.manifest, sha256: archive.sha256, stagingDir };
   }
 
   commit<T>(staged: StagedExtensionPackage, persist: (directory: string) => T): T {

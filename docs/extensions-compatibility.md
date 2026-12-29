@@ -33,6 +33,7 @@ El motor declarativo cerró en el Milestone 2.
 | Update/rollback | `compatible` | [Reversión](./extensions-phase10-progress.md) a la versión anterior, incluso tras reinstalar. Los errores de escritura restauran el paquete previo |
 | Registry local | `compatible` | Puerto/adaptador tipado, escritura atómica y decoder tolerante con legacy |
 | IPC de tienda | `partial` | Preload tipado, handshake list v1, `ext:config:*` y `ext:host:*`; el envelope RPC es del host, no de la tienda |
+| Textos de manifiesto | `partial` | [Traducciones en español y textos originales](./extensions-phase10-progress.md) para nombres, comandos, ajustes y etiquetas. Se conserva la identidad de los temas |
 | Color themes | `partial` | Conversión aproximada TextMate → tokens Monaco; Monaco no permite retirar un tema |
 | Snippets | `declarative` | Providers por extensión con ownership y cleanup |
 | Languages | `declarative` | Lenguajes por nombre, patrón y extensión del archivo. Reactivación con pestañas abiertas y gramáticas TextMate. La detección por primera línea depende de Monaco |

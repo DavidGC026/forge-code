@@ -734,3 +734,60 @@ test('a pack cannot turn a required dependency into an optional one', async t =>
   assert.equal(h.registry.get('forge-tests.second'), null);
   assert.deepEqual(stagingLeftovers(h.rootDir), []);
 });
+
+test('localized VSIX labels preserve executable properties, the theme id and rollback', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  const { RollbackExtension } = require('../../dist-electron/extensions/application/rollback-extension.js');
+  const { localizeManifest } = require('../../dist-electron/extensions/infrastructure/manifest-localization.js');
+  const { FileThemeContributionReader, toMonacoThemeId } = require('../../dist-electron/extensions/infrastructure/theme-contribution-reader.js');
+  const original = manifestSource({
+    displayName: '%name%', main: '%main%', description: '%description%',
+    contributes: {
+      commands: [{ command: 'example.show', title: '%title%', category: '%category%', enablement: '%enable%' }],
+      configuration: { properties: { 'example.hello': { type: 'string', default: '%name%', description: '%text%' } } },
+      themes: [{ label: '%night%', path: './night.json', uiTheme: 'vs-dark' }],
+    },
+  });
+  const record = h.useCase.install(writeVsix(h.tempRoot, [
+    { name: 'extension/package.json', data: original },
+    { name: 'extension/night.json', data: '{}' },
+    { name: 'extension/package.nls.json', data: '{"name":"English","description":"Default","category":"Ink","main":"other.js","enable":"true"}' },
+    { name: 'extension/package.nls.es.json', data: '\ufeff{ /* es */ "name":"Español","title":"Abrir","night":"Noche","text":{"message":"Hola"},}' },
+  ]));
+  assert.equal(record.displayName, 'Español');
+  assert.equal(record.description, 'Default');
+  assert.equal(record.main, '%main%');
+  assert.deepEqual(record.commands[0], { command: 'example.show', title: 'Abrir', category: 'Ink', enablement: '%enable%' });
+  assert.equal(record.configuration[0].description, 'Hola');
+  assert.equal(record.configuration[0].default, '%name%');
+  const theme = new FileThemeContributionReader().read(h.registry.get(record.id))[0];
+  assert.equal(theme.label, 'Noche');
+  assert.equal(theme.id, toMonacoThemeId(record.id, '%night%'));
+  assert.equal(fs.readFileSync(path.join(record.dir, 'package.json'), 'utf8'), original);
+  h.useCase.install(writeVsix(h.tempRoot, [{ name: 'extension/package.json', data: manifestSource({ version: '1.1.0' }) }]));
+  const restored = new RollbackExtension({
+    packageStore: h.packageStore, registry: h.registry, manifestReader: new VscodeManifestReader(),
+    readManifestSource: dir => fs.readFileSync(path.join(dir, 'package.json'), 'utf8'), localize: localizeManifest,
+  }).rollback(record.id);
+  assert.equal(restored.displayName, 'Español');
+  assert.equal(restored.commands[0].title, 'Abrir');
+});
+
+test('ignored malformed, large or linked language packs preserve default strings', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  const { readPackageMessages } = require('../../dist-electron/extensions/infrastructure/manifest-localization.js');
+  const file = path.join(h.tempRoot, 'package.nls.es.json');
+  fs.writeFileSync(path.join(h.tempRoot, 'package.nls.json'), '{"setting":"Fallback"}');
+  for (const bad of ['invalid', '[]', '{"setting":5}', ' '.repeat(512 * 1024) + '{"setting":"Ignored"}']) {
+    fs.writeFileSync(file, bad);
+    assert.equal(readPackageMessages(h.tempRoot).get('setting'), 'Fallback');
+  }
+  if (process.platform !== 'win32') {
+    fs.renameSync(file, file + '.old');
+    fs.writeFileSync(file + '.old', '{"setting":"Ignored"}');
+    fs.symlinkSync(file + '.old', file);
+    assert.equal(readPackageMessages(h.tempRoot).get('setting'), 'Fallback');
+  }
+});

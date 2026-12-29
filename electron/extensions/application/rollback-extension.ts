@@ -2,7 +2,7 @@ import type { ExtensionPackageStore } from './ports/extension-package-store';
 import type { ExtensionRegistry } from './ports/extension-registry';
 import type { ManifestReader } from './ports/manifest-reader';
 import { ExtensionInstallError } from '../domain/extension-install-error';
-import type { InstalledExtensionRecord } from '../domain/extension-manifest';
+import type { InstalledExtensionRecord, NormalizedExtensionManifest } from '../domain/extension-manifest';
 
 export interface RollbackExtensionOptions {
   packageStore: ExtensionPackageStore;
@@ -10,6 +10,7 @@ export interface RollbackExtensionOptions {
   manifestReader: ManifestReader;
   /** Reads `<dir>/package.json`; injected so the use case stays fs-free. */
   readManifestSource: (dir: string) => string;
+  localize?: (manifest: NormalizedExtensionManifest, dir: string) => NormalizedExtensionManifest;
 }
 
 /**
@@ -46,7 +47,7 @@ export class RollbackExtension {
       throw new ExtensionInstallError('rollback-unavailable', 'La copia anterior ya no coincide con el registro.');
     }
     const record: InstalledExtensionRecord = {
-      ...manifest,
+      ...(this.options.localize?.(manifest, previousDir) ?? manifest),
       dir: previousDir,
       ...(previous.sha256 ? { sha256: previous.sha256 } : {}),
       enabled: current.enabled,

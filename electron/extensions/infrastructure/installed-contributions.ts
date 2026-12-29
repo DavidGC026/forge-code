@@ -3,14 +3,16 @@ import path from 'path';
 import type { ManifestReader } from '../application/ports/manifest-reader';
 import type { InstalledExtensionRecord, NormalizedExtensionManifest } from '../domain/extension-manifest';
 import { EXTENSION_IDENTIFIER_PATTERN } from '../domain/extension-manifest';
+import { readPackageMessages, translateLabels } from './manifest-localization';
 
-export const CONTRIBUTION_SCHEMA = 8;
+export const CONTRIBUTION_SCHEMA = 9;
+type Source = { manifest: NormalizedExtensionManifest; labels: Map<string, string> };
 
 /** Installed versions are immutable. Fill in metadata added after a VSIX
  * was installed without rewriting preferences, re-installing the package,
  * or accepting changes to entrypoints, activation events or trust. */
 export class InstalledContributions {
-  private cache = new Map<string, NormalizedExtensionManifest | null>();
+  private cache = new Map<string, Source | null>();
 
   constructor(private root: () => string, private reader: ManifestReader) {}
 
@@ -26,23 +28,24 @@ export class InstalledContributions {
       const stat = fs.lstatSync(file);
       if (!stat.isFile() || stat.size > 2 * 1024 * 1024) return null;
       const manifest = this.reader.read(fs.readFileSync(file, 'utf-8'));
-      return manifest.id === id && manifest.version === version ? manifest : null;
+      return manifest.id === id && manifest.version === version
+        ? { manifest, labels: readPackageMessages(dir) } : null;
     } catch { return null; }
   }
 
   extend(entry: InstalledExtensionRecord): InstalledExtensionRecord {
     const parts = new Set(entry.contributes);
-    if (!['taskDefinitions', 'problemPatterns', 'problemMatchers', 'debuggers', 'customEditors', 'notebooks', 'notebookRenderer', 'authentication', 'views', 'viewsContainers', 'productIconThemes', 'icons', 'commands', 'languages', 'semanticTokenScopes'].some(k => parts.has(k))) return entry;
     const key = JSON.stringify([entry.dir, entry.id, entry.version, entry.sha256]);
     if (!this.cache.has(key)) {
       if (this.cache.size >= 512) this.cache.delete(this.cache.keys().next().value!);
       this.cache.set(key, this.read(entry));
     }
-    const source = this.cache.get(key);
-    if (!source) return entry;
+    const cached = this.cache.get(key);
+    if (!cached) return entry;
+    const { manifest: source, labels } = cached;
     const icons = new Map(source.commands.map(cmd => [cmd.command, cmd.icon]));
     const patterns = new Map(source.languages.map(language => [language.id, language.filenamePatterns]));
-    return {
+    return translateLabels({
       ...entry,
       ...(parts.has('commands') && { commands: entry.commands.map(item => {
         const icon = icons.get(item.command);
@@ -65,6 +68,6 @@ export class InstalledContributions {
       ...(!entry.views && parts.has('views') && { views: source.views }),
       ...(!entry.viewsContainers && parts.has('viewsContainers') && { viewsContainers: source.viewsContainers }),
       ...(!entry.semanticTokenScopes && parts.has('semanticTokenScopes') && { semanticTokenScopes: source.semanticTokenScopes }),
-    };
+    }, labels);
   }
 }

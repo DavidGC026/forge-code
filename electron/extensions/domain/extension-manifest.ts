@@ -1,5 +1,7 @@
 /** Declarative contribution metadata normalized from a VS Code manifest. */
 export interface ExtensionThemeManifest {
+  /** Untranslated label used to keep the persisted Monaco id stable. */
+  originalLabel?: string;
   label: string;
   uiTheme: string;
   path: string;

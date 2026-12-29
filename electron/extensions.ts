@@ -109,6 +109,7 @@ import { InstallExtensionById } from './extensions/application/install-extension
 import { InstallExtensionFromVsix } from './extensions/application/install-extension-from-vsix';
 import { RollbackExtension } from './extensions/application/rollback-extension';
 import type { CatalogChoice } from './extensions/domain/catalog';
+import { localizeManifest } from './extensions/infrastructure/manifest-localization';
 import { catalogFetch } from './extensions/infrastructure/open-vsx/electron-fetch';
 import { OpenVsxCatalog } from './extensions/infrastructure/open-vsx-catalog';
 import { VsixPackageStore } from './extensions/infrastructure/vsix-package-store';
@@ -415,6 +416,7 @@ const rollback = new RollbackExtension({
   packageStore,
   registry: extensionRegistry,
   manifestReader,
+  localize: localizeManifest,
   readManifestSource: (dir) => fs.readFileSync(path.join(dir, 'package.json'), 'utf-8'),
 });
 

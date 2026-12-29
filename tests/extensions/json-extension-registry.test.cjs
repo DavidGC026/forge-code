@@ -196,3 +196,21 @@ test('ignore missing, linked, mismatched and out-of-store manifests during contr
     assert.equal(current.main, './old.js');
   }
 });
+
+test('upgrades localize existing presentation fields without changing the manifest, defaults or enablement', t => {
+  const fs = require('node:fs'), path = require('node:path');
+  const { record, registry, config } = installation(t);
+  record.contributionSchema = 8;
+  record.contributes = ['configuration'];
+  record.displayName = '%title%';
+  record.configuration = [{ key: 'forge.text', type: 'string', description: '%text%', default: '%title%', enum: null }];
+  fs.writeFileSync(path.join(record.dir, 'package.nls.json'), '{"text":"Original","title":"Name"}');
+  fs.writeFileSync(path.join(record.dir, 'package.nls.es.json'), '{"title":"Nombre"}');
+  const current = registry.get(record.id);
+  assert.equal(current.displayName, 'Nombre');
+  assert.equal(current.configuration[0].description, 'Original');
+  assert.equal(current.configuration[0].default, '%title%');
+  assert.equal(current.enabled, false);
+  assert.equal(current.main, './old.js');
+  assert.equal(config().extensions[record.id].displayName, '%title%');
+});
