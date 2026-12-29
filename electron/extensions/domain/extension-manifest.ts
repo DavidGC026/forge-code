@@ -171,6 +171,8 @@ export interface NormalizedExtensionManifest {
   themes: ExtensionThemeManifest[];
   snippets: ExtensionSnippetManifest[];
   iconThemes: ExtensionIconThemeManifest[];
+  productIconThemes?: ExtensionIconThemeManifest[];
+  icons?: import('./product-icons').IconDefault[];
   languages: ExtensionLanguageManifest[];
   /** Settings declared under `contributes.configuration`, sections flattened. */
   configuration: ExtensionSettingManifest[];

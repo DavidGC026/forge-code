@@ -1,0 +1,8 @@
+{
+  "fonts": [{ "id": "rombo", "src": [{ "path": "./rombo.woff", "format": "woff" }] }],
+  "iconDefinitions": {
+    "check": { "fontCharacter": "\\e002" },
+    "folder": { "fontCharacter": "\\e001", "fontId": "rombo" },
+    "circle-outline": { "fontCharacter": "\\e001" }
+  }
+}

@@ -408,6 +408,7 @@ export interface ElectronAPI {
       callback: (status: SafeModeStatus) => void,
     ) => { dispose: () => void };
     setActiveTheme: (themeId: string | null) => Promise<boolean>;
+    setProductIconTheme: (id: string | null) => Promise<boolean>;
     setActiveIconTheme: (iconThemeId: string | null) => Promise<boolean>;
   };
   // Claude Code IDE bridge
@@ -916,6 +917,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     setActiveTheme: (themeId: string | null) =>
       ipcRenderer.invoke('ext:setActiveTheme', themeId),
+    setProductIconTheme: id => ipcRenderer.invoke('ext:setProductIconTheme', id),
     setActiveIconTheme: (iconThemeId: string | null) =>
       ipcRenderer.invoke('ext:setActiveIconTheme', iconThemeId),
   },

@@ -18,11 +18,11 @@ function Label({ text }: { text: string }) {
   const result = [];
   let last = 0;
   for (const match of text.matchAll(token)) {
-    const Icon = icons[match[1]];
+    const Icon = Object.prototype.hasOwnProperty.call(icons, match[1]) ? icons[match[1]] : undefined;
     result.push(text.slice(last, match.index));
-    result.push(Icon
-      ? <Icon key={match.index} aria-hidden size={12} className={'inline-block align-[-2px] ' + (match[2] ? 'animate-spin' : '')} />
-      : <ProductIcon key={match.index} name={match[1]} className={match[2] ? 'animate-spin' : ''} />);
+    const classes = 'inline-block align-[-2px] ' + (match[2] ? 'animate-spin' : '');
+    result.push(<ProductIcon key={match.index} name={match[1]} className={classes}
+      standard={Icon && <Icon aria-hidden size={12} className={classes} />} />);
     last = match.index + match[0].length;
   }
   result.push(text.slice(last));

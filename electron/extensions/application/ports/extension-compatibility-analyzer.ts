@@ -6,6 +6,8 @@ export interface LoadedContributionCounts {
   snippets: number;
   languages: number;
   iconThemes: number;
+  productIconThemes: number;
+  icons: number;
   /** Settings served by the ConfigurationService (declared inline, so
    *  loaded === declared unless normalization dropped entries). */
   configuration: number;

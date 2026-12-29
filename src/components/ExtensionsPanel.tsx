@@ -11,7 +11,6 @@ import {
   History,
   Loader2,
   PackageCheck,
-  Palette,
   Play,
   Power,
   Search,
@@ -22,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AgentTerminalId, InstalledExtension, MarketplaceExtension } from '../types';
+import ThemePicker from './Extensions/ThemePicker';
 import WorkspaceTrustBanner from './WorkspaceTrustBanner';
 import ExtensionHostStatus from './ExtensionHostStatus';
 
@@ -138,8 +138,6 @@ function pendingContributionReason(ext: InstalledExtension, contribution: string
 
 export default function ExtensionsPanel() {
   const installedExtensions = useStore((s) => s.installedExtensions);
-  const activeTheme = useStore((s) => s.activeTheme);
-  const activeIconTheme = useStore((s) => s.activeIconTheme);
   const extBusy = useStore((s) => s.extBusy);
   const extError = useStore((s) => s.extError);
   const marketplaceResults = useStore((s) => s.marketplaceResults);
@@ -154,8 +152,6 @@ export default function ExtensionsPanel() {
   const extensionUpdates = useStore((s) => s.extensionUpdates);
   const checkExtensionUpdates = useStore((s) => s.checkExtensionUpdates);
   const updateExtension = useStore((s) => s.updateExtension);
-  const setColorTheme = useStore((s) => s.setColorTheme);
-  const setIconTheme = useStore((s) => s.setIconTheme);
   const runAgentInTerminal = useStore((s) => s.runAgentInTerminal);
   const openExtensionDetail = useStore((s) => s.openExtensionDetail);
 
@@ -166,23 +162,6 @@ export default function ExtensionsPanel() {
     () => new Set(installedExtensions.map((ext) => ext.id.toLowerCase())),
     [installedExtensions],
   );
-
-  // Disabled extensions keep their metadata but stop offering their themes.
-  const enabledExtensions = installedExtensions.filter((ext) => ext.enabled !== false);
-
-  const themeOptions: { id: string; label: string; source: string }[] = [
-    { id: 'forge-dark', label: 'Forge Dark', source: 'built-in' },
-    ...enabledExtensions.flatMap((ext) =>
-      ext.themes.map((t) => ({ id: t.id, label: t.label, source: ext.displayName })),
-    ),
-  ];
-
-  const iconThemeOptions: { id: string; label: string; source: string }[] = [
-    { id: 'none', label: 'None', source: 'built-in' },
-    ...enabledExtensions.flatMap((ext) =>
-      (ext.iconThemes || []).map((t) => ({ id: t.id, label: t.label, source: ext.displayName })),
-    ),
-  ];
 
   useEffect(() => {
     void checkExtensionUpdates();
@@ -382,55 +361,7 @@ export default function ExtensionsPanel() {
           )}
         </div>
 
-        <div className="px-3 pt-2 pb-3 border-t border-forge-border/40">
-          <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
-            <Palette size={11} />
-            Color Theme
-          </div>
-          {themeOptions.map((opt) => {
-            const isActive = opt.id === activeTheme;
-            return (
-              <button
-                key={opt.id}
-                onClick={() => void setColorTheme(opt.id)}
-                className={`w-full flex items-center justify-between px-2 py-1 rounded text-[12px] transition-colors
-                  ${isActive ? 'bg-forge-accent/15 text-forge-accent' : 'text-forge-text hover:bg-white/5'}`}
-              >
-                <span className="truncate">{opt.label}</span>
-                <span className="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                  <span className="text-[10px] text-forge-text/40">{opt.source}</span>
-                  {isActive && <Check size={12} />}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {iconThemeOptions.length > 1 && (
-          <div className="px-3 pt-2 pb-3 border-t border-forge-border/40">
-            <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
-              <Blocks size={11} />
-              Icon Theme
-            </div>
-            {iconThemeOptions.map((opt) => {
-              const isActive = opt.id === (activeIconTheme || 'none');
-              return (
-                <button
-                  key={opt.id}
-                  onClick={() => void setIconTheme(opt.id === 'none' ? null : opt.id)}
-                  className={`w-full flex items-center justify-between px-2 py-1 rounded text-[12px] transition-colors
-                    ${isActive ? 'bg-forge-accent/15 text-forge-accent' : 'text-forge-text hover:bg-white/5'}`}
-                >
-                  <span className="truncate">{opt.label}</span>
-                  <span className="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                    <span className="text-[10px] text-forge-text/40">{opt.source}</span>
-                    {isActive && <Check size={12} />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <ThemePicker />
 
         <div className="px-3 pt-2 pb-4 border-t border-forge-border/40">
           <div className="text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">

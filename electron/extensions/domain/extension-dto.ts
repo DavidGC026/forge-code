@@ -182,6 +182,7 @@ export interface InstalledExtensionPayload {
   previousVersion: string | null;
   themes: ExtensionThemePayload[];
   snippets: ExtensionSnippetsPayload[];
+  productIcons?: import('./product-icons').ProductIcons;
   iconThemes: ExtensionIconThemePayload[];
   languages: ExtensionLanguagePayload[];
   /** Settings this extension declares (`contributes.configuration`). */
@@ -269,6 +270,7 @@ export interface ExtensionListPayload {
   extensions: InstalledExtensionPayload[];
   activeTheme: string | null;
   activeIconTheme: string | null;
+  activeProductIconTheme: string | null;
   /** Trust of the open workspace when the list was produced. */
   workspaceTrust: WorkspaceTrustStatusPayload;
 }

@@ -2,6 +2,7 @@ import DocumentDialogs from './components/Editor/DocumentDialogs';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './store';
 import TitleBar from './components/TitleBar';
+import { productIcons } from './extensions/productIcons';
 import { editorMarks } from './extensions/editorMarks';
 import { watchTrees } from './extensions/treeCatalog';
 import ActivityBar from './components/ActivityBar';
@@ -329,6 +330,8 @@ export default function App() {
     semanticPalette(activeExtensions, colorTheme),
   ), [activeExtensions, colorTheme]);
 
+  const productTheme = useStore(state => state.activeProductIconTheme);
+  useEffect(() => { void productIcons.apply(activeExtensions, productTheme); }, [activeExtensions, productTheme]);
   const defaultFormatter = useStore(state => state.defaultFormatter);
   useEffect(() => monacoProviders.setFormatter(defaultFormatter), [defaultFormatter]);
   useEffect(() => monacoProviders.watch(window.electronAPI?.ext?.providers,

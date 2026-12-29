@@ -166,3 +166,26 @@ noche** y de nuevo a **Papel de prueba**. La extensión registró la secuencia
 de tipos 1, 2, 2 y 1. Las anotaciones conservaron la posición desplazada
 por una edición anterior y cambiaron de color. Al reiniciar, tanto el host
 como el editor recuperaron el tema claro.
+
+## 6.6 — Iconos de acciones
+
+Los temas de `productIconThemes` tienen un selector propio en
+**Extensiones → Iconos de acciones**. Las contribuciones de `icons`
+pueden asociar un nombre a otro icono o a un carácter de una fuente.
+Se usan en árboles, menús de acciones y mensajes de la barra de estado.
+La selección tiene prioridad sobre los iconos integrados. Los iconos de
+archivos del Explorador y el tema de color siguen teniendo ajustes propios.
+
+Solo se leen fuentes TTF, OTF, WOFF o WOFF2 dentro del paquete, hasta
+2 MiB por archivo y 4 MiB de datos codificados por extensión. El navegador
+carga los datos bajo nombres internos. Al cambiar de tema se descartan las
+cargas antiguas y las fuentes que dejan de usarse. Si una fuente no se
+puede leer, se conserva el símbolo integrado. Los botones nativos que no
+usan la API de iconos siguen el diseño de Forge.
+
+En Linux se instalaron los VSIX de prueba `tree`, `status` y `symbols`.
+Este último incluye una fuente original de dos glifos. **Rombo lineal**
+cambió el árbol de Calidad y el indicador Revisar. Se comprobó el
+reinicio, la vuelta a **Predeterminados** y la retirada de la fuente al
+desactivar el VSIX. La selección de colores y de iconos de archivos no
+cambió.

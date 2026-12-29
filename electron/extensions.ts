@@ -107,6 +107,7 @@ import { RollbackExtension } from './extensions/application/rollback-extension';
 import { OpenVsxCatalog } from './extensions/infrastructure/open-vsx-catalog';
 import { VsixPackageStore } from './extensions/infrastructure/vsix-package-store';
 import { FileGrammarContributionReader } from './extensions/infrastructure/grammar-contribution-reader';
+import { readProductIcons } from './extensions/infrastructure/product-icon-reader';
 import { FileIconThemeContributionReader } from './extensions/infrastructure/icon-theme-contribution-reader';
 import { InstalledContributions } from './extensions/infrastructure/installed-contributions';
 import { JsonExtensionRegistry } from './extensions/infrastructure/json-extension-registry';
@@ -172,12 +173,15 @@ function entryToPayload(
   const snippets = snippetReader.read(entry);
   const languages = languageReader.read(entry);
   const iconThemes = iconThemeReader.read(entry);
+  const productIcons = readProductIcons(entry);
   const grammars = grammarReader.read(entry);
   const compatibility = compatibilityAnalyzer.analyze(entry, {
     themes: themes.length,
     snippets: snippets.length,
     languages: languages.length,
     iconThemes: iconThemes.length,
+    productIconThemes: productIcons?.themes.length ?? 0,
+    icons: productIcons?.defaults.definitions.length ?? 0,
     // Settings are declared inline in the manifest, so what normalization
     // kept is exactly what the ConfigurationService serves.
     configuration: entry.configuration.length,
@@ -208,7 +212,7 @@ function entryToPayload(
     enabled: entry.enabled,
     previousVersion: entry.previousVersion?.version ?? null,
     themes,
-    iconThemes,
+    iconThemes, productIcons,
     snippets,
     languages,
     configuration: entry.configuration.map((setting) => ({
@@ -239,6 +243,7 @@ export function listExtensions(): ExtensionListPayload {
     extensions: extensionRegistry.list().map((entry) => entryToPayload(entry, workspaceTrust.state)),
     workspaceTrust,
     activeTheme: typeof cfg.activeTheme === 'string' ? cfg.activeTheme : null,
+    activeProductIconTheme: typeof cfg.activeProductIconTheme === 'string' ? cfg.activeProductIconTheme : null,
     activeIconTheme: typeof cfg.activeIconTheme === 'string' ? cfg.activeIconTheme : null,
   };
 }
@@ -263,6 +268,13 @@ export function setActiveTheme(themeId: string | null): void {
   else delete cfg.activeTheme;
   saveConfig(cfg);
   updateHostTheme();
+}
+
+export function setProductIconTheme(id: string | null) {
+  const cfg = loadConfig();
+  if (id) cfg.activeProductIconTheme = id;
+  else delete cfg.activeProductIconTheme;
+  saveConfig(cfg);
 }
 
 export function setActiveIconTheme(iconThemeId: string | null): void {

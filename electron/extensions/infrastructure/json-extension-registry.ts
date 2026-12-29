@@ -1,4 +1,5 @@
 import { CONTRIBUTION_SCHEMA, type InstalledContributions } from './installed-contributions';
+import { iconDefaults } from '../domain/product-icons';
 import { readViews, readContainers } from '../domain/view-manifest';
 import { readSemanticScopes } from '../domain/semantic-tokens';
 import type { ExtensionRegistry } from '../application/ports/extension-registry';
@@ -237,6 +238,8 @@ export function decodeInstalledExtensionRecord(
     themes: themes(raw.themes, name),
     snippets: snippets(raw.snippets),
     iconThemes: iconThemes(raw.iconThemes, name),
+    ...(Array.isArray(raw.icons) && { icons: iconDefaults(raw.icons) }),
+    ...(Array.isArray(raw.productIconThemes) && { productIconThemes: iconThemes(raw.productIconThemes, name).slice(0, 16) }),
     languages: languages(raw.languages),
     configuration: settings(raw.configuration),
     configurationDefaults: asRecord(raw.configurationDefaults) ?? {},

@@ -1,3 +1,4 @@
+import { iconDefaults } from '../domain/product-icons';
 import { readViews, readContainers } from '../domain/view-manifest';
 import { readSemanticScopes } from '../domain/semantic-tokens';
 import type { ManifestReader } from '../application/ports/manifest-reader';
@@ -100,10 +101,10 @@ function normalizeLanguages(contributes: UnknownRecord): ExtensionLanguageManife
 }
 
 function normalizeIconThemes(
-  contributes: UnknownRecord,
+  value: unknown,
   fallbackLabel: string,
 ): ExtensionIconThemeManifest[] {
-  return contributionArray(contributes.iconThemes).flatMap((theme) => {
+  return contributionArray(value).flatMap((theme) => {
     if (typeof theme.path !== 'string') return [];
     return [{
       id: typeof theme.id === 'string' ? theme.id : fallbackLabel,
@@ -402,7 +403,11 @@ export class VscodeManifestReader implements ManifestReader {
       contributes: Object.keys(contributes).sort(),
       themes: normalizeThemes(contributes, name),
       snippets: normalizeSnippets(contributes),
-      iconThemes: normalizeIconThemes(contributes, name),
+      iconThemes: normalizeIconThemes(contributes.iconThemes, name),
+      ...(contributes.icons !== undefined && { icons: iconDefaults(contributes.icons) }),
+      ...(contributes.productIconThemes !== undefined && {
+        productIconThemes: normalizeIconThemes(contributes.productIconThemes, name).slice(0, 16),
+      }),
       languages: normalizeLanguages(contributes),
       configuration: normalizeConfiguration(contributes),
       configurationDefaults: asRecord(contributes.configurationDefaults),

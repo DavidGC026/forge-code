@@ -607,6 +607,7 @@ export interface InstalledExtension {
   themes: ExtensionTheme[];
   snippets: ExtensionSnippets[];
   languages: ExtensionLanguageContribution[];
+  productIcons?: import('../electron/extensions/domain/product-icons').ProductIcons;
   iconThemes: ExtensionIconTheme[];
   /** Settings this extension declares (`contributes.configuration`). */
   configuration: ExtensionSetting[];
@@ -961,6 +962,7 @@ export interface ElectronAPI {
       extensions: InstalledExtension[];
       activeTheme: string | null;
       activeIconTheme: string | null;
+      activeProductIconTheme: string | null;
       workspaceTrust: WorkspaceTrustStatus;
     }>;
     uninstall: (id: string) => Promise<boolean>;
@@ -1042,6 +1044,7 @@ export interface ElectronAPI {
       callback: (status: SafeModeStatus) => void,
     ) => { dispose: () => void };
     setActiveTheme: (themeId: string | null) => Promise<boolean>;
+    setProductIconTheme: (id: string | null) => Promise<boolean>;
     setActiveIconTheme: (iconThemeId: string | null) => Promise<boolean>;
   };
   // ── Claude Code IDE bridge ─────────────────────────────────────────

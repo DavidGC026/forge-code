@@ -18,6 +18,7 @@ import {
   setHostCommandRunner,
   setHostCommands,
 } from '../../extensions/registry';
+import { productTheme } from '../../extensions/productIcons';
 import { findIconTheme } from '../../extensions/iconTheme';
 import { cleanIpcError } from '../utils/ipcError';
 
@@ -34,6 +35,7 @@ export interface ExtensionSlice {
   /** Monaco theme id currently applied to the editor. */
   activeTheme: string;
   activeIconTheme: string | null;
+  activeProductIconTheme: string | null;
   /** True while a VSIX is being installed (file picker or Open VSX). */
   extBusy: boolean;
   /** Last install error, shown in the Extensions panel. */
@@ -73,6 +75,7 @@ export interface ExtensionSlice {
   refreshExtensions: () => Promise<void>;
   setTheme: (theme: string) => void;
   setIconTheme: (theme: string | null) => void;
+  setProductIconTheme: (theme: string | null) => void;
   setColorTheme: (themeId: string) => Promise<void>;
   searchMarketplace: (query: string, size?: number) => Promise<void>;
   /** Open the VSIX picker and install. Resolves with an error message to
@@ -176,6 +179,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
   installedExtensions: [],
   activeTheme: 'forge-dark',
   activeIconTheme: null,
+  activeProductIconTheme: null,
   extBusy: false,
   extError: null,
   marketplaceResults: { total: 0, extensions: [] },
@@ -285,7 +289,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
 
   refreshExtensions: async () => {
     try {
-      const { extensions, activeTheme, activeIconTheme, workspaceTrust } =
+      const { extensions, activeTheme, activeIconTheme, activeProductIconTheme, workspaceTrust } =
         await window.electronAPI.ext.list();
       associations.sync(extensions, compileWorkspaceGlob);
       applyExtensions(extensions);
@@ -303,6 +307,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
           )
             ? activeTheme
             : 'forge-dark',
+        activeProductIconTheme: productTheme(extensions, activeProductIconTheme)?.id ?? null,
         // Drop the persisted icon theme when its extension is gone.
         activeIconTheme: findIconTheme(extensions, activeIconTheme ?? null)
           ? activeIconTheme
@@ -318,6 +323,12 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
   setTheme: (theme: string) => {
     set({ activeTheme: theme });
     applyExtensions(get().installedExtensions);
+  },
+
+  setProductIconTheme: (theme: string | null) => {
+    const id = productTheme(get().installedExtensions, theme)?.id ?? null;
+    set({ activeProductIconTheme: id });
+    void window.electronAPI.ext.setProductIconTheme(id).catch(() => set({ extError: 'No se pudo guardar el tema de iconos.' }));
   },
 
   setIconTheme: (theme: string | null) => {

@@ -46,6 +46,7 @@ import {
   setExtensionEnabled,
   setActiveTheme,
   setActiveIconTheme,
+  setProductIconTheme,
   getWorkspaceTrustStatus,
   setWorkspaceTrusted,
   onWorkspaceTrustChanged,
@@ -2184,6 +2185,11 @@ ipcMain.handle('ext:rollback', async (_event, id: string) => {
 
 ipcMain.handle('ext:setActiveTheme', async (_event, themeId: string | null) => {
   setActiveTheme(typeof themeId === 'string' && themeId ? themeId : null);
+  return true;
+});
+
+ipcMain.handle('ext:setProductIconTheme', (_, id: string | null) => {
+  setProductIconTheme(typeof id === 'string' && id.length <= 192 ? id : null);
   return true;
 });
 

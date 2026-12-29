@@ -4,7 +4,7 @@ import type { ManifestReader } from '../application/ports/manifest-reader';
 import type { InstalledExtensionRecord, NormalizedExtensionManifest } from '../domain/extension-manifest';
 import { EXTENSION_IDENTIFIER_PATTERN } from '../domain/extension-manifest';
 
-export const CONTRIBUTION_SCHEMA = 1;
+export const CONTRIBUTION_SCHEMA = 2;
 
 /** Installed versions are immutable. Fill in metadata added after a VSIX
  * was installed without rewriting preferences, re-installing the package,
@@ -32,7 +32,7 @@ export class InstalledContributions {
 
   extend(entry: InstalledExtensionRecord): InstalledExtensionRecord {
     const parts = new Set(entry.contributes);
-    if (!['views', 'viewsContainers', 'commands', 'languages', 'semanticTokenScopes'].some(k => parts.has(k))) return entry;
+    if (!['views', 'viewsContainers', 'productIconThemes', 'icons', 'commands', 'languages', 'semanticTokenScopes'].some(k => parts.has(k))) return entry;
     const key = JSON.stringify([entry.dir, entry.id, entry.version, entry.sha256]);
     if (!this.cache.has(key)) {
       if (this.cache.size >= 512) this.cache.delete(this.cache.keys().next().value!);
@@ -52,6 +52,8 @@ export class InstalledContributions {
         const filenamePatterns = patterns.get(item.id);
         return !item.filenamePatterns && filenamePatterns ? { ...item, filenamePatterns } : item;
       }) }),
+      ...(!entry.icons && parts.has('icons') && { icons: source.icons }),
+      ...(!entry.productIconThemes && parts.has('productIconThemes') && { productIconThemes: source.productIconThemes }),
       ...(!entry.views && parts.has('views') && { views: source.views }),
       ...(!entry.viewsContainers && parts.has('viewsContainers') && { viewsContainers: source.viewsContainers }),
       ...(!entry.semanticTokenScopes && parts.has('semanticTokenScopes') && { semanticTokenScopes: source.semanticTokenScopes }),
