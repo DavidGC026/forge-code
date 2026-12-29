@@ -73,7 +73,8 @@ export class HostStatusBar {
       (named ? alignmentOrPriority : idOrAlignment) ?? 1, named ? explicitPriority : alignmentOrPriority);
   };
 
-  private create(itemId: string, alignment: number, priority?: number, onDispose?: () => void): Item {
+  private create(itemId: string, alignment: number, priority?: number, onDispose?: () => void,
+    language?: () => StatusContent['language']): Item {
     const control = this.allocate();
     let disposed = false;
     let visible = false;
@@ -88,6 +89,7 @@ export class HostStatusBar {
         queued = false;
         if (disposed || !visible) return;
         const content: StatusContent = {
+          ...(language && { language: language() }),
           stamp, itemId: itemId.slice(0, 256), right: alignment === 2,
           priority: Number.isFinite(priority) ? priority! : 0,
           label: short(item.text, 512) ?? '', title: short(item.name),
@@ -127,7 +129,8 @@ export class HostStatusBar {
 
   createLanguageStatusItem = (id: string, selector: Selector): LanguageItem => {
     const editors = this.ports.editors;
-    const status = this.create(id, 2, 0, () => listener?.dispose());
+    const status = this.create(id, 2, 0, () => listener?.dispose(),
+      () => ({ severity: item.severity, busy: item.busy }));
     const refresh = () => {
       const doc = editors?.activeTextEditor?.document;
       if (!doc || !match(item.selector, doc) || !item.text) { status.hide(); return; }

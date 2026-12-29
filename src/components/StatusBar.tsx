@@ -1,3 +1,4 @@
+import LanguageStatus from './Extensions/LanguageStatus';
 import ExtensionStatus from './Extensions/ExtensionStatus';
 import { useStore } from '../store';
 import { AlertCircle, AlertTriangle, GitBranch, Globe, Save, TerminalSquare } from 'lucide-react';
@@ -38,7 +39,7 @@ export default function StatusBar() {
       <div className="flex items-center h-full min-w-0">
         <ExtensionStatus right />
         <button onClick={() => setAutoSave(!autoSave)} title={autoSave ? 'Desactivar guardado automático' : 'Activar guardado automático'} aria-pressed={autoSave} className={`${buttonClass} ${autoSave ? 'text-forge-gold' : ''}`}><Save size={11} /><span className="hidden md:inline">{autoSave ? 'Autoguardado' : 'Guardado manual'}</span></button>
-        {isTextFile && <><span className="shrink-0 px-2">Ln {cursorPosition.line}, Col {cursorPosition.column}</span><span className="hidden lg:inline px-2">Espacios: {tabSize}</span><span className="hidden lg:inline px-2">UTF-8</span><span className="hidden xl:inline px-2">LF</span><span className="hidden sm:inline px-2 truncate max-w-[110px]">{activeTab.language}</span></>}
+        {isTextFile && <><span className="shrink-0 px-2">Ln {cursorPosition.line}, Col {cursorPosition.column}</span><span className="hidden lg:inline px-2">Espacios: {tabSize}</span><span className="hidden lg:inline px-2">UTF-8</span><span className="hidden xl:inline px-2">LF</span><LanguageStatus key={activeTab.id} name={activeTab.language} /></>}
       </div>
     </footer>
   );

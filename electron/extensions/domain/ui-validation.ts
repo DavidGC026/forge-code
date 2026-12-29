@@ -61,6 +61,10 @@ export function decodeUiOperation(value: unknown): UiOperation {
         tooltip: optional(s.tooltip), accessibility: optional(s.accessibility), right: yes(s.right),
         color: optional(s.color), background: optional(s.background), actionable: yes(s.actionable),
         priority: s.priority, stamp: s.stamp,
+        ...(s.language && { language: {
+          severity: s.language.severity === 1 || s.language.severity === 2 ? s.language.severity : 0,
+          busy: yes(s.language.busy),
+        } }),
       } };
     }
     case 'output.create': return { op, id, name: text(v.name, 200).trim() || fail() };

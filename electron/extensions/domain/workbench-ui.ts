@@ -24,6 +24,7 @@ export type UiProgress = UiResource & {
   title: string; message: string; percent?: number; cancellable: boolean; cancelling: boolean;
 };
 export type StatusContent = {
+  language?: { severity: number; busy: boolean };
   itemId: string; priority: number; right: boolean; label: string; tooltip?: string; title?: string;
   accessibility?: string; color?: string; background?: string; actionable: boolean; stamp: number;
 };

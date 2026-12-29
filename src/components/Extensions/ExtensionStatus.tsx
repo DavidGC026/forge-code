@@ -58,7 +58,7 @@ function Status({ item }: { item: UiStatus }) {
 }
 
 export default function ExtensionStatus({ right = false }: { right?: boolean }) {
-  const items = useExtensionUi(state => state.status).filter(item => item.right === right && item.label);
+  const items = useExtensionUi(state => state.status).filter(item => !item.language && item.right === right && item.label);
   if (!items.length) return null;
   return <div className="flex h-full min-w-0 items-center overflow-hidden">
     {items.map(item => <Status key={item.key} item={item} />)}

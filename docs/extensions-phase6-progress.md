@@ -11,7 +11,11 @@ como texto en la ayuda. Los cambios de una misma tarea se agrupan.
 `window.setStatusBarMessage` apila mensajes por extensión y restaura
 el anterior al desechar el último, agotar el tiempo o terminar una promesa.
 `languages.createLanguageStatusItem` compara su selector con el editor
-activo. Indica cuándo hay trabajo en curso y si hay avisos o errores.
+activo. **Estado del lenguaje** agrupa estos indicadores por gravedad en
+el selector del lenguaje. Muestra actividad, detalles y acciones sin
+duplicar los botones generales de la extensión. Escape cierra el cuadro
+y devuelve el foco. La prueba de escritorio `virtual.cjs` comprueba ambas
+superficies en una misma pestaña.
 
 El host retiene los objetos del comando, incluso argumentos con métodos.
 Un clic solo devuelve el identificador interno y la revisión mostrada.

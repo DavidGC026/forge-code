@@ -13,6 +13,7 @@ sigue ejecutando código de terceros.
 | Paquete | SHA-256 |
 |---|---|
 | [esbenp.prettier-vscode 10.4.0](https://open-vsx.org/api/esbenp/prettier-vscode/10.4.0) | `3dbeb3383ff4a367a020a24e70431932fc5e91f6b8276dc91e8ed9cc0aeb085a` |
+| [esbenp.prettier-vscode 11.0.3](https://open-vsx.org/api/esbenp/prettier-vscode/11.0.3) | `1f0c979d8b909003d907333863fc2ec4ca54d4e82de43858a0bf3aeea2e38d59` |
 | [dbaeumer.vscode-eslint 2.4.4](https://open-vsx.org/api/dbaeumer/vscode-eslint/2.4.4) | `87c1a2f900132fc38b08eeaadcbcb8d1d935a87b217c78716892e1c5f06f63c0` |
 
 ## Prettier 10.4.0
@@ -28,6 +29,14 @@ del formato. El indicador de Prettier abrió su canal al hacer clic.
 Elegir **Integrado** conservó las comillas dobles y omitió el punto y
 coma. Elegir **Prettier** recuperó el resultado de la extensión y
 la elección se mantuvo tras un reinicio.
+
+## Prettier 11.0.3
+
+En el mismo ejercicio se verificaron ambos formatos, deshacer, la salida y
+la selección entre el formateador integrado y el de la extensión. Esta
+versión registra un botón general y un indicador de lenguaje con el
+mismo nombre. El primero abre el canal de salida y aparece una sola vez.
+El segundo se consulta en **Estado del lenguaje**.
 
 ## ESLint 2.4.4
 
