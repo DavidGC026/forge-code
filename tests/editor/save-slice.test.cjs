@@ -24,7 +24,7 @@ function setup(saveDocument = async () => ({saved: true})) {
   });
   const store = createStore((...args)=>({
     ...out.createSaveSlice(...args),
-    activeTabId:'a',autoSave:true,agentStreamingPaths:new Set(),
+    activeTabId:'a',autoSave:true,agentWritingPaths:new Set(),
     setActiveTab:id=>args[0]({activeTabId:id}),
     openTabs:['a','b'].map(id=>({id,name:id,path:id,content:id,savedContent:'base',isUnsaved:true})),
   }));

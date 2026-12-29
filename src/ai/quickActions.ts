@@ -8,9 +8,7 @@
 import { useStore } from '../store';
 import { AIMessage, ChatRole, Problem, ProviderId } from '../types';
 
-function makeId(prefix = 'q'): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
+import { startRun, makeId, streamSingleTurn, finishRun } from './session';
 
 /** Resolve the active provider/model or push a notice into the chat. */
 function requireProvider(): { provider: ProviderId; model: string } | null {
@@ -23,51 +21,19 @@ function requireProvider(): { provider: ProviderId; model: string } | null {
 
 /** Stream a single completion. Resolves with the full text; rejects on a
  *  stream error. `onDelta` fires per chunk for live UI updates. */
-export function askAIOnce(args: {
+export async function askAIOnce(args: {
   provider: ProviderId;
   model: string;
   messages: ChatRole[];
+  signal?: AbortSignal;
   onDelta?: (text: string) => void;
 }): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const streamId = makeId('qs');
-    let collected = '';
-    let settled = false;
-
-    const disposable = window.electronAPI.ai.onStream(streamId, (event, data) => {
-      if (event === 'delta') {
-        collected += String(data);
-        args.onDelta?.(String(data));
-      } else if (event === 'done') {
-        if (!settled) {
-          settled = true;
-          disposable.dispose();
-          resolve(collected);
-        }
-      } else if (event === 'error') {
-        if (!settled) {
-          settled = true;
-          disposable.dispose();
-          reject(new Error(String(data)));
-        }
-      }
-    });
-
-    window.electronAPI.ai
-      .chatStream({
-        streamId,
-        provider: args.provider,
-        model: args.model,
-        messages: args.messages,
-      })
-      .catch((err: Error) => {
-        if (!settled) {
-          settled = true;
-          disposable.dispose();
-          reject(err);
-        }
-      });
+  const { raw, error } = await streamSingleTurn({
+    provider: args.provider, model: args.model, chatMessages: args.messages,
+    signal: args.signal ?? new AbortController().signal, onDelta: text => args.onDelta?.(text),
   });
+  if (error) throw new Error(error);
+  return raw;
 }
 
 // ─── Commit message generation ───────────────────────────────────────────
@@ -187,6 +153,7 @@ export async function runEditorAIAction(
 ): Promise<void> {
   const store = useStore.getState();
   if (!store.aiPanelVisible) store.toggleAIPanel();
+  if (store.aiStatus !== 'idle') return;
 
   const pm = requireProvider();
   if (!pm) {
@@ -230,8 +197,10 @@ export async function runEditorAIAction(
   });
   useStore.getState().setAIStatus('streaming', 'Generando respuesta…');
 
+  const signal = startRun();
   try {
     await askAIOnce({
+      signal,
       provider: pm.provider,
       model: pm.model,
       messages: [
@@ -250,6 +219,7 @@ export async function runEditorAIAction(
       error: (err as Error).message,
     });
   } finally {
-    useStore.getState().setAIStatus('idle');
+    if (!signal.aborted) useStore.getState().setAIStatus('idle');
+    finishRun(signal);
   }
 }

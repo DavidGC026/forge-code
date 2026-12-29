@@ -215,22 +215,8 @@ export interface AiSlice {
   /** Replace `aiMessages` with the loaded array (no IPC). */
   setAIMessages: (messages: AIMessage[]) => void;
 
-  // Agent → editor streaming (real-time code writes)
-  /** Set of absolute file paths currently being streamed by the agent.
-   *  The Monaco editor consults this set inside its `onChange` handler so
-   *  external value updates (driven by `agentStreamAppendTab`) do NOT
-   *  trigger a feedback loop that reverts the streamed content back to the
-   *  previous in-editor value. Populated by `agentStreamOpenTab` and
-   *  cleared by `agentStreamFinalizeTab`. */
-  agentStreamingPaths: Set<string>;
-  /** Open / activate a tab for the file the agent is about to write,
-   *  clearing its content so streamed chunks can be appended live. */
-  agentStreamOpenTab: (workspaceRelPath: string) => string | null;
-  /** Append decoded content (raw JS string, already unescaped) to the tab
-   *  whose path matches `fullPath`. */
-  agentStreamAppendTab: (fullPath: string, chunk: string) => void;
-  /** After streaming completes, persist the file content to disk. */
-  agentStreamFinalizeTab: (fullPath: string) => Promise<void>;
+  /** Approved writes waiting for the desktop's confirmation. */
+  agentWritingPaths: Set<string>;
   /** Add / update a live-write entry on the given assistant message. */
   agentLiveWriteUpdate: (
     messageId: string,

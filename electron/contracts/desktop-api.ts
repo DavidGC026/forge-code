@@ -214,10 +214,12 @@ export interface ElectronAPI {
       content: string;
       bytes: number;
     }>;
+    previewFile: (workspacePath: string, ruta: string) => Promise<{path: string; before: string | null}>;
     escribirArchivo: (
       workspacePath: string,
       ruta: string,
       contenido: string,
+      expected: string | null,
     ) => Promise<{ path: string; existed: boolean; bytes: number }>;
     listarCarpeta: (workspacePath: string, ruta: string) => Promise<{
       path: string;

@@ -1,3 +1,4 @@
+import { stopRun } from '../../ai/session';
 import { resourceName } from '../utils/editorPaths';
 import type { Slice, WorkspaceSlice, SelectedNode } from '../contract';
 import { lspClient } from '../../lsp/client';
@@ -39,6 +40,8 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
 
       const tree = await window.electronAPI.readDirectory(resolvedFolderPath);
       if (!await get().canClose()) return;
+      stopRun();
+      get().aiPendingDiffResolver?.(false);
       const name = resourceName(resolvedFolderPath);
 
       set({
@@ -66,6 +69,7 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
       // previous watcher when a new path is supplied.
       try {
         await window.electronAPI.watchWorkspace(resolvedFolderPath);
+        if (get().workspacePath !== resolvedFolderPath) return;
       } catch (err) {
         console.error('Failed to start workspace watcher:', err);
       }
@@ -85,6 +89,7 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
         );
       }
 
+      if (get().workspacePath !== resolvedFolderPath) return;
       // Load per-project conversation history from `.forge/history.json`.
       // If the file is missing, `aiInitDone` stays false (the panel will
       // prompt the user to run `/init`).
@@ -97,6 +102,7 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
         );
       }
 
+      if (get().workspacePath !== resolvedFolderPath) return;
       // If there's already a live terminal, cd into the new workspace so
       // the user doesn't have to do it manually. We schedule it on a small
       // timeout to give any newly-attached terminal a chance to register
@@ -183,6 +189,8 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
 
   closeWorkspace: async () => {
     if (!await get().canClose()) return false;
+    stopRun();
+    get().aiPendingDiffResolver?.(false);
     void get().saveProjectHistory().catch(() => undefined);
     void window.electronAPI.unwatchWorkspace().catch(() => undefined);
     void lspClient.stopWorkspace().catch(() => undefined);

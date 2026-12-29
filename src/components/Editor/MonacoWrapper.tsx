@@ -272,23 +272,6 @@ export default function MonacoWrapper() {
         // event Monaco might fire while we're mounted alongside them.
         if (tab?.imageDataUrl || tab?.virtual || (tab?.mounted && !tab.mounted.writable)) return;
 
-        // ── Agent streaming guard ─────────────────────────────────────
-        // While the AI agent is streaming chunks into this file's buffer
-        // (via `agentStreamAppendTab`) the React `value` prop changes on
-        // every chunk. @monaco-editor/react does flag those as external
-        // edits, but in practice a `controlled-component` race can still
-        // make Monaco fire `onChange` with a STALE editor value just
-        // after the next chunk lands in the store — which would clobber
-        // the streamed content with the previous frame and ultimately
-        // cause `agentStreamFinalizeTab` to persist OLD content to disk.
-        //
-        // We read the latest state via `getState()` so the callback's
-        // dependency array stays narrow (no re-creation on every chunk).
-        const streamingPaths = useStore.getState().agentStreamingPaths;
-        if (tab && streamingPaths.has(tab.path)) {
-          return;
-        }
-
         updateTabContent(activeTabId, value);
         // Notify the LSP about the change (no-op for non-TS/JS files).
         if (tab && !tab.mounted && getLspLanguageId(tab.path)) {

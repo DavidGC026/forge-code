@@ -68,13 +68,9 @@ export interface AIToolCall {
   rejected?: boolean;
 }
 
-/**
- * Real-time "writing into editor" indicator displayed inside an assistant
- * message bubble while the agent streams code into a file. The actual code
- * content lives in the editor tab — only the status icon + path is shown in
- * the chat panel.
- */
+/** A partial proposal shown in chat before the user reviews it. */
 export interface LiveWrite {
+  preview?: string;
   /** Workspace-relative file path the agent is writing. */
   ruta: string;
   /** True once the write tool block has fully closed. */
@@ -92,13 +88,12 @@ export interface AIMessage {
   streaming?: boolean;
   /** Error text, if the streaming step failed. */
   error?: string;
-  /** Live "Escribiendo en archivo.ts…" indicators rendered in the chat panel
-   *  while the agent streams `escribir_archivo` content directly into the
-   *  editor. Mirrors `toolCalls` for writes but updates in real-time. */
+  /** Temporary previews are never replayed as tool results. */
   liveWrites?: LiveWrite[];
 }
 
 export interface PendingDiff {
+  creating: boolean;
   /** Original file content (read from disk before applying). */
   before: string;
   /** Proposed new content (from the agent's escribir_archivo call). */

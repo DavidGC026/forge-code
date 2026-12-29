@@ -31,7 +31,7 @@ Tools que el modelo puede emitir:
 | `listar_carpeta` | Lista entradas (tope 500) |
 | `buscar_en_proyecto` | Grep acotado (tope 100 hits) |
 
-Implementación: `electron/agent-tools.ts`. Las rutas se resuelven
+El acceso a archivos usa `electron/workspaces/agent-files.ts` y `electron/agent-tools.ts`. Las rutas se resuelven
 dentro del workspace; `node_modules`, `.git`, `dist` y similares están
 en la deny-list. `reemplazarEnProyecto` existe en el mismo módulo pero
 lo usa el **Search panel**, no el loop del agente.
@@ -41,8 +41,37 @@ Comandos de chat:
 - `/init` — inspecciona el árbol y genera `PROJECT.md`
 - `/clear` — borra el hilo
 
-El historial se guarda en `.forge/history.json`. Las escrituras
-streaming pueden abrir tabs del editor (`live write`).
+El historial se guarda en `.forge/history.json`. El chat trabaja sobre
+proyectos locales. Las acciones sobre una selección y el chat se pueden
+interrumpir con **Detener**. Las solicitudes del proveedor se asocian a la
+ventana de origen. Cerrar o recargar la ventana cancela sus conexiones.
+
+### Revisar archivos propuestos
+
+Durante la respuesta, el panel muestra un fragmento de la propuesta. El
+borrador permanece en el chat. Cuando termina la respuesta, Forge pide una
+decisión para cada escritura que cambia el contenido, incluidos los archivos
+nuevos y `PROJECT.md` durante `/init`. Escape equivale a **Rechazar**.
+
+**Aceptar y guardar** o **Crear archivo** comprueban de nuevo la versión
+leída antes de la revisión. Si hay una edición pendiente, una pestaña
+desactualizada o un cambio externo, se conserva el trabajo existente.
+Los documentos de texto locales abiertos se sincronizan con Monaco,
+TypeScript y las extensiones después de guardar. El botón **Detener** cancela
+la generación y las decisiones pendientes. Una escritura ya aprobada en
+curso puede completar su guardado.
+
+El agente usa archivos de texto UTF-8 de hasta 1,5 MB. La revisión rechaza
+enlaces, rutas fuera de la carpeta y archivos binarios. El contexto omite
+rutas como `.forge`, `.env`, `.env.local` y algunas credenciales de desarrollo.
+Esta lista no detecta secretos dentro de código o texto ordinario. Revisa
+la selección y el proyecto antes de enviarlos a un proveedor.
+
+`tests/editor/agent-runtime.test.cjs` simula el flujo de chat y las decisiones
+del editor. `agent-files.test.cjs` usa una carpeta temporal y una conexión
+simulada por ventana. En Linux se comprobó la revisión visual en Electron con
+un proveedor local de prueba, aceptación, escape, Ctrl+Z, rechazo de enlaces y
+cambio externo durante la revisión.
 
 ### Proveedores
 

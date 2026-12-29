@@ -16,7 +16,7 @@
 
 export interface ParsedToolCall {
   name: string;
-  args: Record<string, any>;
+  args: Record<string, unknown>;
 }
 
 export interface ParsedAssistantTurn {
@@ -36,10 +36,9 @@ export function parseAssistantTurn(raw: string): ParsedAssistantTurn {
     try {
       const parsed = JSON.parse(jsonText.trim());
       if (parsed && typeof parsed === 'object' && typeof parsed.name === 'string') {
-        toolCalls.push({
-          name: parsed.name,
-          args: (parsed.args || parsed.arguments || {}) as Record<string, any>,
-        });
+        const args = parsed.args ?? parsed.arguments ?? {};
+        if (args && typeof args === 'object' && !Array.isArray(args)) toolCalls.push({ name: parsed.name, args });
+        else errors.push('Invalid tool arguments');
       } else {
         errors.push('Tool block missing "name"');
       }

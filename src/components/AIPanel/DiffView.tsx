@@ -1,158 +1,75 @@
 import { useMemo } from 'react';
-import { diffLines, Change } from 'diff';
-import { X, Check, GitCompare } from 'lucide-react';
+import { diffLines } from 'diff';
+import { Check, GitCompare, X } from 'lucide-react';
 import { useStore } from '../../store';
+import Modal from '../ui/Modal';
 
-/**
- * GitHub-style line-by-line diff modal. Shown whenever the agent calls
- * `escribir_archivo` on an existing file. The user must either accept or
- * reject the changes — the agent loop blocks on this decision.
- */
-export default function DiffView() {
-  const pendingDiff = useStore((s) => s.aiPendingDiff);
-  const resolver = useStore((s) => s.aiPendingDiffResolver);
+type Row = { type: 'add' | 'del' | 'eq'; text: string; old?: number; next?: number };
 
-  const changes: Change[] = useMemo(() => {
-    if (!pendingDiff) return [];
-    return diffLines(pendingDiff.before, pendingDiff.after);
-  }, [pendingDiff]);
-
-  if (!pendingDiff) return null;
-
-  // Build a single-column unified diff with old/new line numbers per row.
-  const rows: { type: 'add' | 'del' | 'eq'; text: string; oldNo?: number; newNo?: number }[] = [];
-  let oldLine = 1;
-  let newLine = 1;
-  for (const c of changes) {
-    const lines = c.value.split('\n');
-    // diffLines preserves trailing newlines; drop the empty last item.
-    if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-    for (const line of lines) {
-      if (c.added) {
-        rows.push({ type: 'add', text: line, newNo: newLine++ });
-      } else if (c.removed) {
-        rows.push({ type: 'del', text: line, oldNo: oldLine++ });
-      } else {
-        rows.push({ type: 'eq', text: line, oldNo: oldLine++, newNo: newLine++ });
-      }
+function changes(before: string, after: string) {
+  if (before.length + after.length > 220_000) return;
+  const diff = diffLines(before, after, { timeout: 100, maxEditLength: 2000 });
+  if (!diff) return;
+  const rows: Row[] = [];
+  let old = 1, next = 1;
+  for (const part of diff) {
+    const lines = part.value.split('\n');
+    if (lines[lines.length - 1] === '') lines.pop();
+    if (lines.length + rows.length > 3000) return;
+    for (const text of lines) {
+      if (part.added) rows.push({ type: 'add', text, next: next++ });
+      else if (part.removed) rows.push({ type: 'del', text, old: old++ });
+      else rows.push({ type: 'eq', text, old: old++, next: next++ });
     }
   }
+  return { rows, additions: rows.filter(r => r.type === 'add').length, deletions: rows.filter(r => r.type === 'del').length };
+}
 
-  const handleAccept = () => {
-    if (resolver) resolver(true);
-  };
-  const handleReject = () => {
-    if (resolver) resolver(false);
-  };
+const numberStyle = 'w-12 select-none border-r border-forge-border px-2 text-right align-top text-forge-text-dim';
 
-  // Stats
-  const additions = rows.filter((r) => r.type === 'add').length;
-  const deletions = rows.filter((r) => r.type === 'del').length;
-
+export default function DiffView() {
+  const pending = useStore(state => state.aiPendingDiff);
+  const answer = useStore(state => state.aiPendingDiffResolver);
+  const review = useMemo(() => pending && changes(pending.before, pending.after), [pending]);
+  if (!pending) return null;
+  const reject = () => answer?.(false);
   return (
-    <div
-      className="fixed inset-0 z-[300] flex items-center justify-center"
-      style={{ background: 'rgba(0,0,0,0.6)' }}
-    >
-      <div
-        className="w-[min(880px,92vw)] h-[min(640px,80vh)] bg-forge-sidebar border border-forge-border rounded-md shadow-2xl flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-forge-border">
-          <div className="flex items-center gap-2 min-w-0">
-            <GitCompare size={16} className="text-forge-accent flex-shrink-0" />
-            <h2 className="text-forge-text-strong text-sm font-medium truncate">
-              Cambios propuestos: {pendingDiff.relPath}
-            </h2>
-            <span className="text-[11px] text-green-400 ml-2 flex-shrink-0">
-              +{additions}
-            </span>
-            <span className="text-[11px] text-red-400 flex-shrink-0">
-              −{deletions}
-            </span>
-          </div>
-          <button
-            onClick={handleReject}
-            className="text-forge-text hover:text-forge-text-strong"
-            title="Rechazar"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Diff body */}
-        <div
-          className="flex-1 overflow-auto sidebar-scroll font-mono text-[12px] leading-[1.45]"
-          style={{ background: '#1F2025' }}
-        >
-          <table className="w-full" style={{ borderCollapse: 'collapse' }}>
-            <tbody>
-              {rows.map((r, i) => {
-                let bg = 'transparent';
-                let prefix = ' ';
-                let textColor = '#D0D3DA';
-                if (r.type === 'add') {
-                  bg = 'rgba(74, 219, 148, 0.12)';
-                  prefix = '+';
-                  textColor = '#A6F3CB';
-                } else if (r.type === 'del') {
-                  bg = 'rgba(255, 107, 107, 0.12)';
-                  prefix = '−';
-                  textColor = '#FFB3B3';
-                }
-                return (
-                  <tr key={i} style={{ background: bg }}>
-                    <td
-                      className="text-right px-2 select-none"
-                      style={{
-                        width: 48,
-                        color: '#6e7280',
-                        borderRight: '1px solid #2A2D38',
-                      }}
-                    >
-                      {r.oldNo ?? ''}
-                    </td>
-                    <td
-                      className="text-right px-2 select-none"
-                      style={{
-                        width: 48,
-                        color: '#6e7280',
-                        borderRight: '1px solid #2A2D38',
-                      }}
-                    >
-                      {r.newNo ?? ''}
-                    </td>
-                    <td
-                      className="pl-2 pr-3 whitespace-pre-wrap break-words"
-                      style={{ color: textColor }}
-                    >
-                      <span className="select-none mr-2 opacity-60">{prefix}</span>
-                      {r.text || ' '}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-forge-border">
-          <button
-            onClick={handleReject}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-[12px] text-forge-text hover:text-forge-text-strong border border-forge-border hover:border-forge-text/40"
-          >
-            <X size={14} /> Rechazar
-          </button>
-          <button
-            onClick={handleAccept}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-[12px] font-medium bg-forge-accent text-black hover:opacity-90"
-          >
-            <Check size={14} /> Aceptar cambios
-          </button>
-        </div>
+    <Modal title={pending.creating ? 'Revisar archivo nuevo' : 'Revisar cambios'}
+      icon={<GitCompare size={16} className="text-forge-accent" />} onClose={reject} widthClass="w-[min(880px,92vw)]"
+      footer={<>
+        <button onClick={reject} className="flex items-center gap-1.5 rounded border border-forge-border px-3 py-1.5 text-xs hover:bg-white/5">
+          <X size={14} /> Rechazar
+        </button>
+        <button onClick={() => answer?.(true)} className="flex items-center gap-1.5 rounded bg-forge-accent px-3 py-1.5 text-xs font-semibold text-black hover:opacity-90">
+          <Check size={14} /> {pending.creating ? 'Crear archivo' : 'Aceptar y guardar'}
+        </button>
+      </>}>
+      <div className="flex items-center gap-3 text-xs">
+        <bdi dir="ltr" className="min-w-0 flex-1 break-all font-mono text-forge-text-strong">{pending.relPath}</bdi>
+        {review && <><span className="text-green-400">+{review.additions}</span><span className="text-red-400">−{review.deletions}</span></>}
       </div>
-    </div>
+      {review ? <div className="overflow-auto rounded border border-forge-border bg-black/15 font-mono text-xs leading-5">
+        <table className="w-full table-fixed border-collapse">
+          <tbody>
+            {review.rows.map((row, i) => (
+              <tr key={i} className={row.type === 'add' ? 'bg-emerald-400/10 text-emerald-200' : row.type === 'del' ? 'bg-red-400/10 text-red-200' : ''}>
+                <td className={numberStyle}>{row.old}</td>
+                <td className={numberStyle}>{row.next}</td>
+                <td className="whitespace-pre-wrap break-all px-2">
+                  <span className="mr-2 select-none opacity-70">{row.type === 'add' ? '+' : row.type === 'del' ? '−' : ' '}</span>
+                  {row.text || ' '}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!pending.after.length && <p className="p-3 font-sans text-amber-200">Se guardará un archivo vacío.</p>}
+      </div> : <div className="space-y-2 text-xs">
+        {!pending.creating && <><strong>Contenido actual</strong>
+          <pre className="max-h-48 overflow-auto bg-black/20 p-2 text-red-200">{pending.before}</pre></>}
+        <strong>Propuesta completa</strong>
+        <pre className="max-h-64 overflow-auto bg-black/20 p-2 text-emerald-200">{pending.after}</pre>
+      </div>}
+    </Modal>
   );
 }

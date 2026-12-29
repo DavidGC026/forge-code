@@ -14,7 +14,6 @@ import { useStore } from '../../store';
 import ApiKeyModal from './ApiKeyModal';
 import ChatMessages from './ChatMessages';
 import InputArea from './InputArea';
-import DiffView from './DiffView';
 import type { ProviderId, ProviderInfo } from '../../types';
 
 /** Provider id → human-readable name lookup. Falls back to capitalising the id. */
@@ -316,7 +315,6 @@ export default function AIPanel({ compact = false }: { compact?: boolean }) {
       )}
       <InputArea />
       <ApiKeyModal />
-      <DiffView />
     </div>
   );
 }

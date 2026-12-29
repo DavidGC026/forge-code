@@ -5,7 +5,7 @@
  *   1. Visible narration (everything OUTSIDE `<tool>…</tool>` blocks)
  *   2. Real-time file content for `escribir_archivo` tool calls,
  *      JSON-unescaped on the fly so it can be piped character-by-character
- *      into the Monaco editor.
+ *      into the draft preview in chat.
  *
  * The parser is fed `push(chunk)` as deltas arrive. It emits events through
  * the four callbacks below. When the stream finally completes, call
@@ -39,6 +39,16 @@ export class AssistantStreamRouter {
   /** Holds recent un-emitted chars in TEXT state (so we can detect a
    *  `<tool>` marker that straddles chunk boundaries). */
   private textPending = '';
+  private visible = '';
+  private proposal = '';
+
+  /** One state update per chunk instead of a React render per character. */
+  private flushChunk() {
+    if (this.visible) this.cb.onVisibleText(this.visible);
+    if (this.proposal && this.toolRuta) this.cb.onWriteChunk(this.toolRuta, this.proposal);
+    this.visible = '';
+    this.proposal = '';
+  }
 
   /** Raw JSON accumulated since we entered TOOL_JSON. Reset on tool exit. */
   private toolJson = '';
@@ -59,6 +69,7 @@ export class AssistantStreamRouter {
     for (const c of chunk) {
       this.feed(c);
     }
+    this.flushChunk();
   }
 
   /** Flush any pending visible text. Must be called once the stream ends. */
@@ -93,7 +104,8 @@ export class AssistantStreamRouter {
     // Full `<tool>` marker reached?
     if (this.textPending.endsWith(TOOL_OPEN)) {
       const visible = this.textPending.slice(0, -TOOL_OPEN.length);
-      if (visible.length > 0) this.cb.onVisibleText(visible);
+      this.visible += visible;
+      this.flushChunk();
       this.textPending = '';
       this.state = 'TOOL_JSON';
       this.toolJson = '';
@@ -109,13 +121,19 @@ export class AssistantStreamRouter {
     const keep = TOOL_OPEN.length - 1;
     if (this.textPending.length > keep) {
       const emitLen = this.textPending.length - keep;
-      this.cb.onVisibleText(this.textPending.slice(0, emitLen));
+      this.visible += this.textPending.slice(0, emitLen);
       this.textPending = this.textPending.slice(emitLen);
     }
   }
 
   private feedToolJson(c: string): void {
     this.toolJson += c;
+    if (this.toolJson.length > 8192) {
+      this.state = 'AFTER_CONTENT';
+      this.postContent = this.toolJson.slice(-TOOL_CLOSE.length);
+      if (this.postContent.endsWith(TOOL_CLOSE)) this.exitToolBlock();
+      return;
+    }
 
     // Lazy-extract `name` and `ruta` once enough JSON has accumulated.
     if (this.toolName === null) {
@@ -169,7 +187,7 @@ export class AssistantStreamRouter {
     if (!this.toolRuta) return; // shouldn't happen
 
     if (this.inEscape) {
-      this.cb.onWriteChunk(this.toolRuta, decodeEscape(c));
+      this.proposal += decodeEscape(c);
       this.inEscape = false;
       return;
     }
@@ -179,16 +197,17 @@ export class AssistantStreamRouter {
     }
     if (c === '"') {
       // End of contenido JSON string.
+      this.flushChunk();
       this.cb.onWriteEnd(this.toolRuta);
       this.state = 'AFTER_CONTENT';
       this.postContent = '';
       return;
     }
-    this.cb.onWriteChunk(this.toolRuta, c);
+    this.proposal += c;
   }
 
   private feedAfterContent(c: string): void {
-    this.postContent += c;
+    this.postContent = (this.postContent + c).slice(-TOOL_CLOSE.length);
     if (this.postContent.endsWith(TOOL_CLOSE)) {
       this.exitToolBlock();
     }

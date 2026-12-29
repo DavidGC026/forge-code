@@ -38,36 +38,15 @@ function ToolIcon({ name }: { name: string }) {
   }
 }
 
-function LiveWriteView({
-  ruta,
-  done,
-}: {
-  ruta: string;
-  done: boolean;
-}) {
+function LiveWriteView({ ruta, done, preview }: { ruta: string; done: boolean; preview?: string }) {
   return (
-    <div
-      className="flex items-center gap-2 px-2.5 py-1.5 rounded text-[12px] border border-forge-accent/40"
-      style={{
-        background: done
-          ? 'rgba(229, 46, 61, 0.06)'
-          : 'rgba(229, 46, 61, 0.10)',
-        color: done ? '#E7B9AF' : '#FFE1D8',
-      }}
-    >
-      <span className="flex-shrink-0 inline-flex">
-        <FileEdit size={13} />
-      </span>
-      <span className="flex-shrink-0 inline-flex">
-        {done ? (
-          <Check size={13} className="text-forge-accent" />
-        ) : (
-          <Loader2 size={13} className="animate-spin text-forge-accent" />
-        )}
-      </span>
-      <span className="truncate">
-        {done ? `Escrito ${ruta}` : `Escribiendo en ${ruta}…`}
-      </span>
+    <div className="rounded border border-forge-border text-[12px]">
+      <div className="flex items-center gap-2 px-2.5 py-1.5 text-forge-text-strong">
+        <FileEdit size={13} className="shrink-0" />
+        <span className="truncate">{done ? 'Propuesta lista' : 'Preparando'} · {ruta}</span>
+        {!done && <Loader2 size={13} className="ml-auto shrink-0 animate-spin text-forge-accent" />}
+      </div>
+      {preview && <pre className="max-h-36 overflow-auto whitespace-pre-wrap break-all bg-black/20 p-2 font-mono text-[11px] text-forge-text">{preview.slice(-800)}</pre>}
     </div>
   );
 }
@@ -91,13 +70,13 @@ function ToolCallView({ tool }: { tool: AIToolCall }) {
     icon = <AlertCircle size={13} className="text-red-400" />;
     textColor = '#FFB3B3';
     bg = 'rgba(255, 107, 107, 0.07)';
-    statusText = `Error en ${tool.name}: ${tool.error}`;
+    statusText = tool.error;
   } else {
     icon = <Check size={13} className="text-forge-accent" />;
     bg = 'rgba(229, 46, 61, 0.06)';
     if (tool.name === 'escribir_archivo') {
       const path = tool.paths?.[0] || (typeof tool.args.ruta === 'string' ? tool.args.ruta : '');
-      statusText = `Archivo afectado: ${relativize(workspacePath, path)}`;
+      statusText = `Guardado · ${relativize(workspacePath, path)}`;
     } else if (tool.name === 'leer_archivo') {
       const path = tool.paths?.[0] || (typeof tool.args.ruta === 'string' ? tool.args.ruta : '');
       statusText = `Leído: ${relativize(workspacePath, path)}`;
@@ -169,25 +148,13 @@ function MessageBubble({ message }: { message: AIMessage }) {
       {message.liveWrites && message.liveWrites.length > 0 && (
         <div className="flex flex-col gap-1 mt-1">
           {message.liveWrites.map((w, i) => (
-            <LiveWriteView key={`${w.ruta}-${i}`} ruta={w.ruta} done={w.done} />
+            <LiveWriteView key={`${w.ruta}-${i}`} ruta={w.ruta} done={w.done} preview={w.preview} />
           ))}
         </div>
       )}
       {message.toolCalls && message.toolCalls.length > 0 && (
         <div className="flex flex-col gap-1 mt-1">
-          {message.toolCalls
-            .filter(
-              (t) =>
-                // Don't show the `escribir_archivo` tool card if it's already
-                // shown above as a LiveWrite — they describe the same action.
-                !(
-                  t.name === 'escribir_archivo' &&
-                  message.liveWrites?.some(
-                    (lw) => lw.ruta === (t.args.ruta as string),
-                  )
-                ),
-            )
-            .map((t, i) => (
+          {message.toolCalls.map((t, i) => (
               <ToolCallView key={i} tool={t} />
             ))}
         </div>

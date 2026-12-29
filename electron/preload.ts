@@ -616,8 +616,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   agent: {
     leerArchivo: (workspacePath: string, ruta: string) =>
       ipcRenderer.invoke('agent:leerArchivo', workspacePath, ruta),
-    escribirArchivo: (workspacePath: string, ruta: string, contenido: string) =>
-      ipcRenderer.invoke('agent:escribirArchivo', workspacePath, ruta, contenido),
+    previewFile: (workspace, ruta) => ipcRenderer.invoke('agent:previewFile', workspace, ruta),
+    escribirArchivo: (workspace, ruta, contenido, expected) =>
+      ipcRenderer.invoke('agent:escribirArchivo', workspace, ruta, contenido, expected),
     listarCarpeta: (workspacePath: string, ruta: string) =>
       ipcRenderer.invoke('agent:listarCarpeta', workspacePath, ruta),
     buscarEnProyecto: (workspacePath: string, texto: string) =>

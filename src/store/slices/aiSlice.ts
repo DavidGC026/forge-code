@@ -1,5 +1,5 @@
 import type { Slice, AiSlice } from '../contract';
-import { getLanguageFromPath, type ProviderId, type Tab, type AIMessage } from '../../types';
+import type { ProviderId, AIMessage } from '../../types';
 
 export const createAiSlice: Slice<AiSlice> = (set, get) => ({
   // AI panel initial state
@@ -17,8 +17,8 @@ export const createAiSlice: Slice<AiSlice> = (set, get) => ({
   aiPendingDiff: null,
   aiPendingDiffResolver: null,
 
-  // Agent streaming initial state
-  agentStreamingPaths: new Set<string>(),
+  // Approved writes currently being committed
+  agentWritingPaths: new Set<string>(),
 
   // ── AI Panel actions ────────────────────────────────────────────────
   toggleAIPanel: () => {
@@ -173,156 +173,6 @@ export const createAiSlice: Slice<AiSlice> = (set, get) => ({
       await window.electronAPI.forge.writeHistory(workspacePath, aiMessages);
     } catch (err) {
       console.debug('[forge] saveProjectHistory failed:', (err as Error)?.message);
-    }
-  },
-
-  // ── Agent → editor streaming ─────────────────────────────────────────
-  agentStreamOpenTab: (workspaceRelPath: string) => {
-    const { workspacePath, openTabs } = get();
-    if (!workspacePath || !workspaceRelPath) return null;
-
-    // Resolve the absolute path. The agent may pass either a relative path
-    // or an absolute one inside the workspace.
-    const sep = workspacePath.includes('\\') && !workspacePath.includes('/') ? '\\' : '/';
-    const isAbs =
-      workspaceRelPath.startsWith('/') ||
-      /^[a-zA-Z]:[\\/]/.test(workspaceRelPath);
-    const fullPath = isAbs
-      ? workspaceRelPath
-      : (workspacePath.endsWith(sep)
-          ? workspacePath + workspaceRelPath
-          : workspacePath + sep + workspaceRelPath
-        ).replace(/[\\/]+/g, sep);
-
-    const name = fullPath.split(/[\\/]/).pop() || fullPath;
-    const language = getLanguageFromPath(fullPath);
-    const existing = openTabs.find((t) => t.path === fullPath);
-
-    if (existing?.notebook || existing?.virtual || existing?.mounted) return null;
-    if (existing) {
-      // Reset content to '' so the streaming write feels like "typing into"
-      // an empty buffer rather than appending after the old contents.
-      //
-      // ALSO mark `fullPath` as "currently streaming" so that the Monaco
-      // editor's `onChange` callback ignores the change events that fire
-      // while the agent rewrites the buffer programmatically. Without this
-      // guard, Monaco's onChange races the next `agentStreamAppendTab`
-      // `set()` and reverts `tab.content` back to a stale snapshot,
-      // ultimately causing `agentStreamFinalizeTab` to persist OLD content.
-      set((state) => {
-        const nextStreaming = new Set(state.agentStreamingPaths);
-        nextStreaming.add(fullPath);
-        return {
-          openTabs: state.openTabs.map((t) =>
-            t.id === existing.id
-              ? { ...t, content: '', isUnsaved: true, language }
-              : t,
-          ),
-          activeTabId: existing.id,
-          selectedPath: fullPath,
-          selectedKind: 'file',
-          agentStreamingPaths: nextStreaming,
-        };
-      });
-      return fullPath;
-    }
-
-    const newTab: Tab = {
-      id: fullPath,
-      name,
-      path: fullPath,
-      content: '',
-      savedContent: '',
-      language,
-      isUnsaved: true,
-    };
-    set((state) => {
-      const nextStreaming = new Set(state.agentStreamingPaths);
-      nextStreaming.add(fullPath);
-      return {
-        openTabs: [...state.openTabs, newTab],
-        activeTabId: newTab.id,
-        selectedPath: fullPath,
-        selectedKind: 'file',
-        agentStreamingPaths: nextStreaming,
-      };
-    });
-    return fullPath;
-  },
-
-  agentStreamAppendTab: (fullPath, chunk) => {
-    if (!chunk) return;
-    set((state) => ({
-      openTabs: state.openTabs.map((t) =>
-        !t.notebook && !t.virtual && !t.mounted && (t.id === fullPath || t.path === fullPath)
-          ? { ...t, content: t.content + chunk, isUnsaved: true }
-          : t,
-      ),
-    }));
-  },
-
-  agentStreamFinalizeTab: async (fullPath) => {
-    const tab = get().openTabs.find((t) => !t.notebook && !t.virtual && !t.mounted && (t.id === fullPath || t.path === fullPath));
-    if (!tab) {
-      console.warn('[forge] agentStreamFinalizeTab: no tab matches', fullPath);
-      // Still clear the streaming flag for this path so a future open of
-      // the file isn't blocked by stale state.
-      set((state) => {
-        if (!state.agentStreamingPaths.has(fullPath)) return state;
-        const nextStreaming = new Set(state.agentStreamingPaths);
-        nextStreaming.delete(fullPath);
-        return { agentStreamingPaths: nextStreaming };
-      });
-      return;
-    }
-    try {
-      // Snapshot the streamed content BEFORE awaiting the disk write. If
-      // Monaco somehow fires a reverting `onChange` between now and the
-      // post-await `set()` (despite the `agentStreamingPaths` guard), we
-      // still persist the right value to `savedContent` so the tab does
-      // not show as "dirty" with stale content.
-      const streamedContent = tab.content;
-      await window.electronAPI.writeFile(tab.path, streamedContent);
-      set((state) => {
-        const nextStreaming = new Set(state.agentStreamingPaths);
-        nextStreaming.delete(fullPath);
-        nextStreaming.delete(tab.path);
-        nextStreaming.delete(tab.id);
-        return {
-          openTabs: state.openTabs.map((t) =>
-            t.id === tab.id
-              ? {
-                  ...t,
-                  // Force the tab content back to the streamed snapshot to
-                  // overwrite any stale onChange that may have slipped in.
-                  content: streamedContent,
-                  savedContent: streamedContent,
-                  isUnsaved: false,
-                }
-              : t,
-          ),
-          agentStreamingPaths: nextStreaming,
-        };
-      });
-    } catch (err) {
-      // Surface the failure loudly — silent failures here are the reason
-      // streamed files used to appear in tabs but never land on disk.
-      const msg = (err as Error)?.message || String(err);
-      console.error('[forge] agentStreamFinalizeTab failed:', tab.path, msg);
-      // Always clear the streaming flag, even on failure, so the editor
-      // returns to normal interactive editing.
-      set((state) => {
-        const nextStreaming = new Set(state.agentStreamingPaths);
-        nextStreaming.delete(fullPath);
-        nextStreaming.delete(tab.path);
-        nextStreaming.delete(tab.id);
-        return { agentStreamingPaths: nextStreaming };
-      });
-      try {
-        get().setAIStatus('idle', `Error al guardar ${tab.name}: ${msg}`);
-      } catch {
-        /* setAIStatus might not exist in some test paths; ignore */
-      }
     }
   },
 

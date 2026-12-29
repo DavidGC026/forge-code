@@ -111,7 +111,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
         const model = editorInstance?.getModel();
         const state = useStore.getState();
         const tab = state.openTabs.find((entry) => entry.path === request.uri);
-        if (!tab || tab.virtual || (tab.mounted && !tab.mounted.writable) || tab.notebook || tab.content !== request.expected || state.agentStreamingPaths.has(tab.path)) {
+        if (!tab || tab.virtual || (tab.mounted && !tab.mounted.writable) || tab.notebook || tab.content !== request.expected || state.agentWritingPaths.has(tab.path)) {
           api.respondApplyEdits(request.id, false);
           return;
         }
@@ -174,7 +174,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     const subscription = api.onSaveDocument(({ id, uri, expected }) => {
       const state = useStore.getState();
       const tab = state.openTabs.find(item => item.path === uri);
-      if (!tab || tab.virtual || (tab.mounted && !tab.mounted.writable) || tab.notebook || tab.content !== expected || state.agentStreamingPaths.has(uri)) {
+      if (!tab || tab.virtual || (tab.mounted && !tab.mounted.writable) || tab.notebook || tab.content !== expected || state.agentWritingPaths.has(uri)) {
         api.respondSaveDocument(id, false);
         return;
       }

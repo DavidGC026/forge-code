@@ -1,7 +1,9 @@
 # Forge Code
 
 Editor de código de escritorio (Electron + React + TypeScript + Monaco).
-La UI y los prompts del agente van en español.
+La UI y los prompts del agente van en español. El [chat integrado](./docs/ai-and-agents.md)
+muestra las propuestas antes de crear o modificar archivos y protege las
+ediciones pendientes.
 
 Forge Code ya edita, busca, habla con Git y con varios LLMs, y abre workspaces
 por SSH. El trabajo grande en curso es una plataforma de extensiones

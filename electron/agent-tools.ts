@@ -6,6 +6,7 @@
  * the model's context.
  */
 
+import { agentPath, leerArchivo, privateFile, MAX_FILE_BYTES } from './workspaces/agent-files';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -33,7 +34,6 @@ const IGNORED_DIRS = new Set([
   'coverage',
 ]);
 
-const MAX_FILE_BYTES = 1_500_000; // 1.5 MB safety cap
 const MAX_SEARCH_RESULTS = 100;
 const MAX_LIST_ENTRIES = 500;
 
@@ -41,75 +41,12 @@ function isIgnoredDir(name: string): boolean {
   return name.startsWith('.') || IGNORED_DIRS.has(name);
 }
 
-/** Resolve a path that may be relative to the workspace. */
-function resolveAgentPath(workspacePath: string, ruta: string): string {
-  if (path.isAbsolute(ruta)) return path.normalize(ruta);
-  return path.normalize(path.join(workspacePath, ruta));
-}
-
-/** Make sure the resolved path lives inside the workspace. Prevents accidental
- *  escapes like `../../etc/passwd`. */
-function assertInsideWorkspace(workspacePath: string, fullPath: string): void {
-  const wsResolved = path.resolve(workspacePath);
-  const tgt = path.resolve(fullPath);
-  if (tgt !== wsResolved && !tgt.startsWith(wsResolved + path.sep)) {
-    throw new Error(`Ruta fuera del workspace: ${fullPath}`);
-  }
-}
-
-// ─── leer_archivo ────────────────────────────────────────────────────────
-export function leerArchivo(workspacePath: string, ruta: string): {
-  path: string;
-  content: string;
-  bytes: number;
-} {
-  const full = resolveAgentPath(workspacePath, ruta);
-  assertInsideWorkspace(workspacePath, full);
-  if (!fs.existsSync(full)) {
-    throw new Error(`Archivo no encontrado: ${ruta}`);
-  }
-  const stat = fs.statSync(full);
-  if (stat.isDirectory()) {
-    throw new Error(`La ruta apunta a una carpeta, no a un archivo: ${ruta}`);
-  }
-  if (stat.size > MAX_FILE_BYTES) {
-    throw new Error(
-      `Archivo demasiado grande (${stat.size} bytes). Límite: ${MAX_FILE_BYTES} bytes.`,
-    );
-  }
-  const content = fs.readFileSync(full, 'utf-8');
-  return { path: full, content, bytes: stat.size };
-}
-
-// ─── escribir_archivo ────────────────────────────────────────────────────
-export function escribirArchivo(
-  workspacePath: string,
-  ruta: string,
-  contenido: string,
-): { path: string; existed: boolean; bytes: number } {
-  const full = resolveAgentPath(workspacePath, ruta);
-  assertInsideWorkspace(workspacePath, full);
-  const existed = fs.existsSync(full);
-  if (existed) {
-    const stat = fs.statSync(full);
-    if (stat.isDirectory()) {
-      throw new Error(`No se puede sobreescribir una carpeta: ${ruta}`);
-    }
-  }
-  // Make parent directories if needed.
-  const parent = path.dirname(full);
-  fs.mkdirSync(parent, { recursive: true });
-  fs.writeFileSync(full, contenido, 'utf-8');
-  return { path: full, existed, bytes: Buffer.byteLength(contenido, 'utf-8') };
-}
-
 // ─── listar_carpeta ──────────────────────────────────────────────────────
 export function listarCarpeta(workspacePath: string, ruta: string): {
   path: string;
   entries: { name: string; type: 'file' | 'directory' }[];
 } {
-  const full = resolveAgentPath(workspacePath, ruta || '.');
-  assertInsideWorkspace(workspacePath, full);
+  const full = agentPath(workspacePath, ruta || '.');
   if (!fs.existsSync(full)) {
     throw new Error(`Carpeta no encontrada: ${ruta}`);
   }
@@ -119,7 +56,7 @@ export function listarCarpeta(workspacePath: string, ruta: string): {
   }
   const dirents = fs.readdirSync(full, { withFileTypes: true });
   const entries = dirents
-    .filter((e) => !(e.isDirectory() && isIgnoredDir(e.name)))
+    .filter(e => !e.isSymbolicLink() && !privateFile(e.name) && !(e.isDirectory() && isIgnoredDir(e.name)))
     .slice(0, MAX_LIST_ENTRIES)
     .map((e) => ({
       name: e.name,
@@ -162,7 +99,7 @@ export function buscarEnProyecto(
         walk(path.join(dir, entry.name));
         continue;
       }
-      if (!entry.isFile()) continue;
+      if (!entry.isFile() || privateFile(entry.name)) continue;
       // Skip binary-ish files by extension.
       const ext = path.extname(entry.name).toLowerCase();
       if (
@@ -180,7 +117,7 @@ export function buscarEnProyecto(
       let text: string;
       try {
         const stat = fs.statSync(full);
-        if (stat.size > MAX_FILE_BYTES) continue;
+        if (!stat.isFile() || stat.nlink > 1 || stat.size > MAX_FILE_BYTES) continue;
         text = fs.readFileSync(full, 'utf-8');
       } catch {
         continue;
@@ -236,7 +173,7 @@ export function reemplazarEnProyecto(
         walk(path.join(dir, entry.name));
         continue;
       }
-      if (!entry.isFile()) continue;
+      if (!entry.isFile() || privateFile(entry.name)) continue;
       const ext = path.extname(entry.name).toLowerCase();
       if (
         [
@@ -253,7 +190,7 @@ export function reemplazarEnProyecto(
       let text: string;
       try {
         const stat = fs.statSync(full);
-        if (stat.size > MAX_FILE_BYTES) continue;
+        if (!stat.isFile() || stat.nlink > 1 || stat.size > MAX_FILE_BYTES) continue;
         text = fs.readFileSync(full, 'utf-8');
       } catch {
         continue;
@@ -329,7 +266,7 @@ export function buildProjectTree(workspacePath: string, maxDepth = 8): ProjectTr
       if (e.isDirectory()) {
         if (isIgnoredDir(e.name)) continue;
         node.children!.push(walk(full, depth + 1));
-      } else if (e.isFile()) {
+      } else if (e.isFile() && !privateFile(e.name)) {
         let size = 0;
         try {
           size = fs.statSync(full).size;
@@ -422,7 +359,7 @@ export function collectInitContext(workspacePath: string): {
       if (isInteresting) {
         try {
           const stat = fs.statSync(node.path);
-          if (stat.size <= MAX_FILE_BYTES) {
+          if (stat.isFile() && stat.nlink === 1 && stat.size <= MAX_FILE_BYTES) {
             const content = fs.readFileSync(node.path, 'utf-8');
             manifestFiles.push({
               path: node.path,
@@ -474,7 +411,7 @@ export function snapshotFolder(
         walk(full);
         continue;
       }
-      if (!e.isFile()) continue;
+      if (!e.isFile() || privateFile(e.name)) continue;
       const ext = path.extname(e.name).toLowerCase();
       if (
         [
@@ -488,7 +425,7 @@ export function snapshotFolder(
       }
       try {
         const stat = fs.statSync(full);
-        if (stat.size > MAX_FILE_BYTES) continue;
+        if (!stat.isFile() || stat.nlink > 1 || stat.size > MAX_FILE_BYTES) continue;
         const content = fs.readFileSync(full, 'utf-8');
         results.push({
           path: full,
@@ -501,20 +438,13 @@ export function snapshotFolder(
     }
   }
 
-  walk(folderPath);
+  walk(agentPath(workspacePath, folderPath));
   return results;
 }
 
-/** Check if a file exists. Used by the renderer to decide whether a diff is
- *  needed before applying `escribir_archivo`. */
 export function fileExists(workspacePath: string, ruta: string): boolean {
-  const full = resolveAgentPath(workspacePath, ruta);
-  try {
-    assertInsideWorkspace(workspacePath, full);
-    return fs.existsSync(full) && fs.statSync(full).isFile();
-  } catch {
-    return false;
-  }
+  try { return fs.statSync(agentPath(workspacePath, ruta)).isFile(); }
+  catch { return false; }
 }
 
 export function readFileSafe(workspacePath: string, ruta: string): string | null {

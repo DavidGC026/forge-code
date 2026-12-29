@@ -89,7 +89,7 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
   async function write(id: string, automatic: boolean, expected?: string) {
     const state = get();
     const before = find(id);
-    if (!before || !editable(before) || state.agentStreamingPaths.has(before.path)) return false;
+    if (!before || !editable(before) || state.agentWritingPaths.has(before.path)) return false;
     if (expected !== undefined && before.content !== expected) return false;
     if (before.notebook?.run) {
       if (!automatic) set({ saveError: 'Detén la ejecución del cuaderno para guardar.' });
@@ -100,7 +100,7 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
       try { await state.formatActiveDocument?.(); } catch { /* best-effort formatting */ }
     }
     const tab = find(id);
-    if (!tab || tab.path !== before.path || get().agentStreamingPaths.has(tab.path)) return false;
+    if (!tab || tab.path !== before.path || get().agentWritingPaths.has(tab.path)) return false;
     try {
       if (tab.notebook) return await saveNotebook(tab, !automatic && expected === undefined);
       if (tab.mounted?.disconnected) {
@@ -162,7 +162,7 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
     closing = true;
     try {
       const selected = (id: string) => !ids || ids.includes(id);
-      if (get().openTabs.some(t => selected(t.id) && get().agentStreamingPaths.has(t.path))) {
+      if (get().openTabs.some(t => selected(t.id) && get().agentWritingPaths.has(t.path))) {
         set({ saveError: 'Espera a que el asistente termine de escribir antes de cerrar.' });
         return false;
       }

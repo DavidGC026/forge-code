@@ -8,7 +8,7 @@ import {
   Square,
 } from 'lucide-react';
 import { useStore } from '../../store';
-import { runUserPrompt } from '../../ai/runtime';
+import { runUserPrompt, stopUserPrompt } from '../../ai/runtime';
 
 const COMMANDS = [
   {
@@ -114,14 +114,6 @@ export default function InputArea() {
     setTimeout(() => taRef.current?.focus(), 0);
   };
 
-  // Aborts any in-flight stream by signalling the runtime. Best-effort.
-  const handleStop = () => {
-    // No streamId here — but we can call abort on every active stream via
-    // the store's status. The runtime moves to 'idle' once the stream errors.
-    // For now we simply revert UI state; in-flight requests will resolve.
-    useStore.getState().setAIStatus('idle');
-  };
-
   return (
     <div className="border-t border-forge-border bg-forge-sidebar">
       {/* Textarea row */}
@@ -170,7 +162,7 @@ export default function InputArea() {
 
         {busy ? (
           <button
-            onClick={handleStop}
+            onClick={stopUserPrompt}
             title="Detener"
             className="h-7 w-7 rounded flex items-center justify-center bg-forge-input border border-forge-border text-forge-text hover:text-forge-text-strong"
           >

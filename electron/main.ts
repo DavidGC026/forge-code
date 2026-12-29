@@ -1,3 +1,4 @@
+import { ChatStreams } from './ai/streams';
 import type { TreeNode } from './contracts/workbench';
 import { activeProfile, profileCatalog } from './app-identity';
 import { loadConfig, saveConfig } from './config';
@@ -20,22 +21,9 @@ import { registerLanguageServers } from './lsp/ipc';
 import {
   PROVIDERS,
   ProviderId,
-  ChatMessage,
   listModels as aiListModels,
-  streamChat as aiStreamChat,
-  StreamHandle,
 } from './ai-providers';
-import {
-  leerArchivo,
-  escribirArchivo,
-  listarCarpeta,
-  buscarEnProyecto,
-  reemplazarEnProyecto,
-  collectInitContext,
-  snapshotFolder,
-  fileExists as agentFileExists,
-  readFileSafe as agentReadFileSafe,
-} from './agent-tools';
+import { registerAgentTools } from './workspaces/agent-ipc';
 import {
   installVsix,
   installFromOpenVsx,
@@ -135,8 +123,7 @@ let mainWindow: BrowserWindow | null = null;
 let currentWorkspacePath: string | null = null;
 const windowWorkspaces = new WeakMap<Electron.WebContents, string>();
 const languageServers = registerLanguageServers(windowWorkspaces);
-/** Active AI streaming handles, keyed by stream id. */
-const aiStreams = new Map<string, StreamHandle>();
+const aiStreams = new WeakMap<Electron.WebContents, ChatStreams>();
 
 let nextClaudeRendererRequestId = 1;
 const pendingClaudeRendererRequests = new Map<
@@ -499,6 +486,13 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
 
   const contents = window.webContents;
   languageServers.add(contents);
+  const streams = new ChatStreams(contents, provider => loadAIConfig().apiKeys?.[provider]);
+  aiStreams.set(contents, streams);
+  contents.on('did-start-navigation', (_event, _url, inPlace, main) => {
+    if (main && !inPlace) streams.close();
+  });
+  contents.on('render-process-gone', () => streams.close());
+  contents.once('destroyed', () => streams.close());
   contents.once('destroyed', () => workspaceWatchers.stop(contents));
 
   window.on('focus', () => {
@@ -1374,134 +1368,19 @@ ipcMain.handle('ai:listModels', async (_event, provider: ProviderId) => {
   return aiListModels(provider, apiKey);
 });
 
-// Start a streaming chat. The renderer supplies a streamId and listens on
-// the corresponding channels.
-ipcMain.handle(
-  'ai:chatStream',
-  async (
-    _event,
-    args: {
-      streamId: string;
-      provider: ProviderId;
-      model: string;
-      messages: ChatMessage[];
-    },
-  ) => {
-    if (!args || typeof args !== 'object') throw new Error('args requerido');
-    const { streamId, provider, model, messages } = args;
-    if (!streamId) throw new Error('streamId requerido');
-    const ai = loadAIConfig();
-    const apiKey = ai.apiKeys?.[provider];
-    if (!apiKey) throw new Error(`No hay clave de API configurada para ${provider}.`);
-    if (!Array.isArray(messages) || messages.length === 0) {
-      throw new Error('messages requerido');
-    }
+ipcMain.handle('ai:chatStream', (event, args: Parameters<ChatStreams['start']>[0]) => {
+  const streams = aiStreams.get(event.sender);
+  if (!streams || event.senderFrame !== event.sender.mainFrame) throw new Error('Se requiere una ventana de Forge.');
+  return streams.start(args);
+});
 
-    console.log(`[forge:ai] chatStream → provider=${provider} model=${model} messages=${messages.length}`);
-
-    const send = (event: string, data: unknown) => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send(`ai:stream:${streamId}`, { event, data });
-      }
-    };
-
-    const handle = aiStreamChat({
-      provider,
-      apiKey,
-      model,
-      messages,
-      handlers: {
-        onDelta: (text) => send('delta', text),
-        onDone: () => {
-          aiStreams.delete(streamId);
-          send('done', null);
-        },
-        onError: (err) => {
-          aiStreams.delete(streamId);
-          send('error', err.message || String(err));
-        },
-      },
-    });
-    aiStreams.set(streamId, handle);
-    return true;
-  },
-);
-
-ipcMain.handle('ai:abortStream', async (_event, streamId: string) => {
-  const handle = aiStreams.get(streamId);
-  if (handle) {
-    try {
-      handle.abort();
-    } catch {
-      /* noop */
-    }
-    aiStreams.delete(streamId);
-  }
+ipcMain.handle('ai:abortStream', (event, streamId: string) => {
+  if (event.senderFrame !== event.sender.mainFrame) return false;
+  aiStreams.get(event.sender)?.stop(streamId);
   return true;
 });
 
-// ── Agent filesystem tools ───────────────────────────────────────────────
-ipcMain.handle('agent:leerArchivo', async (_event, workspacePath: string, ruta: string) => {
-  if (!workspacePath) throw new Error('Sin workspace abierto.');
-  return leerArchivo(workspacePath, ruta);
-});
-
-ipcMain.handle(
-  'agent:escribirArchivo',
-  async (_event, workspacePath: string, ruta: string, contenido: string) => {
-    if (!workspacePath) throw new Error('Sin workspace abierto.');
-    return escribirArchivo(workspacePath, ruta, contenido);
-  },
-);
-
-ipcMain.handle('agent:listarCarpeta', async (_event, workspacePath: string, ruta: string) => {
-  if (!workspacePath) throw new Error('Sin workspace abierto.');
-  return listarCarpeta(workspacePath, ruta);
-});
-
-ipcMain.handle('agent:buscarEnProyecto', async (_event, workspacePath: string, texto: string) => {
-  if (!workspacePath) throw new Error('Sin workspace abierto.');
-  return buscarEnProyecto(workspacePath, texto);
-});
-
-ipcMain.handle(
-  'agent:reemplazarEnProyecto',
-  async (
-    _event,
-    workspacePath: string,
-    search: string,
-    replace: string,
-    options?: { previewOnly?: boolean },
-  ) => {
-    if (!workspacePath || typeof search !== 'string' || typeof replace !== 'string') {
-      throw new Error('Argumentos inválidos.');
-    }
-    return reemplazarEnProyecto(workspacePath, search, replace, options ?? {});
-  },
-);
-
-ipcMain.handle('agent:initContext', async (_event, workspacePath: string) => {
-  if (!workspacePath) throw new Error('Sin workspace abierto.');
-  return collectInitContext(workspacePath);
-});
-
-ipcMain.handle(
-  'agent:snapshotFolder',
-  async (_event, workspacePath: string, folderPath: string) => {
-    if (!workspacePath) throw new Error('Sin workspace abierto.');
-    return snapshotFolder(workspacePath, folderPath);
-  },
-);
-
-ipcMain.handle('agent:fileExists', async (_event, workspacePath: string, ruta: string) => {
-  if (!workspacePath) return false;
-  return agentFileExists(workspacePath, ruta);
-});
-
-ipcMain.handle('agent:readFileSafe', async (_event, workspacePath: string, ruta: string) => {
-  if (!workspacePath) return null;
-  return agentReadFileSafe(workspacePath, ruta);
-});
+registerAgentTools(windowWorkspaces);
 
 // ── Git (Source Control panel) ───────────────────────────────────────────
 ipcMain.handle('git:status', async (_event, workspacePath: string) => {

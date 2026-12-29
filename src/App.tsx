@@ -1,3 +1,4 @@
+import DiffView from './components/AIPanel/DiffView';
 import { resourceName } from './store/utils/editorPaths';
 import DocumentDialogs from './components/Editor/DocumentDialogs';
 import { useEffect, useRef, useState } from 'react';
@@ -538,7 +539,7 @@ export default function App() {
   // primary modifier so the same combos feel native everywhere.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (useStore.getState().savePrompt || e.defaultPrevented) return;
+      if (useStore.getState().savePrompt || useStore.getState().aiPendingDiff || e.defaultPrevented) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
 
@@ -804,6 +805,7 @@ export default function App() {
       <RemoteSSHModal />
       <ExtensionNotifications />
       <ExtensionUi />
+      <DiffView />
       <DocumentDialogs />
       <OpenWithDialog />
     </div>
