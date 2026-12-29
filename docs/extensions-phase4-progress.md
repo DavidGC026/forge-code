@@ -375,6 +375,19 @@ y lectura del portapapeles y reinicio con una pregunta abierta.
   las extensiones activables. Cada generación vuelve a evaluar el arranque,
   las coincidencias de archivos y los lenguajes abiertos.
 
+### Recarga de extensiones
+
+`HostSession` serializa los cambios de instalación, carpeta y permisos.
+Retirar la confianza invalida la generación antes de esperar a que salga.
+La búsqueda de archivos y las respuestas de activación antiguas se descartan.
+Los buffers cambiados durante el arranque se sincronizan antes de activar.
+
+El VSIX de controles omite `activationEvents`. La prueba en Linux ejecutó
+sus comandos desde cero y tras reiniciar. En un perfil temporal también
+se comprobó que cambiar de carpeta, habilitar, deshabilitar, entrar y salir
+del modo seguro, revocar y conceder confianza y desinstalar afectan al host
+sin cerrar la aplicación.
+
 ## Próximo incremento
 
 4.6 — persistir `context.secrets` con el almacenamiento seguro del sistema

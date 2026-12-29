@@ -5,7 +5,6 @@
   "version": "1.0.0",
   "engines": { "vscode": "^1.85.0" },
   "main": "./extension.js",
-  "activationEvents": ["onCommand:fixture.pick", "onCommand:fixture.progress", "onCommand:fixture.clipboard"],
   "contributes": {
     "commands": [
       { "command": "fixture.pick", "title": "Probar selección y salida" },

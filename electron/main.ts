@@ -53,6 +53,7 @@ import {
   stopExtensionHost,
   restartExtensionHost,
   syncExtensionHost,
+  changeExtensionWorkspace,
   getExtensionHostState,
   onExtensionHostEvent,
   getExtensionCommandRegistry,
@@ -917,7 +918,9 @@ ipcMain.handle('fs:renameItem', async (_event, oldPath: string, newPath: string)
 // watcher first.
 ipcMain.handle('fs:watch', async (_event, dirPath: string) => {
   if (dirPath) {
+    const changed = currentWorkspacePath !== dirPath;
     currentWorkspacePath = dirPath;
+    const pending = changed && changeExtensionWorkspace();
     setLastWorkspaceInStore(dirPath);
     // Workspace-scope settings follow the open workspace: let renderers
     // re-resolve their configuration against the new .forge/settings.json.
@@ -925,6 +928,8 @@ ipcMain.handle('fs:watch', async (_event, dirPath: string) => {
     // Trust is per workspace too, and the new one starts restricted unless
     // it was decided before: push the state without waiting for a poll.
     broadcastWorkspaceTrust(getWorkspaceTrustStatus());
+    if (pending) await pending;
+    if (currentWorkspacePath !== dirPath) return false;
   }
   if (isRemoteWorkspacePath(dirPath)) {
     closeWorkspaceWatcher();
@@ -937,9 +942,11 @@ ipcMain.handle('fs:watch', async (_event, dirPath: string) => {
 ipcMain.handle('fs:unwatch', async () => {
   closeWorkspaceWatcher();
   currentWorkspacePath = null;
+  const pending = changeExtensionWorkspace();
   setLastWorkspaceInStore('');
   broadcastExtensionConfigChange('*');
   broadcastWorkspaceTrust(getWorkspaceTrustStatus());
+  await pending;
   return true;
 });
 
@@ -1963,14 +1970,18 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 extensionUiBridge.register();
 
 ipcMain.handle('ext:installVsix', async () => {
-  return installVsix(mainWindow);
+  const result = await installVsix(mainWindow);
+  if (result) await syncExtensionHost('instalación de VSIX');
+  return result;
 });
 
 ipcMain.handle('ext:installFromOpenVsx', async (_event, extensionId: string) => {
   if (typeof extensionId !== 'string' || !extensionId.trim()) {
     throw new Error('Identificador de extensión requerido.');
   }
-  return installFromOpenVsx(extensionId);
+  const result = await installFromOpenVsx(extensionId);
+  await syncExtensionHost('instalación desde Open VSX');
+  return result;
 });
 
 ipcMain.handle('ext:searchOpenVsx', async (_event, query: string, size?: number) => {
@@ -1991,19 +2002,15 @@ ipcMain.handle('ext:list', async () => {
 
 ipcMain.handle('ext:uninstall', async (_event, id: string) => {
   if (typeof id !== 'string' || !id) return false;
-  return uninstallExtension(id);
+  const changed = uninstallExtension(id);
+  if (changed) await syncExtensionHost('extensión desinstalada');
+  return changed;
 });
 
 ipcMain.handle('ext:setEnabled', async (_event, id: string, enabled: boolean) => {
   if (typeof id !== 'string' || !id) return false;
   const changed = setExtensionEnabled(id, enabled !== false);
-  // Disabling must reach the host too: its loaded set is fixed per
-  // generation, so the change lands as a restart (or a stop, when nothing
-  // is left to run).
-  if (changed) {
-    void syncExtensionHost(`extensión "${id}" ${enabled !== false ? 'habilitada' : 'deshabilitada'}`)
-      .catch((err) => console.warn('[forge:ext-host] sync falló:', (err as Error).message));
-  }
+  if (changed) await syncExtensionHost('cambio de extensiones habilitadas');
   return changed;
 });
 
@@ -2049,14 +2056,13 @@ function broadcastWorkspaceTrust(status: ReturnType<typeof getWorkspaceTrustStat
   }
 }
 
+let trustUpdate = Promise.resolve();
 onWorkspaceTrustChanged((status) => {
   broadcastWorkspaceTrust(status);
   // The set of extensions a generation may load travels in the handshake,
   // so a trust decision only takes effect on a new one — or on stopping the
   // host outright when nothing is activatable any more.
-  void syncExtensionHost('cambio de confianza del workspace').catch((err) => {
-    console.warn('[forge:ext-host] sync tras trust falló:', (err as Error).message);
-  });
+  trustUpdate = syncExtensionHost('cambio de confianza del workspace');
 });
 
 // ── Extension host ─────────────────────────────────────────────────────
@@ -2196,18 +2202,24 @@ ipcMain.handle('ext:trust:status', async () => {
 });
 
 ipcMain.handle('ext:trust:grant', async () => {
-  return setWorkspaceTrusted(true);
+  const status = setWorkspaceTrusted(true);
+  await trustUpdate;
+  return status;
 });
 
 ipcMain.handle('ext:trust:revoke', async () => {
-  return setWorkspaceTrusted(false);
+  const status = setWorkspaceTrusted(false);
+  await trustUpdate;
+  return status;
 });
 
 ipcMain.handle('ext:rollback', async (_event, id: string) => {
   if (typeof id !== 'string' || !id) {
     throw new Error('Identificador de extensión requerido.');
   }
-  return rollbackExtension(id);
+  const result = rollbackExtension(id);
+  await syncExtensionHost('versión restaurada');
+  return result;
 });
 
 ipcMain.handle('ext:setActiveTheme', async (_event, themeId: string | null) => {

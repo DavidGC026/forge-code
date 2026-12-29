@@ -47,7 +47,7 @@ El motor declarativo cerró en el Milestone 2.
 | Context keys / `when` | `declarative` | Parser propio con la precedencia de VS Code y keys publicadas por el workbench |
 | Extension `main` | `partial` | Se carga y se ejecuta en el host: entrypoint contenido por realpath, `require('vscode')` por dueño y `activate`/`deactivate` con aislamiento de fallos |
 | Extension `browser` | `metadata` | No existe Web Extension Host |
-| Activation events | `partial` | `*`, `onStartupFinished`, `onCommand`, `onLanguage` y `workspaceContains` (scan acotado) activan de verdad, con métricas y fallos por generación; el resto se reconoce como no despachable en lugar de ignorarse |
+| Activation events | `partial` | `*`, `onStartupFinished`, `onCommand`, `onLanguage` y `workspaceContains`. Los comandos y lenguajes contribuidos por extensiones con `main` permiten activación implícita. Forge reevalúa el arranque después de cambiar la instalación o la carpeta |
 | Text editors | `partial` | `activeTextEditor`, `visibleTextEditors`, selección (multi-cursor incluido) y sus eventos, `showTextDocument` con `preserveFocus` y `editor.edit()` |
 | Ediciones | `partial` | `WorkspaceEdit`/`TextEdit`/`applyEdit` con verificación de versión y todo-o-nada; abierto en un undo, cerrado en disco. Las operaciones de archivo del `WorkspaceEdit` (create/delete/rename) remiten a `workspace.fs` |
 | Text documents | `partial` | `workspace.textDocuments`, `openTextDocument` y los eventos open/change/save/close sobre un espejo del buffer real (no del disco); `TextDocument` con `getText`/`lineAt`/`offsetAt`/`positionAt`, integrado con editores y ediciones de 4.2/4.3 |

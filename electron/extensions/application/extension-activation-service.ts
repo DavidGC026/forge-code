@@ -77,6 +77,7 @@ export class ExtensionActivationService {
   /** Rebuilt lazily from `activatable()`; invalidated per generation. */
   private index: Map<string, ActivationEvent[]> | null = null;
   private generation = 0;
+  private revision = 0;
 
   constructor(options: ExtensionActivationServiceOptions) {
     this.options = options;
@@ -89,15 +90,19 @@ export class ExtensionActivationService {
     const { status, generation } = event.state;
     if (generation !== this.generation || status === 'stopped' || status === 'disabled') {
       this.generation = generation;
-      this.states.clear();
-      this.inFlight.clear();
-      this.index = null;
+      this.invalidate();
     }
   }
 
   /** Call when the installed/enabled/trusted set changed. */
   invalidate(): void {
+    this.revision++;
+    this.states.clear();
+    this.inFlight.clear();
+    this.activationMetrics.length = 0;
+    this.activationFailures.length = 0;
     this.index = null;
+    this.options.onDidChange?.();
   }
 
   stateOf(id: string): ActivationState {
@@ -160,6 +165,7 @@ export class ExtensionActivationService {
    */
   async fireWorkspaceContains(): Promise<string[]> {
     const scan = this.options.workspaceContains;
+    const revision = this.revision;
     if (!scan) return [];
 
     const byPattern = new Map<string, string[]>();
@@ -188,6 +194,7 @@ export class ExtensionActivationService {
     const activated: string[] = [];
     for (const pattern of matched) {
       for (const id of byPattern.get(pattern) ?? []) {
+        if (this.revision !== revision) return activated;
         if (this.stateOf(id) !== 'idle') continue;
         try {
           await this.activate(id, `workspaceContains:${pattern}`);
@@ -219,18 +226,23 @@ export class ExtensionActivationService {
     if (pending) return pending;
 
     const promise = this.runActivation(id, reason).finally(() => {
-      this.inFlight.delete(id);
+      if (this.inFlight.get(id) === promise) this.inFlight.delete(id);
     });
     this.inFlight.set(id, promise);
     return promise;
   }
 
   private async runActivation(id: string, reason: string): Promise<void> {
+    let revision = this.revision;
     this.states.set(id, 'activating');
     const startedAt = this.now();
     try {
       if (this.options.host.state.status !== 'running') {
         await this.options.ensureRunning?.();
+        if (this.revision !== revision && !this.eventIndex().has(id)) {
+          throw new RpcError('CANCELLED', 'La activación pertenece a otra carpeta.');
+        }
+        revision = this.revision;
       }
       const answer = await this.options.host.request(
         'lifecycle.activate',
@@ -238,6 +250,7 @@ export class ExtensionActivationService {
         { extensionId: id },
       ) as { durationMs?: unknown } | null;
 
+      if (revision !== this.revision) throw new RpcError('CANCELLED', 'La generación finalizó.');
       this.states.set(id, 'active');
       this.activationMetrics.push({
         id,
@@ -252,6 +265,7 @@ export class ExtensionActivationService {
       });
       this.options.onDidChange?.();
     } catch (err) {
+      if (revision !== this.revision) throw err;
       this.states.set(id, 'failed');
       const code = err instanceof RpcError ? err.code : 'ACTIVATION_FAILED';
       const message = (err as Error).message ?? String(err);

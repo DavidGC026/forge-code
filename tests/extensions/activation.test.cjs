@@ -327,3 +327,21 @@ test('no workspace, no patterns and an unreadable directory all answer empty', a
   assert.deepEqual(await scanWorkspaceForPatterns(root, []), []);
   assert.deepEqual(await scanWorkspaceForPatterns(path.join(root, 'nope'), ['package.json']), []);
 });
+
+test('an old activation cannot replace a newer success or its metrics after reload', async () => {
+  let reject;
+  const first = new Promise((_, fail) => { reject = fail; });
+  let calls = 0;
+  const s = createService({
+    activatable: [{ id: 'a.one', activationEvents: ['*'] }],
+    onActivate: () => calls++ ? undefined : first,
+  });
+  const previous = s.service.activate('a.one', 'startup');
+  s.service.handleHostEvent({ type: 'state', state: { status: 'running', generation: 2 } });
+  await s.service.activate('a.one', 'new');
+  reject(new Error('old failure'));
+  await assert.rejects(previous, /old failure/);
+  assert.equal(s.service.stateOf('a.one'), 'active');
+  assert.equal(s.service.failures().length, 0);
+  assert.deepEqual(s.service.metrics().map(entry => entry.reason), ['new']);
+});

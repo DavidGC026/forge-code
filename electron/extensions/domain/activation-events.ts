@@ -27,6 +27,7 @@ export function parseActivationEvent(raw: string): ActivationEvent {
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (!value) return { kind: 'unknown', raw: String(raw) };
   if (value === '*') return { kind: 'star' };
+  if (value === 'onLanguage') return { kind: 'language', language: '*' };
   if (value === 'onStartupFinished') return { kind: 'startupFinished' };
 
   const separator = value.indexOf(':');
@@ -67,7 +68,7 @@ export function matchesTrigger(event: ActivationEvent, trigger: ActivationTrigge
     case 'command':
       return trigger.kind === 'command' && event.command === trigger.command;
     case 'language':
-      return trigger.kind === 'language' && event.language === trigger.language;
+      return trigger.kind === 'language' && (event.language === '*' || event.language === trigger.language);
     default:
       return false;
   }
@@ -139,4 +140,18 @@ function globToRegExp(pattern: string): RegExp {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Modern manifests can omit activation events for their own commands
+ * and languages. Do not assign handlers to purely declarative extensions. */
+export function effectiveActivationEvents(manifest: {
+  main: string | null; activationEvents: readonly string[];
+  commands: readonly { command: string }[]; languages: readonly { id: string }[];
+}): string[] {
+  const events = new Set(manifest.activationEvents);
+  if (manifest.main) {
+    for (const { command } of manifest.commands) if (command) events.add('onCommand:' + command);
+    for (const { id } of manifest.languages) if (id) events.add('onLanguage:' + id);
+  }
+  return [...events];
 }

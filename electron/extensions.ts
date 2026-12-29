@@ -1,4 +1,6 @@
 // Composition root for installation, contributions and isolated extension hosts.
+import { HostSession } from './extensions/application/host-session';
+import { effectiveActivationEvents } from './extensions/domain/activation-events';
 import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
 import { UI_TIMEOUT } from './extensions/domain/workbench-ui';
 import { app, dialog, net, BrowserWindow } from 'electron';
@@ -181,7 +183,7 @@ function entryToPayload(
     version: entry.version,
     description: entry.description,
     categories: entry.categories || [],
-    activationEvents: entry.activationEvents || [],
+    activationEvents: effectiveActivationEvents(entry),
     extensionKind: entry.extensionKind || [],
     main: entry.main || null,
     browser: entry.browser || null,
@@ -634,7 +636,7 @@ function activatableExtensions(): InstalledExtensionRecord[] {
   const trustState = getWorkspaceTrustStatus().state;
   return extensionRegistry
     .list()
-    .filter((entry) => entry.enabled && isActivatableUnderTrust(entry, trustState));
+    .filter((entry) => entry.enabled && !!entry.main && isActivatableUnderTrust(entry, trustState));
 }
 
 /** Where per-extension storage lives. Under `userData`, never inside the
@@ -687,6 +689,7 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
   // Rebuilt per generation, so a restart always reflects the current
   // workspace, trust decision and enabled set.
   initialize: () => {
+    hostSession.initializing();
     const extensions = activatableDescriptors();
     extensionUiBridge.service.begin(extensions.map(d => d.id));
     return {
@@ -700,6 +703,7 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     };
   },
   onRequest: async (envelope) => {
+    if (!hostSession.current) throw new RpcError('CANCELLED', 'La generación finalizó.');
     if (envelope.method === 'window.ui') {
       return extensionUiBridge.service.handle(envelope.extensionId ?? '', envelope.payload);
     }
@@ -790,13 +794,20 @@ function effectiveConfigurationSnapshot(): Record<string, unknown> {
 // alimentada por el renderer, y la usa para responder lo único que importa:
 // qué ve el usuario en ese archivo ahora mismo.
 
+const changedDuringStartup = new Set<string>();
+
 const documentMirror = new DocumentMirror({
   notifyHost: (event, document) => {
-    if (extensionHost.state.status !== 'running') return;
+    const uri = document?.uri ?? (event as { uri?: string }).uri;
+    if (hostSession.current && extensionHost.state.status === 'starting' && uri) {
+      changedDuringStartup.add(uri);
+      return;
+    }
+    if (!hostSession.current || extensionHost.state.status !== 'running') return;
     void extensionHost
       .request('documents.sync', {
         kind: event.kind,
-        uri: document?.uri ?? (event as { uri?: string }).uri,
+        uri,
         document,
       })
       .catch((err: Error) => {
@@ -822,7 +833,7 @@ export function syncExtensionEditors(raw: unknown): void {
     editors: Array.isArray(payload?.editors) ? payload.editors : [],
     activeUri: typeof payload?.activeUri === 'string' ? payload.activeUri : null,
   };
-  if (extensionHost.state.status !== 'running') return;
+  if (!hostSession.current || extensionHost.state.status !== 'running') return;
   void extensionHost.request('editors.sync', editorLayout).catch((err: Error) => {
     console.warn('[forge:ext-host] editores no sincronizados:', err.message);
   });
@@ -910,7 +921,7 @@ const workspaceFilesService = new WorkspaceFilesService({
   workspace: () => workspaceProvider(),
   configuration: effectiveConfigurationSnapshot,
   emit: (owner, event) => {
-    if (extensionHost.state.status !== 'running') return;
+    if (!hostSession.current || extensionHost.state.status !== 'running') return;
     void extensionHost.request('workspace.files.changed', event, { extensionId: owner })
       .catch((err) => console.warn('[forge:ext-host] watcher no propagado:', err.message));
   },
@@ -1050,7 +1061,7 @@ const activationService = new ExtensionActivationService({
   host: extensionHost,
   activatable: () => activatableExtensions().map((entry) => ({
     id: entry.id,
-    activationEvents: entry.activationEvents ?? [],
+    activationEvents: effectiveActivationEvents(entry),
   })),
   ensureRunning: () => startExtensionHost(),
   workspaceContains: (patterns) => scanWorkspaceForPatterns(localWorkspaceDir(), patterns),
@@ -1067,15 +1078,40 @@ const commandDispatcher = new ExtensionCommandDispatcher({
   onRegistryChanged: (commands) => broadcast('ext:host:commands', commands),
   log: (message) => console.warn('[forge:ext-host]', message),
 });
+function reconcileStartupBuffers() {
+  // Events may arrive between building the snapshot and the handshake reply.
+  // Publish only the last state of each affected URI, then the layout, before
+  // dispatching any startup activations on this ordered channel.
+  for (const uri of changedDuringStartup) {
+    const document = documentMirror.get(uri);
+    void extensionHost.request('documents.sync', {
+      kind: document ? 'open' : 'close', uri, document,
+    }).catch(() => undefined);
+  }
+  changedDuringStartup.clear();
+  syncExtensionEditors(editorLayout);
+}
+
+function releaseHostResources() {
+  changedDuringStartup.clear();
+  workspaceFilesService.dispose();
+  extensionUiBridge.service.reset();
+  for (const id of pendingMessages.keys()) resolveExtensionMessage(id, null);
+}
+
+const hostSession: HostSession = new HostSession(extensionHost, () => activatableExtensions().length > 0, () => {
+  activationService.invalidate();
+  releaseHostResources();
+});
+
 extensionHost.onEvent((event) => {
   if (event.type === 'state' && event.state.status !== 'running') {
-    workspaceFilesService.dispose();
-    extensionUiBridge.service.reset();
-    for (const id of pendingMessages.keys()) resolveExtensionMessage(id, null);
+    releaseHostResources();
   }
   commandDispatcher.handleHostEvent(event);
   activationService.handleHostEvent(event);
-  if (event.type === 'state' && event.state.status === 'running') {
+  if (event.type === 'state' && event.state.status === 'running' && hostSession.current) {
+    reconcileStartupBuffers();
     // Also applies to manual restarts and recovery from process death.
     void activationService.fire({ kind: 'startupFinished' });
     void fireWorkspaceContainsActivation();
@@ -1089,7 +1125,7 @@ extensionHost.onEvent((event) => {
 // restarting. A restart would deactivate every extension over a value they
 // may not even read.
 configurationService.onDidChange(() => {
-  if (extensionHost.state.status !== 'running') return;
+  if (!hostSession.current || extensionHost.state.status !== 'running') return;
   void extensionHost
     .request('configuration.update', { values: effectiveConfigurationSnapshot() })
     .catch((err) => console.warn('[forge:ext-host] configuración no propagada:', err.message));
@@ -1135,7 +1171,8 @@ export function getExtensionCommandRegistry(): CommandRegistration[] {
 }
 
 /** Runs an extension command, activating its owner on demand. */
-export function executeExtensionCommand(command: string, args: unknown[] = []): Promise<unknown> {
+export async function executeExtensionCommand(command: string, args: unknown[] = []): Promise<unknown> {
+  await hostSession.settled();
   return commandDispatcher.execute(command, args);
 }
 
@@ -1153,9 +1190,8 @@ export function onExtensionHostEvent(
  *  reported, never thrown: a host that will not come up must not stop Forge
  *  from opening. */
 export async function startExtensionHost(): Promise<ExtensionHostState> {
-  if (activatableExtensions().length === 0) return extensionHost.state;
   try {
-    return await extensionHost.start();
+    return await hostSession.start();
   } catch (err) {
     console.warn('[forge:ext-host] no arrancó:', (err as Error).message);
     return extensionHost.state;
@@ -1163,11 +1199,11 @@ export async function startExtensionHost(): Promise<ExtensionHostState> {
 }
 
 export function restartExtensionHost(reason = 'petición del usuario'): Promise<ExtensionHostState> {
-  return extensionHost.restart(reason);
+  return hostSession.refresh(reason, true);
 }
 
 export function stopExtensionHost(reason = 'cierre de Forge'): Promise<void> {
-  return extensionHost.stop(reason);
+  return hostSession.stop(reason);
 }
 
 /**
@@ -1179,15 +1215,18 @@ export function stopExtensionHost(reason = 'cierre de Forge'): Promise<void> {
  * per generation.
  */
 export async function syncExtensionHost(reason: string): Promise<void> {
-  // The event index is derived from the activatable set, so it is stale the
-  // moment that set changes — including when the host is not running and
-  // there is nothing else to do here.
-  activationService.invalidate();
-  const status = extensionHost.state.status;
-  if (status === 'stopped' || status === 'disabled') return;
-  if (activatableExtensions().length === 0) {
-    await extensionHost.stop(reason);
-    return;
+  try {
+    await hostSession.refresh(reason);
+    await hostSession.settled();
+  } catch (err) {
+    // The install/trust decision was already persisted. Do not report a
+    // failed installation simply because the separate host could not start.
+    console.warn('[forge:ext-host] no se pudo actualizar:', (err as Error).message);
   }
-  await extensionHost.restart(reason);
+}
+
+export function changeExtensionWorkspace(): Promise<void> {
+  documentMirror.clear();
+  editorLayout = { editors: [], activeUri: null };
+  return syncExtensionHost('cambio de carpeta');
 }
