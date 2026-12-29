@@ -147,6 +147,17 @@ export interface ClaudeIdeEditorState {
   }[];
 }
 
+function extensionFeed<T>(channel: string) {
+  return {
+    snapshot: (): Promise<T> => ipcRenderer.invoke(channel + ':snapshot'),
+    onChange: (fn: (state: T) => void) => {
+      const handler = (_: Electron.IpcRendererEvent, state: T) => fn(state);
+      ipcRenderer.on(channel + ':changed', handler);
+      return { dispose: () => { ipcRenderer.removeListener(channel + ':changed', handler); } };
+    },
+  };
+}
+
 export interface ElectronAPI {
   // Dialog
   openFolder: () => Promise<string | null>;
@@ -308,6 +319,7 @@ export interface ElectronAPI {
   ext: {
     trees: import('./extensions/domain/trees').TreesApi;
     providers: import('./extensions/domain/providers').ProvidersApi;
+    decorations: import('./extensions/domain/decorations').DecorationsApi;
     diagnostics: import('./extensions/domain/diagnostics').DiagnosticsApi;
     ui: import('./extensions/domain/workbench-ui').ExtensionUiApi;
     onHostMessageClosed: (fn: (id: number) => void) => { dispose: () => void };
@@ -720,43 +732,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // ── Extensions (VSIX) ─────────────────────────────────────────────
   ext: {
     trees: {
-      snapshot: () => ipcRenderer.invoke('ext:trees:snapshot'),
+      ...extensionFeed<import('./extensions/domain/trees').TreeSnapshot>('ext:trees'),
       request: query => ipcRenderer.invoke('ext:trees:request', query),
-      onChange: fn => {
-        const handler = (_: Electron.IpcRendererEvent, state: import('./extensions/domain/trees').TreeSnapshot) => fn(state);
-        ipcRenderer.on('ext:trees:changed', handler);
-        return { dispose: () => { ipcRenderer.removeListener('ext:trees:changed', handler); } };
-      },
     },
     providers: {
-      snapshot: () => ipcRenderer.invoke('ext:providers:snapshot'),
-      onChange: fn => {
-        const handler = (_: Electron.IpcRendererEvent, state: import('./extensions/domain/providers').ProviderSnapshot) => fn(state);
-        ipcRenderer.on('ext:providers:changed', handler);
-        return { dispose: () => { ipcRenderer.removeListener('ext:providers:changed', handler); } };
-      },
+      ...extensionFeed<import('./extensions/domain/providers').ProviderSnapshot>('ext:providers'),
       provide: query => ipcRenderer.invoke('ext:providers:provide', query),
       invoke: query => ipcRenderer.invoke('ext:providers:invoke', query),
       reveal: query => ipcRenderer.invoke('ext:providers:reveal', query),
       cancel: id => ipcRenderer.send('ext:providers:cancel', id),
       languages: ids => ipcRenderer.send('ext:providers:languages', ids),
     },
-    diagnostics: {
-      snapshot: () => ipcRenderer.invoke('ext:diagnostics:snapshot'),
-      onChange: fn => {
-        const handler = (_: Electron.IpcRendererEvent, state: import('./extensions/domain/diagnostics').DiagnosticsSnapshot) => fn(state);
-        ipcRenderer.on('ext:diagnostics:changed', handler);
-        return { dispose: () => { ipcRenderer.removeListener('ext:diagnostics:changed', handler); } };
-      },
-    },
+    decorations: extensionFeed<import('./extensions/domain/decorations').DecorationSnapshot>('ext:decorations'),
+    diagnostics: extensionFeed<import('./extensions/domain/diagnostics').DiagnosticsSnapshot>('ext:diagnostics'),
     ui: {
-      snapshot: () => ipcRenderer.invoke('ext:ui:snapshot'),
+      ...extensionFeed<import('./extensions/domain/workbench-ui').UiState>('ext:ui'),
       act: action => ipcRenderer.invoke('ext:ui:act', action),
-      onChange: fn => {
-        const handler = (_: Electron.IpcRendererEvent, state: import('./extensions/domain/workbench-ui').UiState) => fn(state);
-        ipcRenderer.on('ext:ui:changed', handler);
-        return { dispose: () => { ipcRenderer.removeListener('ext:ui:changed', handler); } };
-      },
     },
     onHostMessageClosed: fn => {
       const handler = (_: Electron.IpcRendererEvent, id: number) => fn(id);

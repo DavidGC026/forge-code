@@ -11,6 +11,7 @@
 // (called from the editor's beforeMount) replays it.
 
 import { monacoProviders } from './language';
+import { editorMarks } from './editorMarks';
 import { diagnosticMarkers } from './diagnosticMarkers';
 import type * as MonacoNS from 'monaco-editor';
 
@@ -463,6 +464,7 @@ export function attachMonaco(monaco: Monaco): void {
   }
   monacoInstance = monaco;
   diagnosticMarkers.attach(monaco);
+  editorMarks.attach(monaco, documentSyncService);
   monacoProviders.attach(monaco, documentSyncService);
   contributionRegistry.sync(monaco, pendingExtensions);
   editorMenuService.attach(monaco.editor);

@@ -2,6 +2,7 @@ import DocumentDialogs from './components/Editor/DocumentDialogs';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './store';
 import TitleBar from './components/TitleBar';
+import { editorMarks } from './extensions/editorMarks';
 import { watchTrees } from './extensions/treeCatalog';
 import ActivityBar from './components/ActivityBar';
 import SideBar from './components/SideBar';
@@ -344,6 +345,8 @@ export default function App() {
 
   // Mirror the extension host's state. Observation only — commands travel
   // through main, which is the sole broker of the host (design §1.2).
+  useEffect(() => editorMarks.watch(window.electronAPI?.ext?.decorations), []);
+  useEffect(() => editorMarks.theme(activeExtensions, colorTheme), [activeExtensions, colorTheme]);
   useEffect(watchTrees, []);
   useEffect(() => useStore.getState().watchExtensionHost(), []);
 

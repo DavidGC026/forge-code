@@ -22,6 +22,7 @@ import {
   Selection,
   Uri,
 } from './primitives';
+import { DecorationRangeBehavior, OverviewRulerLane } from '../decorations';
 import { TreeItem, TreeItemCollapsibleState, TreeItemCheckboxState } from './tree-item';
 import { ThemeColor, ThemeIcon } from './status-bar';
 import { TextEdit, WorkspaceEdit } from './workspace-edit';
@@ -91,6 +92,7 @@ export function createVscodeApi(options: VscodeFacadeOptions): Record<string, un
     DiagnosticRelatedInformation,
     Location,
     RelativePattern,
+    DecorationRangeBehavior, OverviewRulerLane,
     ThemeColor, ThemeIcon, TreeItem, TreeItemCollapsibleState, TreeItemCheckboxState,
     LanguageStatusSeverity: Object.freeze({ Information: 0, Warning: 1, Error: 2 }),
     CancellationTokenSource,

@@ -45,6 +45,7 @@ export interface TextEditorLike {
   viewColumn: number;
   /** `editor.edit(builder => …)`: collects the edits and applies them as
    *  one, through the same path as `workspace.applyEdit`. */
+  setDecorations(type: unknown, ranges: unknown): void;
   edit(callback: (builder: TextEditorEdit) => void): Promise<boolean>;
 }
 
@@ -57,6 +58,7 @@ export interface TextEditorSelectionChangeEvent {
 }
 
 export interface EditorRegistryOptions {
+  setDecorations?: (doc: TextDocument, type: unknown, ranges: unknown) => void;
   /** Applies a set of edits to one document, as `workspace.applyEdit` does.
    *  Injected so the registry stays free of transport. */
   applyEdit?: (edit: WorkspaceEdit) => Promise<boolean>;
@@ -137,14 +139,18 @@ export class EditorRegistry {
 
       const existing = this.editors.get(state.uri);
       if (!existing) {
-        this.editors.set(state.uri, {
+        const editor: TextEditorLike = {
           document,
           selection: selections[0],
           selections,
           visibleRanges,
           viewColumn: state.viewColumn,
           edit: this.editFor(state.uri),
-        });
+          setDecorations: (type, ranges) => {
+            if (this.editors.get(state.uri) === editor) this.options.setDecorations?.(editor.document, type, ranges);
+          },
+        };
+        this.editors.set(state.uri, editor);
         visibleChanged = true;
         continue;
       }

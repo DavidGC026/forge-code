@@ -125,3 +125,29 @@ En Linux se abrió un perfil aislado en el que faltaban los campos de
 vistas e iconos de `tree`. El menú de la fila y los dos encabezados
 funcionaron. Al cerrar se verificó que esos campos seguían ausentes en el
 registro en disco.
+
+## 6.4 — Marcas del editor
+
+`window.createTextEditorDecorationType` crea un estilo y
+`TextEditor.setDecorations` sustituye sus rangos en ese documento.
+Se admiten colores de texto y fondo, peso, cursiva, subrayado, bordes,
+opacidad, línea completa, indicadores en la regla de desplazamiento,
+texto añadido antes o después de un rango y ayuda al pasar el cursor.
+Las variantes claras y oscuras se vuelven a aplicar al cambiar el tema.
+Monaco conserva la posición de las marcas al escribir según
+`DecorationRangeBehavior`. Los textos añadidos son solo visuales.
+
+El host reúne las actualizaciones del mismo turno. Los datos entrantes
+deben coincidir con el documento y la revisión. Cada estilo admite hasta
+4096 rangos por archivo y la ventana admite hasta 16 384 en conjunto.
+El texto de ayuda se muestra sin HTML ni comandos. Solo se aceptan
+propiedades y formatos acotados. No hay imágenes, CSS libre ni iconos
+de margen. Al cerrar el documento, desechar el estilo o desactivar la
+extensión se retiran sus marcas y sus reglas de presentación.
+
+En Linux, el VSIX de `tests/fixtures/extensions/host/marks` detectó dos
+palabras `TODO` en un archivo de texto. Se comprobó el color, el texto
+virtual y la ayuda. Al escribir cuatro caracteres delante del primer
+rango, solo ese rango se desplazó. Se probaron el borrado, la reaplicación
+y la eliminación definitiva del estilo. Tras deshacer la escritura y
+guardar, el contenido del archivo coincidió con el original.

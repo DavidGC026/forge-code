@@ -944,6 +944,7 @@ export interface ElectronAPI {
   ext: {
     trees: import('../electron/extensions/domain/trees').TreesApi;
     providers: import('../electron/extensions/domain/providers').ProvidersApi;
+    decorations: import('../electron/extensions/domain/decorations').DecorationsApi;
     diagnostics: import('../electron/extensions/domain/diagnostics').DiagnosticsApi;
     ui: import('../electron/extensions/domain/workbench-ui').ExtensionUiApi;
     onHostMessageClosed: (fn: (id: number) => void) => { dispose: () => void };

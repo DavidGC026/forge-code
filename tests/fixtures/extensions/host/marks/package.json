@@ -1,0 +1,9 @@
+{
+  "name": "marks",
+  "publisher": "forge-tests",
+  "displayName": "Forge · Anotaciones",
+  "version": "1.0.0",
+  "main": "./extension.js",
+  "engines": { "vscode": "^1.85.0" },
+  "activationEvents": ["onLanguage:plaintext"]
+}

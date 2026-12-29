@@ -71,7 +71,7 @@ import {
   configureExtensionEditors,
   extensionUiBridge,
   treeBridge,
-  diagnosticFeed,
+  editorOverlays,
   languageBridge,
 } from './extensions';
 import { EditorRequests } from './extensions/ipc/editor-requests';
@@ -1975,7 +1975,7 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 // ── Extensions (VSIX / Open VSX) ───────────────────────────────────────────
 extensionUiBridge.register();
 treeBridge.register();
-diagnosticFeed.register();
+editorOverlays.register();
 languageBridge.register();
 
 ipcMain.handle('ext:installVsix', async () => {

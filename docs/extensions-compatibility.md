@@ -68,6 +68,7 @@ El motor declarativo cerró en el Milestone 2.
 | Resaltado semántico | `partial` | Proveedores de documento y rango, actualizaciones parciales, invalidación, `semanticTokenColors` y `semanticTokenScopes`. Sin tokens multilínea o solapados |
 | Servidores de lenguaje | `partial` | El cliente de ESLint ejecuta su propio servidor. [Resultados en Linux](./extensions-public-corpus.md). El LSP integrado funciona en paralelo |
 | DAP/tasks/testing | `unsupported` | Falta exponer estas API a las extensiones |
+| Marcas de editor | `partial` | Estilos, rangos móviles, texto virtual, ayuda y regla de desplazamiento. Sin imágenes ni CSS libre |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |
 | Notebooks | `partial` | Documentos sin título programáticos, celdas de texto y eventos en el host. Sin editor visual todavía |
 | Árboles | `partial` | Proveedores de datos, eventos, control de acceso y carga por ramas. [Estado de la integración](./extensions-phase6-progress.md) |

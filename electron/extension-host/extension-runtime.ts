@@ -33,6 +33,7 @@ import { createVscodeApi } from './vscode-api/facade';
 import { createWorkspaceApi } from './vscode-api/workspace';
 import { asExtension, currentExtension } from './owner';
 import { submitEdit } from './submit-edit';
+import { HostDecorations } from './decorations';
 import { HostTrees } from './trees';
 import { LanguageProviders } from './language-providers';
 import { HostDiagnostics } from './vscode-api/diagnostics';
@@ -119,6 +120,7 @@ export class ExtensionRuntime {
   private readonly diagnostics: HostDiagnostics;
   readonly providers: LanguageProviders;
   readonly trees: HostTrees;
+  readonly decorations: HostDecorations;
   readonly editors: EditorRegistry;
   private uninstallHook: (() => void) | null = null;
 
@@ -145,6 +147,10 @@ export class ExtensionRuntime {
           options.log('warn', 'No se pudo publicar la colección de diagnósticos.', owner));
       },
     );
+    this.decorations = new HostDecorations((owner, change) => {
+      void options.request?.('editors.decorations', change, owner).catch(() =>
+        options.log('warn', 'No se pudieron actualizar las marcas del editor.', owner));
+    });
     this.trees = new HostTrees({
       send: async (owner, change) => options.request?.('window.tree', change, owner),
       execute: (command, args) => this.commands.execute(command, args),
@@ -171,6 +177,7 @@ export class ExtensionRuntime {
     });
     if (options.documents?.length) this.documents.reset(options.documents);
     this.editors = new EditorRegistry(this.documents, {
+      setDecorations: (doc, type, ranges) => this.decorations.set(doc, type, ranges),
       // `editor.edit()` and `workspace.applyEdit` share one path, so the
       // version check cannot be skipped through the shorter one.
       applyEdit: async (edit) => {
@@ -203,6 +210,7 @@ export class ExtensionRuntime {
     for (const ui of this.windows.values()) void ui.dispose();
     this.windows.clear();
     this.events.release();
+    this.decorations.release();
     this.trees.release();
     this.providers.release();
     this.notebooks.release();
@@ -522,6 +530,8 @@ export class ExtensionRuntime {
     const ui = this.uiFor(extensionId);
     return {
       ...this.trees.api(extensionId),
+      createTextEditorDecorationType: (options: import('../extensions/domain/decorations').MarkOptions) =>
+        this.decorations.create(extensionId, options),
       createStatusBarItem: ui.status.createStatusBarItem,
       setStatusBarMessage: ui.status.setStatusBarMessage,
       createOutputChannel: ui.createOutputChannel,
@@ -607,6 +617,7 @@ export class ExtensionRuntime {
 
   private async disposeExtensionResources(owner: string): Promise<void> {
     this.events.release(owner);
+    this.decorations.release(owner);
     this.trees.release(owner);
     this.providers.release(owner);
     this.notebooks.release(owner);

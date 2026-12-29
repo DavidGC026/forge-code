@@ -72,7 +72,7 @@ function normalizeColor(value: unknown): string | null {
   return null;
 }
 
-function themeBase(theme: ExtensionTheme): MonacoNS.editor.BuiltinTheme {
+export function themeBase(theme: ExtensionTheme): MonacoNS.editor.BuiltinTheme {
   const hint = `${theme.uiTheme} ${theme.data?.type ?? ''}`.toLowerCase();
   if (hint.includes('hc-light')) return 'hc-light';
   if (hint.includes('hc')) return 'hc-black';
