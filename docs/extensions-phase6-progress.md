@@ -189,3 +189,26 @@ cambió el árbol de Calidad y el indicador Revisar. Se comprobó el
 reinicio, la vuelta a **Predeterminados** y la retirada de la fuente al
 desactivar el VSIX. La selección de colores y de iconos de archivos no
 cambió.
+
+## 6.7 — Proveedores de control de versiones
+
+El panel **Git** admite otros proveedores mediante `scm.createSourceControl`.
+Cada uno puede publicar grupos, recuentos, etiquetas, iconos de tema, comandos
+por recurso, un mensaje editable con plantilla y acciones. **Ctrl+Enter** aplica
+el mensaje al proveedor que tiene el foco. Las acciones de estado del proveedor
+se muestran junto a su mensaje. Los menús de proveedor, grupo y recurso
+entregan al comando de la misma extensión el objeto que registró.
+
+El host conserva los argumentos. Forge descarta los índices obsoletos y
+desactiva las operaciones en modo restringido. Al comparar, comprueba ambas
+rutas con las reglas de `workspace.fs`. El original debe ser un archivo
+accesible. Se comparan textos UTF-8 en disco de hasta 2 MiB por versión.
+No se leen revisiones virtuales de otros sistemas de control de versiones.
+Se muestran hasta 2000 archivos y 64 grupos por proveedor.
+
+Se comprobó el VSIX de prueba `scm` en un repositorio local con `borrador.txt`
+y `anterior.txt`. Se guardó una nota, se movió un recurso desde el menú
+contextual y se restauró con el botón del proveedor. Tras comparar ambas
+versiones, se abrió el texto editable y se retiró el proveedor. Git conservó
+sus propios cambios. La comparación de Git y la del VSIX mostraron una línea
+añadida y otra eliminada. Al salir se liberaron ambos modelos temporales.

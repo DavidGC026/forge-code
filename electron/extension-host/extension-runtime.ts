@@ -35,6 +35,7 @@ import { asExtension, currentExtension } from './owner';
 import { submitEdit } from './submit-edit';
 import { HostDecorations } from './decorations';
 import { HostTheme } from './vscode-api/theme';
+import { HostFeatures } from './features';
 import { HostTrees } from './trees';
 import { LanguageProviders } from './language-providers';
 import { HostDiagnostics } from './vscode-api/diagnostics';
@@ -122,6 +123,7 @@ export class ExtensionRuntime {
   private readonly diagnostics: HostDiagnostics;
   readonly providers: LanguageProviders;
   readonly theme: HostTheme;
+  readonly features: HostFeatures;
   readonly trees: HostTrees;
   readonly decorations: HostDecorations;
   readonly editors: EditorRegistry;
@@ -154,6 +156,12 @@ export class ExtensionRuntime {
     this.decorations = new HostDecorations((owner, change) => {
       void options.request?.('editors.decorations', change, owner).catch(() =>
         options.log('warn', 'No se pudieron actualizar las marcas del editor.', owner));
+    });
+    this.features = new HostFeatures({
+      send: async (owner, name, payload) => options.request?.('features.' + name, payload, owner),
+      execute: (command, args) => this.commands.execute(command, args),
+      owns: (owner, command) => this.commands.ownedBy(owner).includes(command),
+      warn: (owner, text) => options.log('warn', text, owner),
     });
     this.trees = new HostTrees({
       send: async (owner, change) => options.request?.('window.tree', change, owner),
@@ -215,6 +223,7 @@ export class ExtensionRuntime {
     this.windows.clear();
     this.events.release();
     this.decorations.release();
+    this.features.release();
     this.trees.release();
     this.providers.release();
     this.notebooks.release();
@@ -432,6 +441,7 @@ export class ExtensionRuntime {
       workspacePath: this.options.workspacePath,
       reportUnsupported: (apiName, owner) => this.options.reportUnsupportedApi(apiName, owner),
       implemented: {
+        ...this.features.api(extensionId),
         commands: this.commandsApiFor(extensionId),
         languages: {
           ...this.diagnostics.api(extensionId), ...this.providers.api(extensionId),
@@ -626,6 +636,7 @@ export class ExtensionRuntime {
   private async disposeExtensionResources(owner: string): Promise<void> {
     this.events.release(owner);
     this.decorations.release(owner);
+    this.features.release(owner);
     this.trees.release(owner);
     this.providers.release(owner);
     this.notebooks.release(owner);

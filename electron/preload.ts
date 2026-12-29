@@ -317,6 +317,7 @@ export interface ElectronAPI {
   };
   // Extensions (VSIX / Open VSX)
   ext: {
+    scm: import('./extensions/domain/scm').ScmApi;
     trees: import('./extensions/domain/trees').TreesApi;
     providers: import('./extensions/domain/providers').ProvidersApi;
     decorations: import('./extensions/domain/decorations').DecorationsApi;
@@ -732,6 +733,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   // ── Extensions (VSIX) ─────────────────────────────────────────────
   ext: {
+    scm: {
+      ...extensionFeed<import('./extensions/domain/scm').ScmSnapshot>('ext:scm'),
+      request: query => ipcRenderer.invoke('ext:scm:request', query),
+    },
     trees: {
       ...extensionFeed<import('./extensions/domain/trees').TreeSnapshot>('ext:trees'),
       request: query => ipcRenderer.invoke('ext:trees:request', query),

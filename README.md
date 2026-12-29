@@ -24,6 +24,8 @@ las gramáticas de TextMate.
 Las extensiones pueden añadir [vistas en árbol](./docs/extensions-phase6-progress.md)
 al Explorador y a otros paneles. Las flechas abren y recorren las ramas,
 Espacio marca una casilla y Enter ejecuta la acción de la fila.
+En el panel **Git**, los proveedores de control de versiones pueden añadir
+grupos y comparar archivos. **Ctrl+Enter** envía el mensaje al proveedor activo.
 En **Extensiones** puedes elegir el tema de color y, si están instalados,
 los temas de iconos de archivos y de acciones por separado.
 En Preferencias puedes elegir el **Formateador** y activar **Formato al escribir**.

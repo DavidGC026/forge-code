@@ -71,6 +71,7 @@ import {
   syncExtensionEditors,
   configureExtensionEditors,
   extensionUiBridge,
+  desktopFeatures,
   treeBridge,
   editorOverlays,
   languageBridge,
@@ -1975,6 +1976,7 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 
 // ── Extensions (VSIX / Open VSX) ───────────────────────────────────────────
 extensionUiBridge.register();
+desktopFeatures.register();
 treeBridge.register();
 editorOverlays.register();
 languageBridge.register();

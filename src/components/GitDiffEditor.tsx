@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DiffEditor, BeforeMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
 import { Columns2, GitCompare, Rows2 } from 'lucide-react';
 import { useStore } from '../store';
 import { isThemeAvailable } from '../extensions/registry';
+import { changedLines, releaseComparison } from './Editor/comparison';
 import type { Tab } from '../types';
 
 interface GitDiffEditorProps {
@@ -30,9 +31,16 @@ function defineForgeTheme(monaco: typeof import('monaco-editor')) {
 export default function GitDiffEditor({ tab }: GitDiffEditorProps) {
   const editorFontSize = useStore((s) => s.editorFontSize);
   const activeTheme = useStore((s) => s.activeTheme);
-  const gitDiffMode = useStore((s) => s.gitDiffMode);
+  const [stats, setStats] = useState<ReturnType<typeof changedLines>>(null);
   const setGitDiffMode = useStore((s) => s.setGitDiffMode);
   const diffRef = useRef<editor.IStandaloneDiffEditor | null>(null);
+
+  const statsWatch = useRef<{ dispose(): void }>();
+  useLayoutEffect(() => () => {
+    statsWatch.current?.dispose();
+    releaseComparison(diffRef.current);
+    diffRef.current = null;
+  }, []);
 
   const diff = tab.gitDiff;
   if (!diff) return null;
@@ -51,11 +59,11 @@ export default function GitDiffEditor({ tab }: GitDiffEditorProps) {
     diffRef.current?.updateOptions({ fontSize: editorFontSize });
   }, [editorFontSize]);
 
-  const stagedLabel = diff.staged ? 'Staged' : 'Working Tree';
-  const footerLeft = diff.commitHash ? `Parent commit` : 'HEAD (committed)';
-  const footerRight = diff.commitHash
+  const stagedLabel = diff.staged ? 'Preparados' : 'En disco';
+  const footerLeft = diff.provider ? 'Original · ' + diff.provider : diff.commitHash ? `Revisión anterior` : 'HEAD';
+  const footerRight = diff.provider ? 'En disco' : diff.commitHash
     ? diff.commitLabel ?? `Commit ${diff.commitHash.slice(0, 7)}`
-    : diff.staged ? 'Index (staged)' : 'Working tree';
+    : diff.staged ? 'Índice' : 'En disco';
 
   return (
     <div className="w-full h-full flex flex-col bg-forge-editor">
@@ -65,22 +73,24 @@ export default function GitDiffEditor({ tab }: GitDiffEditorProps) {
           <span className="text-forge-text-strong truncate">{diff.relPath}</span>
           <span className="text-forge-text/45">·</span>
           <span className="text-forge-text/60">
-            {diff.commitLabel ?? stagedLabel}
+            {diff.provider ?? diff.commitLabel ?? stagedLabel}
           </span>
-          <span className="text-green-400/90">+{diff.modified.split('\n').length}</span>
-          <span className="text-red-400/90">−{diff.original.split('\n').length}</span>
+          {stats && <>
+            <span className="text-green-400/90">+{stats.added}</span>
+            <span className="text-red-400/90">−{stats.removed}</span>
+          </>}
         </div>
         <div className="flex items-center gap-1">
           <button
             onClick={() => setGitDiffMode('inline')}
-            title="Inline diff"
+            title="Comparación en línea"
             className={`forge-toolbar-button ${diff.mode === 'inline' ? 'text-forge-accent' : ''}`}
           >
             <Rows2 size={14} />
           </button>
           <button
             onClick={() => setGitDiffMode('side-by-side')}
-            title="Side by side diff"
+            title="Comparación lado a lado"
             className={`forge-toolbar-button ${diff.mode === 'side-by-side' ? 'text-forge-accent' : ''}`}
           >
             <Columns2 size={14} />
@@ -97,6 +107,9 @@ export default function GitDiffEditor({ tab }: GitDiffEditorProps) {
           beforeMount={handleBeforeMount}
           onMount={(editor) => {
             diffRef.current = editor;
+            const count = () => setStats(changedLines(editor.getLineChanges()));
+            statsWatch.current = editor.onDidUpdateDiff(count);
+            count();
           }}
           options={{
             readOnly: true,

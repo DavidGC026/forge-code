@@ -289,7 +289,8 @@ carga por ramas, comandos, selección, casillas e iconos locales. Las acciones
 de encabezado y de fila admiten condiciones y `setContext`. Las marcas del
 editor permiten resaltar rangos y mostrar anotaciones sin cambiar el archivo.
 El tema de color actual se comunica al host. Los iconos de acciones tienen
-un selector independiente de los iconos de archivos.
+un selector independiente de los iconos de archivos. Git comparte el panel
+con proveedores que publican grupos, mensajes, menús y comparaciones.
 
 Trabajo:
 

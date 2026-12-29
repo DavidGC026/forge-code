@@ -82,7 +82,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     const resolvedPath = workspacePath
       ? resolveWorkspacePath(workspacePath, filePath)
       : filePath;
-    const existingTab = openTabs.find((t) => t.path === resolvedPath);
+    const existingTab = openTabs.find((t) => !t.gitDiff && !t.extension && t.path === resolvedPath);
     const makeFrontmost = options?.makeFrontmost !== false;
 
     if (existingTab) {

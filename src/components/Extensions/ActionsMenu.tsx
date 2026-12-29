@@ -83,12 +83,15 @@ export function ActionsMenu({ items, anchor, label, run, close }: Options) {
   );
 }
 
-export function ToolbarActions({ label, items, resource }: { label: string; items: Item[]; resource?: string }) {
+export function ToolbarActions({ label, items, resource, onRun }: {
+  label: string; items: Item[]; resource?: string; onRun?: (item: Item) => void;
+}) {
   const [anchor, setAnchor] = useState<Anchor>();
   const trigger = useRef<HTMLButtonElement>(null);
   const direct = items.filter(item => item.icon && groupRank(item.group).name === 'navigation').slice(0, 2);
   const more = items.filter(item => !direct.includes(item));
   const run = (item: Item) => {
+    if (onRun) return onRun(item);
     if (resource) extensionCommandService.execute(item.command, { $forgeResource: resource });
     else extensionCommandService.execute(item.command);
   };

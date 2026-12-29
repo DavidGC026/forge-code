@@ -14,7 +14,7 @@ const icons: Record<string, LucideIcon> = {
 };
 
 const token = /\$\(([a-z0-9-]+)(~spin)?\)/g;
-function Label({ text }: { text: string }) {
+export function Label({ text }: { text: string }) {
   const result = [];
   let last = 0;
   for (const match of text.matchAll(token)) {

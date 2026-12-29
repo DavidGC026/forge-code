@@ -36,6 +36,7 @@ El motor declarativo cerró en el Milestone 2.
 | Color themes | `partial` | Conversión aproximada TextMate → tokens Monaco; Monaco no permite retirar un tema |
 | Snippets | `declarative` | Providers por extensión con ownership y cleanup |
 | Languages | `declarative` | Lenguajes por nombre, patrón y extensión del archivo. Reactivación con pestañas abiertas y gramáticas TextMate. La detección por primera línea depende de Monaco |
+| Control de versiones | `partial` | `scm.createSourceControl`, mensajes, grupos y menús por proveedor. Comparación de dos archivos autorizados con `quickDiffProvider`. Las acciones de estado se muestran en el panel Git |
 | Iconos de acciones | `partial` | `icons` y `productIconThemes` con fuentes locales, alias, selector y retirada. Árboles, menús y barra de estado |
 | Icon themes | `declarative` | Aplicados al Explorer (0.5) con persistencia; `rootFolder` / `rootFolderExpanded` aún no |
 | Recursos declarativos | `partial` | Readers aislados, path traversal y symlinks bloqueados en extract; falta validación de corpus público |

@@ -37,6 +37,7 @@ export interface Tab {
     /** Historical diff from Timeline (commit vs parent). */
     commitHash?: string;
     commitLabel?: string;
+    provider?: string;
   };
   /** When set, the tab renders a marketplace extension-detail page (icon,
    *  stats, README, contributions) instead of a Monaco text editor. */
@@ -943,6 +944,7 @@ export interface ElectronAPI {
   };
   // ── Extensions (VSIX / Open VSX) ────────────────────────────────────
   ext: {
+    scm: import('../electron/extensions/domain/scm').ScmApi;
     trees: import('../electron/extensions/domain/trees').TreesApi;
     providers: import('../electron/extensions/domain/providers').ProvidersApi;
     decorations: import('../electron/extensions/domain/decorations').DecorationsApi;

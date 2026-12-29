@@ -1,0 +1,21 @@
+{
+  "name": "scm",
+  "displayName": "Forge · Comparador de borradores",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "main": "./extension.js",
+  "engines": { "vscode": "^1.85.0" },
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "fixture.scm.review", "title": "Marcar revisado", "icon": "$(check)" },
+      { "command": "fixture.scm.report", "title": "Informe de borradores" },
+      { "command": "fixture.scm.hide", "title": "Ocultar borradores" }
+    ],
+    "menus": {
+      "scm/resourceState/context": [
+        { "command": "fixture.scm.review", "when": "scmProvider == drafts && scmResourceGroup == changed && scmResourceState == draft" }
+      ]
+    }
+  }
+}

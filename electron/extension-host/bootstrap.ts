@@ -411,6 +411,11 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
         case 'window.theme':
           requireRuntime().theme.change(message.payload);
           return reply(message, 'response', null);
+        case 'features.event': {
+          const result = await parent.run(message.id, () => requireRuntime().features.accept(
+            message.extensionId ?? '', message.payload as { name: string; payload: unknown }));
+          return reply(message, 'response', result ?? null);
+        }
         case 'window.treeEvent': {
           const result = await parent.run(message.id, () =>
             requireRuntime().trees.accept(message.extensionId ?? '', message.payload as HostTreeRequest));

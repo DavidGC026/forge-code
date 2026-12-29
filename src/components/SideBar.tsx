@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import ExtensionsPanel from './ExtensionsPanel';
 import SettingsPanel from './SettingsPanel';
 import ExplorerPanel, { BottomSections } from './Sidebar/ExplorerPanel';
+import ExtensionScm from './Extensions/ExtensionScm';
 import SourceControlPanel from './Sidebar/SourceControlPanel';
 import RunDebugPanel from './Sidebar/RunDebugPanel';
 import AgentsPanel from './Sidebar/AgentsPanel';
@@ -28,7 +29,7 @@ export default function SideBar() {
     if (custom && group) return <TreeViews title={group.title} views={group.views} />;
     switch (activeSidebarPanel) {
       case 'search': return <SearchPanel />;
-      case 'git': return <SourceControlPanel />;
+      case 'git': return <><SourceControlPanel /><ExtensionScm /></>;
       case 'debug': return <RunDebugPanel />;
       case 'agents': return <AgentsPanel />;
       case 'extensions': return <ExtensionsPanel />;

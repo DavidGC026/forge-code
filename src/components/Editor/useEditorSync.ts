@@ -47,7 +47,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
   // language LSP doesn't care about (e.g. markdown, json, images) are
   // skipped.
   useEffect(() => {
-    const currentPaths = new Set(openTabs.map((t) => t.path));
+    const currentPaths = new Set(openTabs.filter(t => !t.gitDiff && !t.imageDataUrl && !t.extension).map(t => t.path));
     const previouslyOpened = openedTabPathsRef.current;
 
     // didOpen for newly opened tabs.

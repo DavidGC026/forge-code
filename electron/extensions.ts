@@ -5,6 +5,7 @@ import type { EditorRequests } from './extensions/ipc/editor-requests';
 import { LanguageBridge } from './extensions/ipc/language-bridge';
 import type { ProviderChange } from './extensions/domain/providers';
 import { EditorOverlays } from './extensions/ipc/editor-overlays';
+import { DesktopFeatures } from './extensions/ipc/desktop-features';
 import { TreeBridge } from './extensions/ipc/trees';
 import type { TreeChange } from './extensions/domain/trees';
 import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
@@ -741,6 +742,7 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     hostSession.initializing();
     const records = activatableExtensions();
     const extensions = records.map(toHostDescriptor);
+    desktopFeatures.begin(records);
     treeBridge.service.begin(records);
     const owners = extensions.map(d => d.id);
     extensionUiBridge.service.begin(owners);
@@ -776,6 +778,9 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     }
     if (envelope.method === 'storage.secrets') {
       return extensionSecrets.handle(envelope.extensionId ?? '', envelope.payload);
+    }
+    if (envelope.method.startsWith('features.')) {
+      return desktopFeatures.handle(envelope.extensionId ?? '', envelope.method, envelope.payload);
     }
     if (envelope.method === 'window.tree') {
       return treeBridge.service.update(envelope.extensionId ?? '', envelope.payload as TreeChange);
@@ -1170,6 +1175,10 @@ const activationService = new ExtensionActivationService({
   onDidChange: () => broadcast('ext:host:activation', getExtensionActivationReport()),
 });
 
+export const desktopFeatures = new DesktopFeatures({
+  host: extensionHost, trusted: () => getWorkspaceTrustStatus().state === 'trusted',
+  access: extensionFileSystem, fs: extensionFileSystemPort,
+});
 export const treeBridge: TreeBridge = new TreeBridge(extensionHost, view => activationService.fire({ kind: 'view', view }));
 
 // The command registry the host publishes. It listens to the host's own
@@ -1203,6 +1212,7 @@ function releaseHostResources() {
   extensionSecrets.begin([]);
   editorOverlays.begin([]);
   languageBridge.service.begin([]);
+  desktopFeatures.begin([]);
   treeBridge.service.begin([]);
   for (const id of pendingMessages.keys()) resolveExtensionMessage(id, null);
 }
