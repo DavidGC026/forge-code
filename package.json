@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "prep:electron": "shx mkdir -p dist-electron/assets && shx cp -R electron/assets/* dist-electron/assets/ && shx cp electron/dist-package.json dist-electron/package.json",
-    "build:electron": "tsc -p tsconfig.electron.json && node scripts/build-web-host.mjs && pnpm run prep:electron",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/build-web-host.mjs && node scripts/build-ssh-host.mjs && pnpm run prep:electron",
     "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && pnpm run build:electron && electron .\"",
     "build": "pnpm run build:electron && vite build",
     "test:desktop": "node tests/smoke/execution.cjs && node tests/smoke/webviews.cjs && node tests/smoke/recovery.cjs && node tests/smoke/editors.cjs && node tests/smoke/notebooks.cjs && node tests/smoke/browser.cjs",

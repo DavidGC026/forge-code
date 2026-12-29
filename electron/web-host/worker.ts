@@ -1,3 +1,4 @@
+import { rpcMementoStore } from '../extension-host/rpc-memento-store';
 import { createHostResponder, type RuntimeFactoryInput } from '../extension-host/responder';
 import { ExtensionRuntime } from '../extension-host/extension-runtime';
 import type { ModuleSystemLike } from '../extension-host/module-loader';
@@ -32,13 +33,7 @@ function webRuntime(input: RuntimeFactoryInput) {
       }
       return loaded.exports;
     },
-    mementoStore: {
-      read: (key, descriptor) => descriptor.mementos?.[key] ?? {},
-      async write(key, descriptor, state) {
-        await input.request('storage.memento', { scope: key, state }, descriptor.id);
-        if (descriptor.mementos) descriptor.mementos[key] = state;
-      },
-    },
+    mementoStore: rpcMementoStore(input.request),
   });
 }
 

@@ -1,0 +1,16 @@
+{
+  "name": "ssh",
+  "displayName": "Forge · Proyecto remoto",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "extensionKind": ["workspace"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "fixture.ssh.report", "title": "Verificar ubicación de la extensión" },
+      { "command": "fixture.ssh.write", "title": "Escribir en el proyecto remoto" },
+      { "command": "fixture.ssh.edit", "title": "Editar un documento por SSH" }
+    ]
+  }
+}

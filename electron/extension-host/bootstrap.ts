@@ -9,7 +9,7 @@ export type { BootstrapResponderOptions, RuntimeFactoryInput };
 export const HOST_PORT_MESSAGE = 'forge:extension-host-port';
 
 /** Default runtime: the real module system, the real filesystem. */
-function createDefaultRuntime(input: RuntimeFactoryInput): ExtensionRuntime {
+export function createNodeRuntime(input: RuntimeFactoryInput, mementoStore = createFsMementoStore()): ExtensionRuntime {
   const fs = require('fs') as typeof import('fs');
   return new ExtensionRuntime({
     apiVersion: input.apiVersion,
@@ -37,7 +37,7 @@ function createDefaultRuntime(input: RuntimeFactoryInput): ExtensionRuntime {
     documents: input.documents,
     editors: input.editors,
     // Storage paths travel in each descriptor, decided and sanitised by main.
-    mementoStore: createFsMementoStore(),
+    mementoStore,
     joinPath: (...segments) => path.join(...segments),
     now: input.now,
     log: input.log,
@@ -52,7 +52,7 @@ function createDefaultRuntime(input: RuntimeFactoryInput): ExtensionRuntime {
 }
 
 export function createBootstrapResponder(options: BootstrapResponderOptions) {
-  return createHostResponder({ ...options, createRuntime: options.createRuntime ?? createDefaultRuntime });
+  return createHostResponder({ ...options, createRuntime: options.createRuntime ?? createNodeRuntime });
 }
 
 interface HostMessagePort {

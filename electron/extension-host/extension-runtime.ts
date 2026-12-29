@@ -452,7 +452,11 @@ export class ExtensionRuntime {
           ...this.diagnostics.api(extensionId), ...this.providers.api(extensionId),
           createLanguageStatusItem: this.uiFor(extensionId).status.createLanguageStatusItem,
         },
-        env: { ...this.features.uris.env(extensionId), clipboard: this.uiFor(extensionId).clipboard },
+        env: {
+          ...this.features.uris.env(extensionId), clipboard: this.uiFor(extensionId).clipboard,
+          remoteName: this.loaded.get(extensionId)?.descriptor.target === 'ssh' ||
+            this.options.workspacePath?.startsWith('ssh://') ? 'ssh-remote' : undefined,
+        },
         window: this.windowApiFor(extensionId),
         workspace: this.workspaceApiFor(extensionId),
       },

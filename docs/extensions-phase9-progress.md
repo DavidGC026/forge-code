@@ -98,3 +98,28 @@ direcciones, límites de confianza, selección de paquetes y caracteres
 especiales. En Linux se comprobó con OpenSSH local, una ventana de Forge y
 un perfil temporal la cancelación, la aceptación, la lectura y escritura de
 bytes desde un Worker y la revocación del permiso.
+
+## M9.5 · Transporte y proceso remoto
+
+El lanzador usa OpenSSH sin terminal ni reenvío de agente. Requiere una
+clave de servidor conocida y autenticación desatendida. En el destino se
+necesitan una cuenta POSIX, `sh`, `head`, `wc`, `mktemp` y Node.js 18 o
+posterior disponible en el PATH de la conexión. No instala dependencias
+ni ejecuta scripts de instalación. Prepara un directorio privado temporal
+y lo retira al finalizar el proceso. Una interrupción del propio sistema
+remoto puede dejar restos temporales.
+
+- Un archivo autónomo de Forge recibe una versión de la extensión bajo una
+  ruta de trabajo temporal. La copia admite 10 000 entradas, 64 MiB en
+  total y 16 MiB por archivo. Se rechazan enlaces y entradas especiales.
+- El programa usa JSON con longitudes explícitas, límites de tamaño y
+  control de flujo. La salida ordinaria de la extensión queda fuera del
+  canal de mensajes. Al retirar permisos se interrumpe la copia en curso.
+- El proceso se inicia con la carpeta física remota como directorio de
+  trabajo. Las rutas de `file`, `workspace.fs`, `findFiles` y los observadores
+  se resuelven en el servidor. El código de Node tiene los permisos del
+  usuario SSH.
+- `tests/extensions/ssh-host.test.cjs` usa un transporte local para las
+  pruebas automáticas del servidor real. Se comprobó además el arranque,
+  transferencia, comandos, lectura, escritura y limpieza con un servidor
+  OpenSSH temporal en Linux.
