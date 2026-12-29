@@ -479,7 +479,8 @@ export function applyExtensions(extensions: InstalledExtension[]): void {
   pendingExtensions = active;
   activatableCommands.clear();
   for (const ext of active) {
-    if (!ext.main || ext.trust?.activation === 'blocked') continue;
+    if (ext.placement ? ['declarative', 'blocked'].includes(ext.placement.target) :
+        (!ext.main && !ext.browser) || ext.trust?.activation === 'blocked') continue;
     for (const event of ext.activationEvents ?? []) {
       if (event.startsWith('onCommand:')) activatableCommands.add(event.slice('onCommand:'.length));
     }

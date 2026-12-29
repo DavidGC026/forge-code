@@ -166,7 +166,7 @@ function escapeRegExp(value: string): string {
 /** Modern manifests can omit activation events for their own commands
  * views and languages. Do not assign handlers to purely declarative extensions. */
 export function effectiveActivationEvents(manifest: {
-  main: string | null; activationEvents: readonly string[];
+  main: string | null; browser?: string | null; activationEvents: readonly string[];
   notebooks?: readonly { type: string }[];
   customEditors?: readonly { viewType: string }[];
   debuggers?: readonly { type: string }[];
@@ -176,7 +176,7 @@ export function effectiveActivationEvents(manifest: {
   commands: readonly { command: string }[]; languages: readonly { id: string }[];
 }): string[] {
   const events = new Set(manifest.activationEvents);
-  if (manifest.main) {
+  if (manifest.main || manifest.browser) {
     for (const { type } of manifest.notebooks ?? []) if (type) events.add('onNotebook:' + type);
     for (const { viewType } of manifest.customEditors ?? []) if (viewType) events.add('onCustomEditor:' + viewType);
     for (const { type } of manifest.debuggers ?? []) if (type) events.add('onDebugResolve:' + type);

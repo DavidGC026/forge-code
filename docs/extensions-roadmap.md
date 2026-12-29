@@ -355,7 +355,7 @@ Trabajo:
 
 - Host Web Worker con loader compatible para bundles web.
 - Host remoto desplegable sobre SSH.
-- Resolver de ubicación `ui`/`workspace`/web.
+- [Selección de ubicación](./extensions-phase9-progress.md) por entradas y preferencias, con motivo en la ficha.
 - Virtual workspace capability y schemes no-file.
 - Sincronización selectiva de extensiones/perfiles con remoto.
 
@@ -403,7 +403,7 @@ y los indicadores por lenguaje, los árboles, los menús, las marcas, los
 temas, Git, los enlaces y las cuentas de extensiones. El
 [Milestone 7](./extensions-phase7-progress.md) cubre ejecución, pruebas y
 depuración. El [Milestone 8](./extensions-phase8-progress.md) añade las vistas
-web. La matriz indica las limitaciones vigentes.
+web, los editores personalizados y los cuadernos. La matriz indica las limitaciones vigentes.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).

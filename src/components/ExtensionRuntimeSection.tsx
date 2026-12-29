@@ -16,6 +16,8 @@ import {
  * fine.
  */
 export default function ExtensionRuntimeSection({ extensionId }: { extensionId: string }) {
+  const placement = useStore(s => s.installedExtensions.find(item => item.id === extensionId)?.placement);
+  const destinations = { node: 'Node local', web: 'Web Worker', ssh: 'Node por SSH', blocked: 'Sin ejecución', declarative: 'Declarativa' };
   const report = useStore((s) => s.extensionActivation);
   const hostState = useStore((s) => s.extensionHostState);
   const safeMode = useStore((s) => s.safeMode);
@@ -29,13 +31,21 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
   return (
     <div className="mb-5">
       <div className="text-[11px] uppercase tracking-wide text-forge-text/50 mb-1">
-        Runtime
+        Entorno de ejecución
       </div>
 
-      {safeMode.active ? (
+      {placement && <div className="mt-1 mb-2 text-xs text-forge-text">
+        <div className="flex items-center gap-2">
+          <span>{destinations[placement.target]}</span>
+          {placement.limited && <span className="text-forge-gold">Limitado</span>}
+        </div>
+        <p className="mt-1 text-[11px] leading-snug text-forge-text-dim">{placement.reason}</p>
+        {placement.entry && <p title={placement.entry} className="mt-1 truncate font-mono text-[11px] text-forge-text-dim">{placement.entry}</p>}
+      </div>}
+      {placement?.target === 'blocked' || placement?.target === 'declarative' ? null : safeMode.active ? (
         <div className="flex items-start gap-1.5 py-1 text-[12px] text-amber-200/80">
           <Ban size={12} className="mt-0.5 flex-shrink-0" />
-          <span>Modo seguro: no se ejecuta.</span>
+          <span>Ejecución bloqueada por el modo seguro.</span>
         </div>
       ) : runtime.state === 'active' ? (
         <div className="flex items-start gap-1.5 py-1 text-[12px] text-forge-text-strong">
@@ -66,7 +76,7 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
         <div className="flex items-start gap-1.5 py-1 text-[12px] text-forge-text/60">
           <Activity size={12} className="mt-0.5 flex-shrink-0 text-forge-text/35" />
           <span>
-            Sin activar todavía: se activará cuando ocurra uno de sus activation events.
+            En espera de un evento de activación.
           </span>
         </div>
       )}

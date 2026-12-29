@@ -151,6 +151,7 @@ export interface InstalledExtensionPayload {
   description: string;
   categories: string[];
   activationEvents: string[];
+  placement?: import('./host-placement').HostPlacement;
   extensionKind: string[];
   main: string | null;
   browser: string | null;

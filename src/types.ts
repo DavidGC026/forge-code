@@ -584,6 +584,7 @@ export interface InstalledExtension {
   description: string;
   categories: string[];
   activationEvents: string[];
+  placement?: import('../electron/extensions/domain/host-placement').HostPlacement;
   extensionKind: string[];
   main: string | null;
   browser: string | null;

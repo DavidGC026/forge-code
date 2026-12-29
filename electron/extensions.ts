@@ -38,10 +38,10 @@ import {
   type MarketplaceSearchPayload,
   type WorkspaceTrustStatusPayload,
 } from './extensions/domain/extension-dto';
+import { placeExtension, executable } from './extensions/domain/host-placement';
 import type { InstalledExtensionRecord } from './extensions/domain/extension-manifest';
 import { FORGE_VSCODE_API_VERSION } from './extensions/domain/vscode-engine';
 import {
-  isActivatableUnderTrust,
   isRemoteWorkspaceUri,
   resolveExtensionTrust,
 } from './extensions/domain/workspace-trust';
@@ -169,6 +169,7 @@ function getExtensionsRoot(): string {
 function entryToPayload(
   entry: InstalledExtensionRecord,
   trustState: 'trusted' | 'restricted' = getWorkspaceTrustStatus().state,
+  safeMode = safeModeService.active,
 ): InstalledExtensionPayload {
   const themes = themeReader.read(entry);
   const snippets = snippetReader.read(entry);
@@ -213,6 +214,7 @@ function entryToPayload(
     categories: entry.categories || [],
     activationEvents: effectiveActivationEvents(entry),
     extensionKind: entry.extensionKind || [],
+    placement: placementFor(entry, trustState, safeMode),
     main: entry.main || null,
     browser: entry.browser || null,
     contributes: entry.contributes || [],
@@ -247,9 +249,10 @@ function entryToPayload(
 export function listExtensions(): ExtensionListPayload {
   const cfg = loadConfig();
   const workspaceTrust = getWorkspaceTrustStatus();
+  const safeMode = safeModeService.active;
   return {
     protocolVersion: EXTENSION_IPC_PROTOCOL_VERSION,
-    extensions: extensionRegistry.list().map((entry) => entryToPayload(entry, workspaceTrust.state)),
+    extensions: extensionRegistry.list().map((entry) => entryToPayload(entry, workspaceTrust.state, safeMode)),
     workspaceTrust,
     activeTheme: typeof cfg.activeTheme === 'string' ? cfg.activeTheme : null,
     activeProductIconTheme: typeof cfg.activeProductIconTheme === 'string' ? cfg.activeProductIconTheme : null,
@@ -680,6 +683,13 @@ export function uninstallExtension(id: string): boolean {
 /** Extensions that are enabled AND allowed to activate under current trust.
  *  A blocked extension is not merely hidden in the UI: it never reaches the
  *  host, so no generation can load it by mistake. */
+function placementFor(entry: InstalledExtensionRecord, trust: 'trusted' | 'restricted', safeMode = false) {
+  return placeExtension(entry, {
+    trust, workspace: workspaceProvider(), safeMode,
+    worker: false, remote: false,
+  });
+}
+
 function activatableExtensions(): InstalledExtensionRecord[] {
   // Safe Mode is checked first and at the source: nothing downstream should
   // have to remember it, and no descriptor may reach a generation while it
@@ -688,7 +698,7 @@ function activatableExtensions(): InstalledExtensionRecord[] {
   const trustState = getWorkspaceTrustStatus().state;
   return extensionRegistry
     .list()
-    .filter((entry) => entry.enabled && !!entry.main && isActivatableUnderTrust(entry, trustState));
+    .filter((entry) => executable(placementFor(entry, trustState)));
 }
 
 /** Where per-extension storage lives. Under `userData`, never inside the
