@@ -156,3 +156,23 @@ base64. Cada operación del serializador tiene un plazo de 12 segundos.
 `tests/extensions/notebooks.test.cjs` prueba el circuito de lectura y escritura
 con un archivo binario, una recarga inválida, cambios de confianza, conflictos,
 la identidad de los documentos, el reinicio y el aislamiento entre ventanas.
+
+## M8.6 · Editor de celdas
+
+En el Explorador, un archivo compatible abre el cuaderno predeterminado.
+**Abrir con…** permite elegir otro editor y protege los cambios de la
+pestaña anterior. La cabecera indica el tipo de cuaderno, la cantidad de
+celdas y el estado del guardado. Se puede agregar código o Markdown, mover y
+plegar celdas, retirarlas y recuperar la última eliminación. Se muestra el
+texto fuente del Markdown. Las salidas incorporadas admiten texto, JSON,
+errores y algunas imágenes rasterizadas. El HTML se trata como texto.
+
+Ctrl+S, Guardar todo y el guardado automático utilizan el serializador.
+Las celdas no pasan por el guardado de documentos de texto, el formateador,
+los reemplazos del asistente ni la sincronización de Monaco. Una respuesta
+atrasada del host conserva los cambios más recientes del usuario.
+
+`tests/smoke/notebooks.cjs` comprueba la edición, el reinicio, los eventos de
+selección, la recarga del archivo tras un conflicto y la recuperación de dos
+pestañas. También se verificó la reapertura completa del proceso empaquetado
+con un llavero temporal en Linux.

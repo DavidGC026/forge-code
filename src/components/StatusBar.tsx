@@ -21,7 +21,7 @@ export default function StatusBar() {
   const setAutoSave = useStore((s) => s.setAutoSave);
   const tabSize = useStore((s) => s.tabSize);
   const activeTab = openTabs.find((tab) => tab.id === activeTabId);
-  const isTextFile = activeTab && !activeTab.extension && !activeTab.webview && !activeTab.imageDataUrl && !activeTab.gitDiff;
+  const isTextFile = activeTab && !activeTab.extension && !activeTab.notebook && !activeTab.webview && !activeTab.imageDataUrl && !activeTab.gitDiff;
   const errorCount = problems.filter((problem) => problem.severity === 1).length;
   const warningCount = problems.filter((problem) => problem.severity === 2).length;
   const buttonClass = 'inline-flex h-full shrink-0 items-center gap-1.5 px-2 hover:bg-white/[0.06] hover:text-forge-text-strong transition-colors';

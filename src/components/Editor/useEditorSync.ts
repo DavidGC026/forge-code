@@ -33,7 +33,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
    *  the service, so calling it liberally is fine. */
   const publishEditorLayout = useCallback(() => {
     const tabs = openTabsRef.current.filter(
-      (tab) => !tab.imageDataUrl && !tab.extension && !tab.webview && !tab.gitDiff && tab.path,
+      (tab) => !tab.imageDataUrl && !tab.extension && !tab.notebook && !tab.webview && !tab.gitDiff && tab.path,
     );
     const active = tabs.find((tab) => tab.id === activeTabIdRef.current);
     editorSyncService.publish(
@@ -47,14 +47,14 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
   // language LSP doesn't care about (e.g. markdown, json, images) are
   // skipped.
   useEffect(() => {
-    const currentPaths = new Set(openTabs.filter(t => !t.gitDiff && !t.imageDataUrl && !t.extension && !t.webview).map(t => t.path));
+    const currentPaths = new Set(openTabs.filter(t => !t.gitDiff && !t.imageDataUrl && !t.extension && !t.notebook && !t.webview).map(t => t.path));
     const previouslyOpened = openedTabPathsRef.current;
 
     // didOpen for newly opened tabs.
     for (const tab of openTabs) {
       if (previouslyOpened.has(tab.path)) continue;
       // Image and extension-detail tabs are never sent to the language server.
-      if (tab.imageDataUrl || tab.webview || tab.extension || tab.gitDiff) continue;
+      if (tab.imageDataUrl || tab.notebook || tab.webview || tab.extension || tab.gitDiff) continue;
       if (!getLspLanguageId(tab.path)) continue;
       lspClient.openDocument(tab.path, tab.content);
       previouslyOpened.add(tab.path);
@@ -73,7 +73,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     // One reconciliation call covers both new and closed tabs.
     const languages = documentSyncService.syncOpenDocuments(
       openTabs
-        .filter((tab) => !tab.imageDataUrl && !tab.extension && !tab.webview && !tab.gitDiff && tab.path)
+        .filter((tab) => !tab.imageDataUrl && !tab.extension && !tab.notebook && !tab.webview && !tab.gitDiff && tab.path)
         .map((tab) => ({
           path: tab.path,
           language: tab.language,
@@ -110,7 +110,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
         const model = editorInstance?.getModel();
         const state = useStore.getState();
         const tab = state.openTabs.find((entry) => entry.path === request.uri);
-        if (!tab || tab.content !== request.expected || state.agentStreamingPaths.has(tab.path)) {
+        if (!tab || tab.notebook || tab.content !== request.expected || state.agentStreamingPaths.has(tab.path)) {
           api.respondApplyEdits(request.id, false);
           return;
         }
@@ -173,7 +173,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     const subscription = api.onSaveDocument(({ id, uri, expected }) => {
       const state = useStore.getState();
       const tab = state.openTabs.find(item => item.path === uri);
-      if (!tab || tab.content !== expected || state.agentStreamingPaths.has(uri)) {
+      if (!tab || tab.notebook || tab.content !== expected || state.agentStreamingPaths.has(uri)) {
         api.respondSaveDocument(id, false);
         return;
       }

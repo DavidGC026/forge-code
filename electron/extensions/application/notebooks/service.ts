@@ -238,6 +238,10 @@ export class NotebookService {
           if (fromHost && query.content !== model.content) return failure('El documento cambió.');
           await this.documents.edit(book, query.content);
           if (query.action === 'save') return this.documents.save(book, current, query.overwrite, fromHost);
+          if (typeof query.editId === 'string' && /^[a-z0-9-]{1,64}$/.test(query.editId)) {
+            model.editId = query.editId;
+            this.changed(book);
+          }
           break;
         case 'reload': await this.documents.reload(book, query.conflict); break;
         case 'select': await this.documents.select(book, query.index, book.visible); break;

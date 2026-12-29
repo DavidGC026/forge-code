@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Blocks, ChevronRight, Command, FileCode2, GitBranch, Globe, Pin, Save, TerminalSquare, X } from 'lucide-react';
+import { NotebookText, Blocks, ChevronRight, Command, FileCode2, GitBranch, Globe, Pin, Save, TerminalSquare, X } from 'lucide-react';
 import { useStore } from '../../store';
 import { ResourceIcon } from '../Extensions/ResourceIcon';
 import { EditorActions } from '../Extensions/ActionsMenu';
@@ -16,7 +16,7 @@ export function EditorToolbar() {
   const problems = useStore((s) => s.problems);
 
   const activeTab = openTabs.find((t) => t.id === activeTabId);
-  if (!activeTab || activeTab.gitDiff || activeTab.extension || activeTab.webview || activeTab.custom) return null;
+  if (!activeTab || activeTab.gitDiff || activeTab.extension || activeTab.notebook || activeTab.webview || activeTab.custom) return null;
 
   const rel = relativizePath(workspacePath, activeTab.path);
   const crumbs = rel.split('/').filter(Boolean);
@@ -228,7 +228,8 @@ export function TabBar() {
             {tab.isUnsaved && !tab.gitDiff && (
               <div className="w-[7px] h-[7px] rounded-full bg-forge-text/70 flex-shrink-0" />
             )}
-            {!tab.extension && !tab.webview && !tab.gitDiff && <ResourceIcon name={tab.name} language={tab.language}
+            {tab.notebook && <NotebookText size={13} className="shrink-0 text-forge-gold" />}
+            {!tab.notebook && !tab.extension && !tab.webview && !tab.gitDiff && <ResourceIcon name={tab.name} language={tab.language}
               parent={tab.path.split(/[\\/]/).slice(-2, -1)[0]} />}
             {tab.gitDiff && (
               <GitBranch size={12} className="text-forge-accent flex-shrink-0" />

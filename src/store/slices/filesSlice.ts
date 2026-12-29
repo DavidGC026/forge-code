@@ -75,6 +75,9 @@ export const createFilesSlice: Slice<FilesSlice> = (set, get) => ({
 
   renameItem: async (oldPath: string, newName: string) => {
     const newPath = joinPath(dirname(oldPath), newName);
+    const notebooks = get().openTabs.filter(tab => tab.notebook &&
+      (tab.path === oldPath || tab.path.startsWith(oldPath + '/') || tab.path.startsWith(oldPath + '\\')));
+    for (const tab of notebooks) if (!await get().closeTab(tab.id)) return;
     try {
       await window.electronAPI.renameItem(oldPath, newPath);
       set((state) => {

@@ -198,6 +198,7 @@ export const createAiSlice: Slice<AiSlice> = (set, get) => ({
     const language = getLanguageFromPath(fullPath);
     const existing = openTabs.find((t) => t.path === fullPath);
 
+    if (existing?.notebook) return null;
     if (existing) {
       // Reset content to '' so the streaming write feels like "typing into"
       // an empty buffer rather than appending after the old contents.
@@ -253,7 +254,7 @@ export const createAiSlice: Slice<AiSlice> = (set, get) => ({
     if (!chunk) return;
     set((state) => ({
       openTabs: state.openTabs.map((t) =>
-        t.id === fullPath || t.path === fullPath
+        !t.notebook && (t.id === fullPath || t.path === fullPath)
           ? { ...t, content: t.content + chunk, isUnsaved: true }
           : t,
       ),
@@ -261,7 +262,7 @@ export const createAiSlice: Slice<AiSlice> = (set, get) => ({
   },
 
   agentStreamFinalizeTab: async (fullPath) => {
-    const tab = get().openTabs.find((t) => t.id === fullPath || t.path === fullPath);
+    const tab = get().openTabs.find((t) => !t.notebook && (t.id === fullPath || t.path === fullPath));
     if (!tab) {
       console.warn('[forge] agentStreamFinalizeTab: no tab matches', fullPath);
       // Still clear the streaming flag for this path so a future open of

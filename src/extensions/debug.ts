@@ -58,7 +58,7 @@ export function toggleBreakpoint(file?: string, line?: number) {
   const state = useStore.getState();
   const tab = state.openTabs.find(item => item.id === state.activeTabId);
   const path = file || tab?.path;
-  if (!path || !get().view.available || (!file && (tab?.gitDiff || tab?.extension || tab?.webview || tab?.imageDataUrl))) return;
+  if (!path || !get().view.available || (!file && (tab?.gitDiff || tab?.extension || tab?.notebook || tab?.webview || tab?.imageDataUrl))) return;
   return debugRequest({ action: 'toggle', path, line: line ?? state.cursorPosition.line });
 }
 

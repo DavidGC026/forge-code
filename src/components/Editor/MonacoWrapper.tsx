@@ -1,3 +1,4 @@
+import NotebookEditor from './notebook/NotebookEditor';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Editor, { type OnMount, type BeforeMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
@@ -254,7 +255,7 @@ export default function MonacoWrapper() {
   }, [activeTab, mounted, pendingEditorReveal, clearPendingEditorReveal]);
 
   useEffect(() => {
-    if (!activeTab || activeTab.imageDataUrl || activeTab.webview) {
+    if (!activeTab || activeTab.imageDataUrl || activeTab.notebook || activeTab.webview) {
       window.electronAPI?.claudeIde?.updateSelection(null);
     }
   }, [activeTab]);
@@ -298,6 +299,7 @@ export default function MonacoWrapper() {
 
   if (!activeTab) return <WelcomeScreen />;
 
+  if (activeTab.notebook) return <NotebookEditor key={activeTab.id} tab={activeTab} model={activeTab.notebook} />;
   if (activeTab.custom) return <WebviewSurface key={activeTab.custom.key} panel={activeTab.custom} textTab={activeTab} />;
   if (activeTab.webview) return <WebviewSurface key={activeTab.id} panel={activeTab.webview} />;
 

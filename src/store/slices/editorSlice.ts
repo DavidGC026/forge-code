@@ -87,14 +87,28 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     const makeFrontmost = options?.makeFrontmost !== false;
 
     if (options?.chooseEditor || (!options && !existingTab && workspacePath)) {
-      const outcome = await openWith(resolvedPath, !!options?.chooseEditor, () => get().workspacePath === workspacePath);
+      const outcome = await openWith(resolvedPath, !!options?.chooseEditor,
+        () => get().workspacePath === workspacePath, async choice => {
+          const target = get().openTabs.find(t => t.path === resolvedPath && !t.gitDiff && !t.extension && !t.webview);
+          if (!target) return true;
+          const book = choice !== 'builtin' && choice.notebook ? choice : null;
+          if (!target.notebook && !book) return true;
+          if (book && target.notebook?.type === book.viewType && target.notebook.owner === book.owner) return true;
+          return get().closeTab(target.id);
+        });
       if (outcome === 'opened') {
         set({ selectedPath: resolvedPath, selectedKind: 'file' });
         return { success: true, filePath: resolvedPath };
       }
+      if (typeof outcome === 'object') set({ saveError: outcome.error });
       if (outcome === 'failed') set({ saveError: 'No se pudo abrir la vista. Elige otro editor con «Abrir con…».' });
       if (outcome !== 'builtin') return { success: false, filePath: resolvedPath };
       existingTab = get().openTabs.find(t => !t.gitDiff && !t.extension && !t.webview && t.path === resolvedPath);
+    }
+    if (existingTab?.notebook) {
+      if (options?.asText) return { success: false, filePath: resolvedPath };
+      if (makeFrontmost) get().setActiveTab(existingTab.id);
+      return { success: true, filePath: resolvedPath };
     }
     if (options?.asText && existingTab?.imageDataUrl) return { success: false, filePath: resolvedPath };
 

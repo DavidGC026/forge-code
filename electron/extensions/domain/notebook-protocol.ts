@@ -4,12 +4,12 @@ export type BookChoice = EditorChoice & { notebook: true };
 export type BookModel = {
   key: number; owner: string; file: string; type: string; label: string;
   content: string; saved: string; dirty: boolean; online: boolean;
-  revision: number; reveal: number; selected: number; transientOutputs: boolean;
+  revision: number; reveal: number; selected: number; transientOutputs: boolean; editId?: string;
 };
 export type NotebookSnapshot = { revision: number; books: BookModel[] };
 export type BookOpen = { owner: string; type: string; file: string; preserve?: boolean };
 export type BookRequest = { key: number } & (
-  | { action: 'edit'; content: string }
+  | { action: 'edit'; content: string; editId?: string }
   | { action: 'save'; content: string; overwrite?: number }
   | { action: 'reload'; conflict: number }
   | { action: 'show' | 'hide' | 'close' }

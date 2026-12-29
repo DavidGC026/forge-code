@@ -1,4 +1,4 @@
-import { Blocks, FileText } from 'lucide-react';
+import { NotebookText, Blocks, FileText } from 'lucide-react';
 import { useOpenWith } from '../../extensions/openWith';
 import { isImageFile } from '../../types';
 import Modal from '../ui/Modal';
@@ -19,8 +19,9 @@ export default function OpenWithDialog() {
           {isImageFile(file) ? 'Visor de imágenes' : 'Editor de texto'}
         </button>
         {editors.map(editor => (
-          <button type="button" className={row} key={editor.owner + '/' + editor.viewType} onClick={() => choose(editor)}>
-            <Blocks size={16} className="shrink-0 text-forge-accent" />
+          <button type="button" className={row} key={[editor.notebook, editor.owner, editor.viewType].join('/')} onClick={() => choose(editor)}>
+            {editor.notebook ? <NotebookText size={16} className="shrink-0 text-forge-gold" /> :
+              <Blocks size={16} className="shrink-0 text-forge-accent" />}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate">{editor.displayName}</span>
               <span className="truncate text-xs text-forge-text-dim">{editor.owner}</span>

@@ -60,7 +60,7 @@ function withCategory(label: string, category: string, rest: Omit<Command, 'labe
 
 export function buildCommands(ctx: CommandBuildContext): Command[] {
   const { close, workspacePath, gitChanges, gitIsRepo } = ctx;
-  const activeTab = ctx.activeTab?.webview || ctx.activeTab?.extension ? undefined : ctx.activeTab;
+  const activeTab = ctx.activeTab?.notebook || ctx.activeTab?.webview || ctx.activeTab?.extension ? undefined : ctx.activeTab;
   const wrap = (fn: () => void) => () => { fn(); close(); };
 
   const commands: Command[] = [

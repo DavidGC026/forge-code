@@ -48,7 +48,7 @@ export function watchWebviews() {
     let reveal = 0;
     for (const tab of state.openTabs) {
       if (!tab.webview) {
-        const next = !tab.imageDataUrl && !tab.gitDiff && !tab.extension ? text.get(tab.path) : undefined;
+        const next = !tab.notebook && !tab.imageDataUrl && !tab.gitDiff && !tab.extension ? text.get(tab.path) : undefined;
         if (next) {
           if (!activeTabId || (!next.preserve && next.reveal > (tab.custom?.reveal ?? 0) && next.reveal > reveal)) {
             activeTabId = tab.id;

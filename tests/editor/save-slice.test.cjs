@@ -31,7 +31,7 @@ function setup(saveDocument = async () => ({saved: true})) {
   const update = (id,content) => store.setState(s=>({
     openTabs:s.openTabs.map(t=>t.id===id?{...t,content,isUnsaved:true}:t),
   }));
-  return { state:store.getState, calls, events, timers, update };
+  return { state:store.getState, calls, events, timers, update, win, store };
 }
 const tick = () => new Promise(r=>setImmediate(r));
 
@@ -106,4 +106,45 @@ test('extension saves skip stale buffers and never approve conflicts implicitly'
   assert.equal(state().savePrompt,null);
   assert.equal(state().openTabs[1].content,'user changed it');
   assert.equal(state().openTabs[1].isUnsaved,true);
+});
+
+test('el guardado de cuadernos nunca escribe el JSON de la pestaña por la ruta de texto', async () => {
+  const {state, calls, events, win, store, update}=setup();
+  const requests=[];
+  const {promise,resolve}=Promise.withResolvers();
+  const tab={...state().openTabs[0],notebook:{key:45},content:'celdas'};
+  store.setState({openTabs:[tab],formatOnSave:true,formatActiveDocument:assert.fail});
+  win.electronAPI.ext={notebooks:{request:async query=>{requests.push(query);return promise;}}};
+  const saving=state().saveFile('a');
+  await tick();
+  update('a','más reciente');
+  resolve({ok:true,content:'celdas'});
+  assert.equal(await saving,false);
+  assert.equal(state().openTabs[0].savedContent,'celdas');
+  assert.equal(state().openTabs[0].isUnsaved,true);
+  assert.equal(state().openTabs[0].content,'más reciente');
+  assert.deepEqual(requests,[{key:45,action:'save',content:'celdas',overwrite:undefined}]);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(events,[]);
+});
+
+test('un conflicto de cuaderno requiere una decisión y el guardado automático no lo pisa', async () => {
+  const {state, calls, events, win, store}=setup();
+  store.setState({openTabs:[{...state().openTabs[0],notebook:{key:3}}]});
+  const requests=[];
+  win.electronAPI.ext={notebooks:{request:async query=>{
+    requests.push(query);
+    return query.action==='reload'?{ok:true,content:'externo'}:{ok:false,error:'Conflicto',conflict:7};
+  }}};
+  assert.equal(await state().saveFile('a',true),false);
+  assert.equal(state().savePrompt,null);
+  const manual=state().saveFile('a');
+  await tick();
+  state().savePrompt.respond('reload');
+  assert.equal(await manual,false);
+  assert.deepEqual(requests[2],{key:3,action:'reload',conflict:7});
+  assert.equal(state().openTabs[0].content,'externo');
+  assert.equal(state().openTabs[0].isUnsaved,false);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(events,[]);
 });

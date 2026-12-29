@@ -7,6 +7,7 @@ import { productIcons } from './extensions/productIcons';
 import { editorMarks } from './extensions/editorMarks';
 import { watchDebug } from './extensions/debug';
 import OpenWithDialog from './components/Editor/OpenWithDialog';
+import { watchNotebooks } from './extensions/notebooks';
 import { watchWebviews } from './extensions/webviews';
 import { watchTerminals } from './extensions/terminals';
 import { watchTrees } from './extensions/treeCatalog';
@@ -81,7 +82,7 @@ function buildClaudeEditorState(): ClaudeIdeEditorState {
     workspacePath: state.workspacePath,
     workspaceName: state.workspaceName,
     openEditors: state.openTabs
-      .filter((tab) => !tab.imageDataUrl && !tab.extension && !tab.webview && !tab.gitDiff)
+      .filter((tab) => !tab.imageDataUrl && !tab.extension && !tab.notebook && !tab.webview && !tab.gitDiff)
       .map((tab) => ({
         uri: toFileUri(tab.path),
         filePath: tab.path,
@@ -359,6 +360,7 @@ export default function App() {
   useEffect(() => editorMarks.theme(activeExtensions, colorTheme), [activeExtensions, colorTheme]);
   useEffect(watchTerminals, []);
   useEffect(watchWebviews, []);
+  useEffect(watchNotebooks, []);
   useEffect(watchDebug, []);
   useEffect(() => watchTrees(panel => {
     useStore.setState({ activeSidebarPanel: panel, sidebarVisible: true });

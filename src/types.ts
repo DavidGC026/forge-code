@@ -42,6 +42,7 @@ export interface Tab {
   /** When set, the tab renders a marketplace extension-detail page (icon,
    *  stats, README, contributions) instead of a Monaco text editor. */
   extension?: MarketplaceExtension;
+  notebook?: import('../electron/extensions/domain/notebook-protocol').BookModel;
   custom?: import('../electron/extensions/domain/webviews').WebPanel;
   webview?: import('../electron/extensions/domain/webviews').WebPanel;
 }

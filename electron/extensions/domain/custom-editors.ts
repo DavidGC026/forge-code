@@ -5,7 +5,7 @@ export type CustomEditorDeclaration = {
   viewType: string; displayName: string; selector: { filenamePattern: string }[];
   priority: 'default' | 'option';
 };
-export type EditorChoice = Pick<CustomEditorDeclaration, 'viewType' | 'displayName' | 'priority'> & { owner: string };
+export type EditorChoice = Pick<CustomEditorDeclaration, 'viewType' | 'displayName' | 'priority'> & { owner: string; notebook?: boolean };
 export type EditorMode = 'text' | 'readonly';
 export type EditorPresentation = { file: string; mode: EditorMode; displayName: string };
 export type OpenWith = { type: string; file: string; preserve?: boolean };

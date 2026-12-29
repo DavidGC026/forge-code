@@ -54,6 +54,7 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
         return { ...entry, content, savedContent: disk, isUnsaved: content !== disk };
       }),
     }));
+    if (tab.notebook) return find(tab.id)?.isUnsaved === false;
     // An SSH round trip can outlive a keystroke. Tell the host what reached
     // disk, then restore the newer dirty snapshot in the correct order.
     if (!reload) documentSyncService.save(tab.path, disk);
@@ -64,18 +65,40 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
     return !!current && !current.isUnsaved;
   }
 
+  async function saveNotebook(tab: Tab, prompt: boolean) {
+    const key = tab.notebook!.key;
+    const api = window.electronAPI.ext.notebooks;
+    const save = (overwrite?: number) => api.request({ action: 'save', key, content: tab.content, overwrite });
+    const result = await save();
+    if (result.ok) return complete(tab, result.content ?? tab.content);
+    if (!result.conflict || !prompt || get().savePrompt) throw new Error(result.error);
+    const choice = await ask({ kind: 'conflict', files: [tab.path], missing: result.missing });
+    if (find(tab.id)?.content !== tab.content) return false;
+    if (choice === 'reload' && !result.missing) {
+      const loaded = await api.request({ key, action: 'reload', conflict: result.conflict });
+      if (!loaded.ok) throw new Error(loaded.error);
+      if (loaded.content && find(tab.id)?.content === tab.content) complete(tab, loaded.content, true);
+      return false;
+    }
+    if (choice !== 'overwrite') return false;
+    const retry = await save(result.conflict);
+    if (!retry.ok) throw new Error(retry.error);
+    return complete(tab, retry.content ?? tab.content);
+  }
+
   async function write(id: string, automatic: boolean, expected?: string) {
     const state = get();
     const before = find(id);
     if (!before || !editable(before) || state.agentStreamingPaths.has(before.path)) return false;
     if (expected !== undefined && before.content !== expected) return false;
     if (automatic && (!state.autoSave || !before.isUnsaved)) return !before.isUnsaved;
-    if (!before.custom && state.formatOnSave && id === state.activeTabId) {
+    if (!before.notebook && !before.custom && state.formatOnSave && id === state.activeTabId) {
       try { await state.formatActiveDocument?.(); } catch { /* best-effort formatting */ }
     }
     const tab = find(id);
     if (!tab || tab.path !== before.path || get().agentStreamingPaths.has(tab.path)) return false;
     try {
+      if (tab.notebook) return await saveNotebook(tab, !automatic && expected === undefined);
       const result = await window.electronAPI.saveDocument(tab.path, tab.content, tab.savedContent);
       if (result.saved) return complete(tab, tab.content);
       if (automatic || expected !== undefined || get().savePrompt) {
