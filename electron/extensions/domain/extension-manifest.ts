@@ -192,6 +192,7 @@ export interface NormalizedExtensionManifest {
   taskDefinitions?: import('./tasks').TaskDeclaration[];
   problemPatterns?: import('./problem-matchers').NamedPattern[];
   problemMatchers?: import('./problem-matchers').NamedMatcher[];
+  debuggers?: import('./debug').DebuggerContribution[];
   authentication?: import('./authentication').AuthProvider[];
   viewsContainers?: import('./view-manifest').ViewContainer[];
   /** Where the extension declares it is willing to run (`capabilities`). */

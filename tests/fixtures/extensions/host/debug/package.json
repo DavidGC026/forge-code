@@ -1,0 +1,27 @@
+{
+  "name": "debug",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "displayName": "Forge · Depuración de ensayo",
+  "main": "./extension.js",
+  "engines": { "vscode": "^1.85.0" },
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "contributes": {
+    "debuggers": [{
+      "type": "forge-ensayo",
+      "label": "Ensayo",
+      "languages": ["plaintext"],
+      "program": "./adapter.cjs",
+      "runtime": "node",
+      "initialConfigurations": [{
+        "type": "forge-ensayo", "request": "launch", "name": "Proceso Node",
+        "program": "${workspaceFolder}/tareas.txt", "external": true, "stopOnEntry": true
+      }]
+    }],
+    "commands": [
+      { "command": "fixture.debug.stats", "title": "Estado de la depuración" },
+      { "command": "fixture.debug.direct", "title": "Iniciar depuración de ensayo" },
+      { "command": "fixture.debug.end", "title": "Detener depuración de ensayo" }
+    ]
+  }
+}

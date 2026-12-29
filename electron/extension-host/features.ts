@@ -1,3 +1,5 @@
+import { HostDebug, type DebugContext } from './debug/host';
+import type { HostDebugRequest } from '../extensions/domain/debug';
 import { HostTesting } from './testing';
 import type { TestRequest } from '../extensions/domain/testing';
 import { HostTasks } from './tasks';
@@ -17,10 +19,12 @@ export class HostFeatures {
   private scm: HostScm;
   readonly uris: HostUriHandlers;
   readonly terminals: HostTerminals;
+  private debug: HostDebug;
   private testing: HostTesting;
   private tasks: HostTasks;
-  constructor(ports: FeaturePorts, trusted: boolean, workspace: string | null = null) {
+  constructor(ports: FeaturePorts, trusted: boolean, workspace: string | null = null, context?: DebugContext) {
     this.terminals = new HostTerminals(ports, trusted);
+    this.debug = new HostDebug(ports, trusted ? workspace : null, context);
     this.testing = new HostTesting(ports, trusted && !!workspace);
     this.tasks = new HostTasks(ports, this.terminals, trusted ? workspace : null);
     this.auth = new HostAuthentication(ports);
@@ -29,10 +33,14 @@ export class HostFeatures {
   }
 
   api(owner: string) {
-    return { tests: this.testing.api(owner), tasks: this.tasks.api(owner), scm: this.scm.api(owner), authentication: this.auth.api(owner) };
+    return {
+      tests: this.testing.api(owner), tasks: this.tasks.api(owner), debug: this.debug.api(owner),
+      scm: this.scm.api(owner), authentication: this.auth.api(owner),
+    };
   }
 
   accept(owner: string, event: { name: string; payload: unknown }) {
+    if (event?.name === 'debug') return this.debug.accept(owner, event.payload as HostDebugRequest);
     if (event?.name === 'tests') return this.testing.accept(owner, event.payload as TestRequest);
     if (event?.name === 'tasks') return this.tasks.accept(owner, event.payload as HostTaskRequest);
     if (event?.name === 'terminal') return this.terminals.accept(owner, event.payload as TerminalEvent);
@@ -43,6 +51,7 @@ export class HostFeatures {
   }
 
   release(owner?: string) {
+    this.debug.release(owner);
     this.testing.release(owner);
     this.tasks.release(owner);
     this.terminals.release(owner);

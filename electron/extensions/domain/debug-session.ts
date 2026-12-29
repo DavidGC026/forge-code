@@ -33,3 +33,23 @@ export function readValues(data: unknown): DebugValue[] {
     ref: debugNumber(row?.ref) ? row.ref : 0,
   }));
 }
+
+export function readDebugState(input: DebugState): DebugState | null {
+  if (!debugNumber(input?.sequence) || !['starting', 'running', 'paused', 'stopping'].includes(input.phase) ||
+    !Array.isArray(input.threads) || !Array.isArray(input.frames) || !Array.isArray(input.scopes)) return null;
+  const threads = input.threads.slice(0, debugLimits.threads).filter(entry => debugNumber(entry?.id))
+    .map(entry => ({ id: entry.id, name: debugText(entry.name) }));
+  const frames = input.frames.slice(0, debugLimits.frames).filter(entry => debugNumber(entry?.id))
+    .map(entry => ({ id: entry.id, name: debugText(entry.name), line: debugLine(entry.line),
+      column: debugLine(entry.column), location: !!entry.location, source: debugText(entry.source) }));
+  const scopes = input.scopes.slice(0, debugLimits.scopes).map(scope => ({
+    ref: debugNumber(scope?.ref) ? scope.ref : 0, name: debugText(scope?.name),
+    values: readValues(scope?.values),
+  }));
+  return {
+    phase: input.phase, reason: debugText(input.reason), sequence: input.sequence, threads,
+    thread: threads.find(item => item.id === input.thread)?.id,
+    frames, frame: frames.find(item => item.id === input.frame)?.id, scopes,
+    canStepBack: input.canStepBack === true, canRestart: input.canRestart === true,
+  };
+}

@@ -162,7 +162,10 @@ export class ExtensionRuntime {
       execute: (command, args) => this.commands.execute(command, args),
       owns: (owner, command) => this.commands.ownedBy(owner).includes(command),
       warn: (owner, text) => options.log('warn', text, owner),
-    }, options.trusted === true, options.workspacePath);
+    }, options.trusted === true, options.workspacePath, {
+      descriptor: owner => this.loaded.get(owner)?.descriptor,
+      file: () => this.editors.activeTextEditor?.document.fileName,
+    });
     this.trees = new HostTrees({
       reveal: async (owner, event) => options.request?.('window.revealTree', event, owner),
       send: async (owner, change) => options.request?.('window.tree', change, owner),

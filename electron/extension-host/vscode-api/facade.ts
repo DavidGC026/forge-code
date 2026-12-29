@@ -34,6 +34,7 @@ import * as LanguageTypes from './language-types';
 import * as NotebookTypes from './notebook-types';
 import * as SemanticTypes from './semantic-types';
 import * as Symbols from './symbol-types';
+import * as DebugTypes from './debug-types';
 import * as TestTypes from './test-types';
 import * as Tasks from './task-types';
 import * as Actions from './action-types';
@@ -110,6 +111,7 @@ export function createVscodeApi(options: VscodeFacadeOptions): Record<string, un
     ...Actions,
     ...Tasks,
     ...TestTypes,
+    ...DebugTypes,
   };
 
   for (const namespace of VSCODE_NAMESPACES) {

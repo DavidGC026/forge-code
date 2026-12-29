@@ -1,0 +1,241 @@
+import path from 'path';
+import { randomUUID } from 'crypto';
+import type { ExtensionHostDescriptor } from '../../extensions/domain/rpc-protocol';
+import { debugLimits, type DebugPoint } from '../../extensions/domain/debug-session';
+import type { Configuration, DebugUpdate, HostDebugRequest } from '../../extensions/domain/debug';
+import { asExtension } from '../owner';
+import type { FeaturePorts } from '../feature-ports';
+import { EventEmitter, Range, Uri } from '../vscode-api/primitives';
+import { Breakpoint, SourceBreakpoint, type Message } from '../vscode-api/debug-types';
+import { Location } from '../vscode-api/diagnostics';
+import { DapSession } from './session';
+import { DebugConfigurations, type DebugSessionApi } from './configurations';
+
+export type DebugContext = {
+  descriptor(owner: string): ExtensionHostDescriptor | undefined;
+  file(): string | undefined;
+};
+type Active = { handle: number; session: DebugSessionApi; wire?: DapSession; started: boolean };
+type BreakChanges = { added: Breakpoint[]; removed: Breakpoint[]; changed: Breakpoint[] };
+type CustomEvent = { session: DebugSessionApi; event: string; body: Message };
+
+function limited<T>(request: Promise<T>) {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('El depurador no respondió a tiempo.')), 12000);
+  });
+  return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
+}
+
+class OwnerDebug {
+  private configs: DebugConfigurations;
+  private started = new EventEmitter<DebugSessionApi>();
+  private terminated = new EventEmitter<DebugSessionApi>();
+  private focus = new EventEmitter<DebugSessionApi | undefined>();
+  private custom = new EventEmitter<CustomEvent>();
+  private changed = new EventEmitter<BreakChanges>();
+  private active?: Active;
+  private pending = false;
+  private disposed = false;
+  private output = '';
+  private user: DebugPoint[] = [];
+  private mirror: SourceBreakpoint[] = [];
+  private items: Breakpoint[] = [];
+  private timer?: ReturnType<typeof setTimeout>;
+
+  constructor(private owner: string, private ports: FeaturePorts, private workspace: string | null,
+    context: DebugContext | undefined, private next: () => number) {
+    const descriptor = context?.descriptor(owner);
+    this.configs = new DebugConfigurations(descriptor?.debuggers ?? [], descriptor?.dir ?? '', workspace ?? '',
+      () => context?.file(), available => this.notify({ kind: 'providers', available }));
+  }
+
+  private send(change: DebugUpdate) { return this.ports.send(this.owner, 'debug', change); }
+  private notify(change: DebugUpdate) {
+    if (this.workspace && (!this.disposed || change.kind === 'end'))
+      void this.send(change).catch(() => this.ports.warn(this.owner, 'No se pudo actualizar la depuración.'));
+  }
+
+  api() {
+    const debug = this;
+    return {
+      ...this.configs.api(),
+      get activeDebugSession() { return debug.active?.session; },
+      get breakpoints() { return [...debug.items, ...debug.mirror]; },
+      activeDebugConsole: {
+        append: (value: string) => this.append(value),
+        appendLine: (value: string) => this.append(value + '\n'),
+      },
+      onDidStartDebugSession: this.started.event, onDidTerminateDebugSession: this.terminated.event,
+      onDidChangeActiveDebugSession: this.focus.event, onDidReceiveDebugSessionCustomEvent: this.custom.event,
+      onDidChangeBreakpoints: this.changed.event,
+      startDebugging: (_folder: unknown, config: string | Configuration, options?: { noDebug?: boolean }) =>
+        this.start(config, options?.noDebug === true),
+      stopDebugging: async (session?: DebugSessionApi) => {
+        if (this.active && (!session || session.id === this.active.session.id)) await this.stop(this.active);
+      },
+      asDebugSourceUri: (source: { path?: string }) => {
+        if (!source?.path || !this.workspace) throw new Error('El origen no es un archivo local.');
+        return Uri.file(path.resolve(this.workspace, source.path));
+      },
+      addBreakpoints: (items: Breakpoint[]) => this.update(items, true),
+      removeBreakpoints: (items: Breakpoint[]) => this.update(items, false),
+    };
+  }
+
+  private update(items: Breakpoint[], add: boolean) {
+    if (this.disposed || !this.workspace || !Array.isArray(items)) return;
+    const changed: Breakpoint[] = [];
+    for (const item of items.slice(0, debugLimits.points)) {
+      if (!(item instanceof Breakpoint)) continue;
+      const index = this.items.indexOf(item);
+      if (add && index < 0 && this.items.length < debugLimits.points) { this.items.push(item); changed.push(item); }
+      if (!add && index >= 0) { this.items.splice(index, 1); changed.push(item); }
+    }
+    if (!changed.length) return;
+    this.changed.fire({ added: add ? changed : [], removed: add ? [] : changed, changed: [] });
+    void this.active?.wire?.sync().catch(() => this.append('No se pudieron aplicar los puntos de interrupción.\n'));
+  }
+  private setPoints(points: DebugPoint[]) {
+    const old = this.mirror;
+    const next = points.map(point => old.find(item =>
+      item.location.uri.fsPath === point.path && item.location.range.start.line === point.line - 1) ??
+      new SourceBreakpoint(new Location(Uri.file(point.path), new Range(point.line - 1, 0, point.line - 1, 0))));
+    this.user = points;
+    this.mirror = next;
+    const added = next.filter(item => !old.includes(item));
+    const removed = old.filter(item => !next.includes(item));
+    if (added.length || removed.length) this.changed.fire({ added, removed, changed: [] });
+  }
+
+  private append(text: string) {
+    if (!this.active || typeof text !== 'string') return;
+    this.output = (this.output + text.slice(-debugLimits.output)).slice(-debugLimits.output);
+    this.schedule();
+  }
+  private schedule() {
+    if (this.timer || this.disposed) return;
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      const entry = this.active;
+      if (!entry?.wire) return;
+      this.notify({ kind: 'state', session: entry.handle, state: entry.wire.snapshot(),
+        output: this.output, verified: entry.wire.breakpoints.snapshot() });
+    }, 20);
+    this.timer.unref?.();
+  }
+  private finish(entry: Active, error?: Error) {
+    if (this.active !== entry) return;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.active = undefined;
+    this.setPoints([]);
+    this.notify({ kind: 'end', session: entry.handle, output: this.output,
+      error: error && 'No se pudo completar la sesión de depuración.' });
+    if (entry.started) {
+      this.terminated.fire(entry.session);
+      this.focus.fire(undefined);
+    }
+  }
+  private async stop(entry: Active) {
+    if (entry.wire) await entry.wire.stop();
+    else this.finish(entry);
+  }
+
+  private async start(input: string | number | Configuration, noDebug = false) {
+    if (!this.workspace || this.disposed) throw new Error('La depuración requiere una carpeta local de confianza.');
+    if (this.pending || this.active) return false;
+    this.pending = true;
+    try {
+      const configuration = await limited(this.configs.resolve(input));
+      if (!configuration || this.disposed) return false;
+      if (configuration.preLaunchTask || configuration.postDebugTask)
+        throw new Error('La configuración tiene tareas previas o posteriores que aún no se pueden coordinar.');
+      if (noDebug) configuration.noDebug = true;
+      const { type, name } = configuration;
+      const handle = this.next();
+      const response = await this.send({ kind: 'reserve', name, type, session: handle }) as { points?: DebugPoint[] };
+      if (!Array.isArray(response?.points)) return false;
+      if (this.disposed) { this.notify({ kind: 'end', session: handle, output: '' }); return false; }
+      this.setPoints(response.points);
+      this.output = '';
+      const session: DebugSessionApi = {
+        type, name, id: randomUUID(), configuration, workspaceFolder: this.configs.folder,
+        customRequest: async (command, args) => {
+          if (!entry.wire || this.active !== entry) throw new Error('Sesión inactiva.');
+          return entry.wire.custom(command, args);
+        },
+        getDebugProtocolBreakpoint: async point => entry.wire?.breakpoints.get(point),
+      };
+      const entry: Active = { session, handle, started: false };
+      this.active = entry;
+      try {
+        const adapter = await limited(this.configs.adapter(session));
+        if (this.active !== entry || this.disposed) return false;
+        entry.wire = new DapSession({
+          type, workspace: this.workspace, configuration, ...adapter, points: () => this.user,
+          breakpoints: () => this.items, output: text => this.append(text), changed: () => this.schedule(),
+          custom: (event, body) => this.custom.fire({ session, event, body }),
+          ended: error => this.finish(entry, error),
+        });
+        if (!await entry.wire.start() || this.active !== entry) return false;
+        entry.started = true;
+        this.started.fire(session);
+        this.focus.fire(session);
+        this.schedule();
+        return true;
+      } catch (error) {
+        this.finish(entry, error instanceof Error ? error : new Error('Adaptador inválido.'));
+        return false;
+      }
+    } finally { this.pending = false; }
+  }
+
+  async accept(query: HostDebugRequest) {
+    if (!this.workspace || this.disposed) return false;
+    if (query?.action === 'list') return limited(this.configs.list());
+    if (query?.action === 'launch') return this.start(query.ticket);
+    const entry = this.active;
+    if (!entry || entry.handle !== query?.session) return false;
+    if (query.action === 'clear') { this.output = ''; this.schedule(); return true; }
+    if (query.action === 'points') {
+      this.setPoints(query.points);
+      await entry.wire?.sync();
+      return true;
+    }
+    if (query.action === 'stop') { await this.stop(entry); return true; }
+    return entry.wire?.control(query) ?? false;
+  }
+
+  dispose() {
+    this.disposed = true;
+    clearTimeout(this.timer);
+    this.configs.dispose();
+    if (this.active?.wire) this.active.wire.dispose();
+    if (this.active) this.finish(this.active);
+    for (const event of [this.started, this.terminated, this.focus, this.custom, this.changed]) event.dispose();
+  }
+}
+
+export class HostDebug {
+  private next = 1;
+  private owners = new Map<string, OwnerDebug>();
+  constructor(private ports: FeaturePorts, private workspace: string | null, private context?: DebugContext) {}
+  api(owner: string) {
+    let group = this.owners.get(owner);
+    if (!group) {
+      group = new OwnerDebug(owner, this.ports, this.workspace, this.context, () => this.next++);
+      this.owners.set(owner, group);
+    }
+    return group.api();
+  }
+  accept(owner: string, query: HostDebugRequest) {
+    return asExtension(owner, () => this.owners.get(owner)?.accept(query) ?? false);
+  }
+  release(owner?: string) {
+    for (const [id, group] of this.owners) if (!owner || owner === id) {
+      group.dispose();
+      this.owners.delete(id);
+    }
+  }
+}

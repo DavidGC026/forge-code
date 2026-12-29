@@ -41,7 +41,8 @@ test('the activation events Forge dispatches are parsed; the rest stay unknown',
 
   // Recognised as unknown, not silently ignored: that is what lets the
   // compatibility report name what an extension needs.
-  assert.deepEqual(parseActivationEvent('onDebug'), { kind: 'unknown', raw: 'onDebug' });
+  assert.deepEqual(parseActivationEvent('onDebug'), { kind: 'debug', event: 'onDebug' });
+  assert.deepEqual(parseActivationEvent('onFuture'), { kind: 'unknown', raw: 'onFuture' });
   assert.deepEqual(parseActivationEvent('onCommand:'), { kind: 'unknown', raw: 'onCommand:' });
   assert.deepEqual(parseActivationEvent(''), { kind: 'unknown', raw: '' });
 });
@@ -62,7 +63,7 @@ test('a trigger matches only its own event kind, and `*` means startup', () => {
     matchesTrigger({ kind: 'command', command: 'demo.run' }, { kind: 'command', command: 'demo.run' }),
     true,
   );
-  assert.equal(matchesTrigger({ kind: 'unknown', raw: 'onDebug' }, startup), false);
+  assert.equal(matchesTrigger({ kind: 'unknown', raw: 'onFuture' }, startup), false);
 });
 
 // ── Glob subset ─────────────────────────────────────────────────────────
@@ -258,10 +259,10 @@ test('workspaceContains activates only the patterns that matched', async () => {
 
 test('unknown activation events are reported instead of failing silently', () => {
   const s = createService({
-    activatable: [{ id: 'a.one', activationEvents: ['onDebug', 'onCommand:x'] }],
+    activatable: [{ id: 'a.one', activationEvents: ['onFuture', 'onDebug', 'onCommand:x'] }],
   });
 
-  assert.deepEqual(s.service.unknownEventsOf('a.one'), ['onDebug']);
+  assert.deepEqual(s.service.unknownEventsOf('a.one'), ['onFuture']);
   assert.deepEqual(s.service.candidatesFor({ kind: 'command', command: 'x' }), ['a.one']);
 });
 

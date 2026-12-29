@@ -24,6 +24,7 @@ export interface LoadedContributionCounts {
   taskDefinitions: number;
   problemPatterns: number;
   problemMatchers: number;
+  debuggers: number;
   authentication: number;
   views: number;
   viewsContainers: number;

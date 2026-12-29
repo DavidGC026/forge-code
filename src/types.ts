@@ -938,6 +938,7 @@ export interface ElectronAPI {
   ext: {
     tasks: import('../electron/extensions/domain/tasks').TaskApi;
     tests: import('../electron/extensions/domain/testing').TestApi;
+    debug: import('../electron/extensions/domain/debug').DebugApi;
     auth: import('../electron/extensions/domain/authentication').AuthApi;
     scm: import('../electron/extensions/domain/scm').ScmApi;
     trees: import('../electron/extensions/domain/trees').TreesApi;

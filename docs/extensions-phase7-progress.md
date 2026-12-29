@@ -141,3 +141,26 @@ respuestas consecutivas, la retirada del último punto de un archivo y un
 evento de pausa anterior a la confirmación del paso. Una inspección
 en curso se descarta al desconectar. La respuesta a `terminate` puede
 llegar antes del evento final. Se repitió la batería DAP 20 veces.
+
+## 7.6 — Configuración y API de depuración
+
+Las extensiones locales con `main` pueden declarar `debuggers` y activarse
+al consultar las configuraciones de depuración. Forge lee el archivo JSONC
+`.vscode/launch.json` de la carpeta de confianza, las opciones del proveedor
+y las iniciales del manifiesto. Entre dos configuraciones del mismo tipo y
+nombre prevalece la del proyecto. El selector recibe el nombre y el origen.
+Las variables de carpeta y archivo se resuelven en el host.
+
+Se admite una sesión a la vez. Los observadores, las configuraciones,
+los puntos de la API y los eventos de sesión se limitan a la extensión
+propietaria. La API permite registrar proveedores, fábricas y observadores,
+iniciar y detener una sesión, enviar peticiones propias, seguir los eventos
+y escribir en la consola. El proceso principal también comprueba la
+confianza y la ubicación de cada archivo que se pretende abrir.
+No se ejecutan sustituciones interactivas, configuraciones compuestas
+ni configuraciones con tareas previas o posteriores.
+
+En la aplicación empaquetada de Linux el VSIX `debug` inició ambas
+variantes del adaptador. Las dos se detuvieron en el punto de la línea 2,
+avanzaron a la 3, consultaron una variable anidada y evaluaron una expresión.
+Se confirmó el cierre y el bloqueo del comando directo en modo restringido.

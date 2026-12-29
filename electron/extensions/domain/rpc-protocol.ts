@@ -150,6 +150,7 @@ export interface ExtensionHostDescriptor {
   dir: string;
   /** Raw `main` from the manifest; `null` for purely declarative extensions. */
   main: string | null;
+  debuggers?: import('./debug').DebuggerContribution[];
   /** Sanitised per-extension storage roots, decided by main (security §7). */
   globalStoragePath: string;
   workspaceStoragePath: string | null;

@@ -151,20 +151,19 @@ test('compatibility analyzer distinguishes runtime and declarative-only packages
 });
 
 test('compatibility analyzer flags contribution points without declarative support', () => {
-  // `debuggers` has no declarative engine yet (menus/commands/keybindings/
-  // grammars all moved to supported families during Milestone 2).
-  const debuggerExtension = {
+  // Keep the negative case independent of supported contributions.
+  const unknownExtension = {
     ...extension,
-    contributes: [...extension.contributes, 'debuggers'].sort(),
+    contributes: [...extension.contributes, 'unknownFixtureContribution'].sort(),
   };
-  const report = new DeclarativeCompatibilityAnalyzer().analyze(debuggerExtension, {
+  const report = new DeclarativeCompatibilityAnalyzer().analyze(unknownExtension, {
     themes: 1, snippets: 1, languages: 1, iconThemes: 1,
   });
 
   assert.equal(report.level, 'partial');
-  assert.ok(report.pendingContributions.includes('debuggers'));
+  assert.ok(report.pendingContributions.includes('unknownFixtureContribution'));
   assert.deepEqual(
     report.blockers.filter((b) => b.kind === 'unsupported-contribution'),
-    [{ kind: 'unsupported-contribution', contribution: 'debuggers' }],
+    [{ kind: 'unsupported-contribution', contribution: 'unknownFixtureContribution' }],
   );
 });

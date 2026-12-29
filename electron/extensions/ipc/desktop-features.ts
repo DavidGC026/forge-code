@@ -1,6 +1,8 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
 import { AuthenticationService, type AuthOwner } from '../application/authentication-service';
 import type { AuthChoice, AuthRegistration, ManageAuth } from '../domain/authentication';
+import { DebugService, type DebugOwner } from '../application/debug-service';
+import type { DebugRequest, DebugUpdate } from '../domain/debug';
 import { TestService } from '../application/test-service';
 import type { TestRequest, TestUpdate } from '../domain/testing';
 import { TaskProblems } from '../application/task-problems';
@@ -42,6 +44,8 @@ function control<T>(channel: string, handler: (query: T) => unknown) {
 export class DesktopFeatures {
   private readonly consent = new Consent();
   readonly links: UriService;
+  private debug: DebugService;
+  private debugFeed = publishSnapshot('ext:debug', () => this.debug.snapshot(), 16);
   private tests: TestService;
   private testFeed = publishSnapshot('ext:tests', () => this.tests.snapshot(), 24);
   private tasks: TaskService;
@@ -58,6 +62,12 @@ export class DesktopFeatures {
       authorise: (owner: string, target: string) => options.access.authorise(owner, target, 'read'),
       file: async (target: string) => ((await options.fs.stat(target)).type & 1) === 1,
     };
+    this.debug = new DebugService({
+      ...access, realpath: file => options.fs.realpath(file),
+      activate: options.activate, changed: () => this.debugFeed.changed(),
+      send: (owner, payload) => options.host.request('features.event', { name: 'debug', payload },
+        { extensionId: owner, timeoutMs: payload.action === 'launch' ? 60_000 : 30_000 }),
+    });
     this.tests = new TestService({
       ...access, changed: () => this.testFeed.changed(),
       send: (owner, payload) => options.host.request('features.event', { name: 'tests', payload },
@@ -110,9 +120,10 @@ export class DesktopFeatures {
     });
   }
 
-  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner)[]) {
+  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner & DebugOwner)[]) {
     this.consent.reset();
     this.terminals?.begin(records.map(record => record.id));
+    this.debug.begin(records);
     this.tests.begin(records.map(record => record.id));
     this.tasks.begin(records);
     this.auth.begin(records);
@@ -120,6 +131,7 @@ export class DesktopFeatures {
     this.scm.begin(records);
   }
   handle(owner: string, method: string, data: unknown) {
+    if (method === 'features.debug') return this.debug.update(owner, data as DebugUpdate);
     if (method === 'features.tests') return this.tests.update(owner, data as TestUpdate);
     if (method === 'features.tasks') return this.tasks.update(owner, data as TaskUpdate);
     if (method === 'features.terminal') return this.terminals?.handle(owner, data as TerminalAction) ?? false;
@@ -133,6 +145,8 @@ export class DesktopFeatures {
   }
 
   register() {
+    this.debugFeed.register();
+    control<DebugRequest>('ext:debug', query => this.debug.request(query));
     this.testFeed.register();
     control<TestRequest>('ext:tests', query => this.tests.request(query));
     this.taskFeed.register();

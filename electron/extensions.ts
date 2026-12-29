@@ -195,6 +195,7 @@ function entryToPayload(
     taskDefinitions: entry.taskDefinitions?.length ?? 0,
     problemPatterns: entry.problemPatterns?.length ?? 0,
     problemMatchers: entry.problemMatchers?.length ?? 0,
+    debuggers: entry.main ? entry.debuggers?.length ?? 0 : 0,
     authentication: entry.authentication?.length ?? 0,
     views: entry.views?.filter(view => view.type === 'tree').length ?? 0,
     viewsContainers: entry.viewsContainers?.length ?? 0,
@@ -710,6 +711,7 @@ function toHostDescriptor(entry: InstalledExtensionRecord): ExtensionHostDescrip
     version: entry.version,
     dir: entry.dir,
     main: entry.main,
+    ...(entry.debuggers?.length && { debuggers: entry.debuggers }),
     globalStoragePath: path.join(storageRoot, 'global', storageKeyFor(entry.id)),
     // No workspace means no workspace-scoped storage: there is nothing to
     // scope it to, and inventing a path would leak state between projects.

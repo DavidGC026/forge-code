@@ -319,7 +319,7 @@ Trabajo:
 - Proveedores, ejecuciones y patrones de problemas disponibles al finalizar.
 - Terminal API sobre el servicio PTY persistente.
 - Controladores de pruebas y panel de resultados disponibles. Falta cobertura visual.
-- Debug configuration providers y tracker factories.
+- Proveedores, adaptadores y observadores de depuración en el host local.
 - DAP session manager y UI de debugging.
 - Workspace Trust obligatorio en rutas de ejecución.
 
