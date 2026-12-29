@@ -28,6 +28,8 @@ En el panel **Git**, los proveedores de control de versiones pueden añadir
 grupos y comparar archivos. **Ctrl+Enter** envía el mensaje al proveedor activo.
 En **Extensiones** puedes elegir el tema de color y, si están instalados,
 los temas de iconos de archivos y de acciones por separado.
+Las [terminales de extensiones](./docs/extensions-phase7-progress.md) se
+identifican en el panel inferior y requieren una carpeta de confianza.
 En **Proveedores y agentes** puedes retirar permisos y cerrar sesiones de
 los proveedores de autenticación registrados por extensiones.
 En Preferencias puedes elegir el **Formateador** y activar **Formato al escribir**.

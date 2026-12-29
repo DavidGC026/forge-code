@@ -203,6 +203,7 @@ export interface ElectronAPI {
   };
   // Terminal
   terminalCreate: (opts: { cwd?: string; cols?: number; rows?: number }) => Promise<{ id: string }>;
+  terminalOnSession: (accept: (event: import('./extensions/domain/terminals').TerminalPresentation) => void) => { dispose(): void };
   terminalReady: (id: string) => void;
   terminalActive: (id?: string) => void;
   terminalWrite: (id: string, data: string) => void;
@@ -557,6 +558,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Terminal
   terminalCreate: (opts: { cwd?: string; cols?: number; rows?: number }) =>
     ipcRenderer.invoke('terminal:create', opts),
+  terminalOnSession: accept => {
+    const handler = (_e: unknown, event: import('./extensions/domain/terminals').TerminalPresentation) => accept(event);
+    ipcRenderer.on('terminal:session', handler);
+    return { dispose: () => { ipcRenderer.removeListener('terminal:session', handler); } };
+  },
   terminalReady: id => ipcRenderer.send('terminal:ready', id),
   terminalActive: id => ipcRenderer.send('terminal:active', id),
   terminalWrite: (id: string, data: string) =>

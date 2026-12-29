@@ -86,6 +86,9 @@ export interface TerminalSession {
   label: string;
   ptyId: string | null;
   agentId: AgentTerminalId | null;
+  extensionId?: string;
+  virtual?: boolean;
+  preserveFocus?: boolean;
   /** Queued until the pty for this session mounts. */
   pendingCommand: string | null;
 }
@@ -799,6 +802,7 @@ export interface ElectronAPI {
   };
   // Terminal
   terminalCreate: (opts: { cwd?: string; cols?: number; rows?: number }) => Promise<{ id: string }>;
+  terminalOnSession: (accept: (event: import('../electron/extensions/domain/terminals').TerminalPresentation) => void) => { dispose(): void };
   terminalReady: (id: string) => void;
   terminalActive: (id?: string) => void;
   terminalWrite: (id: string, data: string) => void;

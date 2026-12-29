@@ -1007,6 +1007,7 @@ const terminalBridge = new TerminalBridge({
   },
 });
 terminalBridge.register();
+desktopFeatures.connectTerminals(terminalBridge, () => mainWindow?.webContents);
 
 // ── Clipboard ────────────────────────────────────────────────────────────
 ipcMain.handle('clipboard:read', () => {

@@ -5,6 +5,7 @@ import TitleBar from './components/TitleBar';
 import { fileIcons } from './extensions/iconTheme';
 import { productIcons } from './extensions/productIcons';
 import { editorMarks } from './extensions/editorMarks';
+import { watchTerminals } from './extensions/terminals';
 import { watchTrees } from './extensions/treeCatalog';
 import ActivityBar from './components/ActivityBar';
 import SideBar from './components/SideBar';
@@ -353,6 +354,7 @@ export default function App() {
   // through main, which is the sole broker of the host (design §1.2).
   useEffect(() => editorMarks.watch(window.electronAPI?.ext?.decorations), []);
   useEffect(() => editorMarks.theme(activeExtensions, colorTheme), [activeExtensions, colorTheme]);
+  useEffect(watchTerminals, []);
   useEffect(() => watchTrees(panel => {
     useStore.setState({ activeSidebarPanel: panel, sidebarVisible: true });
   }), []);

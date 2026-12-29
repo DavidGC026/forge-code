@@ -310,7 +310,9 @@ Criterios de salida:
 
 ## Milestone 7 — Tasks, terminales, testing y debug
 
-Objetivo: soportar workflows que ejecutan herramientas externas.
+Las [terminales de extensiones](./extensions-phase7-progress.md) comparten
+el gestor de sesiones con Forge. La creación y el envío de texto exigen
+confianza. Se probaron una consola, un proceso breve y una pseudoterminal.
 
 Trabajo:
 

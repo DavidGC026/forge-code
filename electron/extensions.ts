@@ -1181,6 +1181,7 @@ const activationService = new ExtensionActivationService({
 });
 
 export const desktopFeatures = new DesktopFeatures({
+  workspace: localWorkspaceDir,
   host: extensionHost, trusted: () => getWorkspaceTrustStatus().state === 'trusted',
   access: extensionFileSystem, fs: extensionFileSystemPort,
   activate: (owner, reason) => activationService.activate(owner, reason),

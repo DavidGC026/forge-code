@@ -115,8 +115,9 @@ function TerminalSessionTabs({
             onClick={() => onSelect(session.id)}
           >
             <TerminalIcon size={11} />
-            <span className="truncate max-w-[120px]">{session.label}</span>
-            {sessions.length > 1 && (
+            <span className="truncate max-w-[140px]" title={session.extensionId || session.label}>{session.label}</span>
+            {session.extensionId && <span className="text-[10px] text-forge-gold" title={session.extensionId}>Ext.</span>}
+            {(sessions.length > 1 || session.extensionId) && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -181,6 +182,7 @@ export function TerminalsPanel({
   const activeSessionId = sessions.some((session) => session.id === activeTerminalSessionId)
     ? activeTerminalSessionId
     : sessions[0]?.id ?? null;
+  const active = sessions.find(session => session.id === activeSessionId);
   if (sessions.length === 0) {
     return (
       <div className="flex-1 flex items-center justify-center text-forge-text/50 text-[12px]">
@@ -201,6 +203,9 @@ export function TerminalsPanel({
           showNew={showNew}
         />
       )}
+      {active?.virtual && <div className="px-3 py-1 text-[11px] text-forge-gold border-b border-forge-border/50">
+        {active.extensionId} recibe el texto que escribes aquí.
+      </div>}
       <div className="flex-1 min-h-0 relative">
         {sessions.map((session) => (
           <div

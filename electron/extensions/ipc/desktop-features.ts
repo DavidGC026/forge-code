@@ -1,6 +1,10 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
 import { AuthenticationService, type AuthOwner } from '../application/authentication-service';
 import type { AuthChoice, AuthRegistration, ManageAuth } from '../domain/authentication';
+import { ExtensionTerminals } from '../application/extension-terminals';
+import type { TerminalBridge } from '../../terminal/ipc';
+import { startProcess } from '../../terminal/process';
+import type { TerminalAction } from '../domain/terminals';
 import { Consent } from './consent';
 import { UriService, type UriOwner } from '../application/uri-service';
 import type { UriRegistration } from '../domain/extension-uri';
@@ -13,6 +17,7 @@ import { publishSnapshot } from './snapshot';
 type Options = {
   host: ExtensionHost;
   trusted(): boolean;
+  workspace(): string | null;
   activate(owner: string, reason: string): Promise<void>;
   access: ExtensionFileSystem;
   fs: ExtensionFileSystemPort;
@@ -27,7 +32,8 @@ export class DesktopFeatures {
   private scm: ScmService;
   private scmFeed = publishSnapshot('ext:scm', () => this.scm.snapshot(), 16);
 
-  constructor(options: Options) {
+  private terminals?: ExtensionTerminals;
+  constructor(private options: Options) {
     this.auth = new AuthenticationService({
       trusted: options.trusted, activate: options.activate, changed: () => this.authFeed.changed(),
       choose: (message, detail, choices) => this.consent.choose(message, detail, choices),
@@ -49,13 +55,29 @@ export class DesktopFeatures {
     });
   }
 
+  connectTerminals(bridge: TerminalBridge, focused: () => Electron.WebContents | undefined) {
+    this.terminals = new ExtensionTerminals({
+      hub: bridge.sessions, start: startProcess, trusted: this.options.trusted, workspace: this.options.workspace,
+      authorise: (owner, target) => this.options.access.authorise(owner, target, 'read'),
+      client: () => {
+        const client = focused();
+        if (client && !client.isDestroyed()) bridge.observe(client);
+        return client;
+      },
+      send: (owner, payload) => this.options.host.request('features.event', { name: 'terminal', payload },
+        { extensionId: owner, timeoutMs: 15_000 }),
+    });
+  }
+
   begin(records: (ScmContribution & UriOwner & AuthOwner)[]) {
     this.consent.reset();
+    this.terminals?.begin(records.map(record => record.id));
     this.auth.begin(records);
     this.links.begin(records);
     this.scm.begin(records);
   }
   handle(owner: string, method: string, data: unknown) {
+    if (method === 'features.terminal') return this.terminals?.handle(owner, data as TerminalAction) ?? false;
     if (method === 'features.auth.register') return this.auth.register(owner, data as AuthRegistration);
     if (method === 'features.auth.resolve') return this.auth.resolve(owner, (data as { id: string })?.id);
     if (method === 'features.auth.choose') return this.auth.choose(owner, data as AuthChoice);

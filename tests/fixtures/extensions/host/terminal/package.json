@@ -1,0 +1,16 @@
+{
+  "name": "terminal",
+  "displayName": "Forge · Terminales de ensayo",
+  "publisher": "forge-tests",
+  "engines": { "vscode": "^1.85.0" },
+  "version": "1.0.0",
+  "main": "./extension.js",
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "contributes": { "commands": [
+    { "command": "fixture.term.shell", "title": "Terminal de prueba" },
+    { "command": "fixture.term.custom", "title": "Pseudoterminal de prueba" },
+    { "command": "fixture.term.fast", "title": "Proceso corto de prueba" },
+    { "command": "fixture.term.stats", "title": "Estado de terminales" },
+    { "command": "fixture.term.close", "title": "Cerrar terminales de prueba" }
+  ] }
+}

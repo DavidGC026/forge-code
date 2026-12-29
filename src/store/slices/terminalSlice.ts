@@ -50,8 +50,10 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
     const { terminalSessions } = get();
     if (terminalSessions.length > 0) {
       const active = get().activeTerminalSessionId;
-      if (active && terminalSessions.some((s) => s.id === active)) return active;
-      return terminalSessions[0].id;
+      if (active && terminalSessions.some((s) => s.id === active && !s.agentId)) return active;
+      const normal = terminalSessions.find(item => !item.agentId);
+      if (normal) return normal.id;
+      return get().createTerminalSession();
     }
     const id = `term-${Date.now()}`;
     const session: TerminalSession = {
@@ -149,6 +151,7 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
     const fullCommand = buildTerminalCommand(state.workspacePath, trimmed);
     const session = state.terminalSessions.find((s) => s.id === sessionId);
 
+    if (session?.extensionId) return;
     if (session?.ptyId && window.electronAPI?.terminalWrite) {
       try {
         window.electronAPI.terminalWrite(session.ptyId, fullCommand);
@@ -171,9 +174,9 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
     set({ bottomPanelVisible: true, activeBottomTab: 'terminal' });
     const state = get();
     const activeNormal = state.terminalSessions.find((s) => (
-      s.id === state.activeTerminalSessionId && !s.agentId
+      s.id === state.activeTerminalSessionId && !s.agentId && !s.extensionId
     ));
-    const firstNormal = state.terminalSessions.find((s) => !s.agentId);
+    const firstNormal = state.terminalSessions.find((s) => !s.agentId && !s.extensionId);
     const sessionId = activeNormal?.id ?? firstNormal?.id ?? get().createTerminalSession();
     get().setActiveTerminalSession(sessionId);
     get().runCommandInTerminalSession(sessionId, trimmed);
@@ -222,7 +225,7 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
     const escaped = workspacePath.replace(/"/g, '\\"');
     const command = ` cd "${escaped}"\r`;
     for (const session of get().terminalSessions) {
-      if (!session.ptyId) continue;
+      if (!session.ptyId || session.extensionId) continue;
       try {
         window.electronAPI.terminalWrite(session.ptyId, command);
       } catch (err) {

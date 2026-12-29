@@ -162,7 +162,7 @@ export class ExtensionRuntime {
       execute: (command, args) => this.commands.execute(command, args),
       owns: (owner, command) => this.commands.ownedBy(owner).includes(command),
       warn: (owner, text) => options.log('warn', text, owner),
-    });
+    }, options.trusted === true);
     this.trees = new HostTrees({
       reveal: async (owner, event) => options.request?.('window.revealTree', event, owner),
       send: async (owner, change) => options.request?.('window.tree', change, owner),
@@ -545,7 +545,11 @@ export class ExtensionRuntime {
     const editors = this.editors;
     const theme = this.theme;
     const ui = this.uiFor(extensionId);
+    const terminals = this.features.terminals.api(extensionId);
     return {
+      ...terminals,
+      get terminals() { return terminals.terminals; },
+      get activeTerminal() { return terminals.activeTerminal; },
       ...this.features.uris.window(extensionId),
       ...this.trees.api(extensionId),
       get activeColorTheme() { return theme.current; },

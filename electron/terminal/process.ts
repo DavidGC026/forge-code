@@ -2,7 +2,8 @@ import { spawn } from 'child_process';
 import os from 'os';
 import type { IPty } from 'node-pty';
 
-export type TerminalProcess = Pick<IPty, 'pid' | 'write' | 'resize' | 'kill'> & {
+export type TerminalProcess = Pick<IPty, 'pid' | 'resize' | 'kill'> & {
+  write(text: string): void;
   onData(callback: (text: string) => void): unknown;
   onExit(callback: (result: { exitCode: number }) => void): unknown;
 };

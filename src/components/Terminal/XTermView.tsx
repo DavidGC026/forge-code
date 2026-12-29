@@ -155,7 +155,13 @@ export default function XTermView({ sessionId, visible }: XTermViewProps) {
     if (!visible) return;
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => {
       safeFit();
-      termRef.current?.focus();
+      const session = useStore.getState().terminalSessions.find(entry => entry.id === sessionId);
+      if (session?.preserveFocus) {
+        useStore.setState(state => ({
+          terminalSessions: state.terminalSessions.map(entry => entry.id === sessionId
+            ? { ...entry, preserveFocus: false } : entry),
+        }));
+      } else termRef.current?.focus();
     }));
     const timer = window.setTimeout(safeFit, 100);
     return () => {
