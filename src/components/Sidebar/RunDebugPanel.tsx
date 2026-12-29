@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ExtensionDebug from '../Extensions/ExtensionDebug';
 import ExtensionTests from '../Extensions/ExtensionTests';
 import ExtensionTasks from '../Extensions/ExtensionTasks';
 import WorkspaceTrustBanner from '../WorkspaceTrustBanner';
@@ -206,7 +207,13 @@ export default function RunDebugPanel() {
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto sidebar-scroll px-3 pb-4">
-          {trusted ? <><ExtensionTests key={workspacePath + 'tests'} /><ExtensionTasks key={workspacePath} /></> : <div className="mb-3"><WorkspaceTrustBanner /></div>}
+          {trusted ? (
+            <div key={workspacePath}>
+              <ExtensionDebug />
+              <ExtensionTests />
+              <ExtensionTasks />
+            </div>
+          ) : <div className="mb-3"><WorkspaceTrustBanner /></div>}
           {trusted && packageScripts.length > 0 && (
             <>
               <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">

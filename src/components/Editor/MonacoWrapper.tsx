@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Editor, { type OnMount, type BeforeMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
 import { useStore } from '../../store';
+import { useDebug } from '../../extensions/debug';
+import { attachDebugMarks } from '../../extensions/debugMarks';
 import { renames } from '../../extensions/language/rename';
 import { lspClient, getLspLanguageId, pathToFileUri } from '../../lsp/client';
 import { documentSyncService, attachMonaco as attachExtensionMonaco, isThemeAvailable } from '../../extensions/registry';
@@ -18,6 +20,7 @@ function modelUri(filePath: string) {
 }
 
 export default function MonacoWrapper() {
+  const canDebug = useDebug(s => s.view.available);
   const openTabs = useStore((s) => s.openTabs);
   const activeTabId = useStore((s) => s.activeTabId);
   const updateTabContent = useStore((s) => s.updateTabContent);
@@ -87,7 +90,8 @@ export default function MonacoWrapper() {
     }
   }, []);
 
-  const handleMount: OnMount = useCallback((editor) => {
+  const handleMount: OnMount = useCallback((editor, monaco) => {
+    attachDebugMarks(editor, monaco);
     editorRef.current = editor;
     renames.attach(editor);
     if (activeTabRef.current) setMounted({ editor, file: activeTabRef.current.path });
@@ -346,7 +350,7 @@ export default function MonacoWrapper() {
           inlayHints: { enabled: inlayHints ? 'on' : 'off' },
           wordWrap: wordWrap ? 'on' : 'off',
           lineNumbers: 'on',
-          glyphMargin: false,
+          glyphMargin: canDebug,
           folding: true,
           bracketPairColorization: { enabled: true },
           automaticLayout: true,

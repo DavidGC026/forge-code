@@ -164,3 +164,32 @@ En la aplicación empaquetada de Linux el VSIX `debug` inició ambas
 variantes del adaptador. Las dos se detuvieron en el punto de la línea 2,
 avanzaron a la 3, consultaron una variable anidada y evaluaron una expresión.
 Se confirmó el cierre y el bloqueo del comando directo en modo restringido.
+
+## 7.7 — Controles de depuración
+
+En una carpeta local de confianza abre **Ejecutar** y elige una
+configuración del proyecto, de un proveedor o de la extensión. El margen
+de Monaco permite cambiar los puntos de interrupción por archivo. La
+flecha dorada indica dónde se detuvo el programa. Al seleccionar un
+marco se abre el archivo con el cursor en la columna indicada.
+
+| Tecla | Acción |
+| --- | --- |
+| F9 | Añadir o quitar un punto en la línea actual |
+| F5 | Iniciar la configuración seleccionada o continuar |
+| F10 | Avanzar una línea |
+| F11 | Entrar en la función |
+| Mayús+F11 | Salir de la función |
+| Mayús+F5 | Detener la sesión |
+
+El panel muestra los hilos, la pila y los ámbitos con variables
+desplegables. **Consola de depuración** muestra hasta 131 072 caracteres
+recientes y permite evaluar expresiones en pausa. Las flechas recorren las
+últimas 100 consultas de la sesión mientras esté montada la consola.
+El adaptador interpreta las expresiones y puede ejecutar código.
+
+Se probaron en Linux los atajos y el margen del editor, los botones de
+pausa, reinicio y cierre, un hilo auxiliar, la segunda posición de la pila,
+una variable anidada, el historial de consola y ambos adaptadores de ensayo.
+Los puntos conservan su línea durante la generación del host. No se
+persisten tras recargar ni se reajustan al editar el archivo.

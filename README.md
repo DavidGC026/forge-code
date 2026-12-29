@@ -35,6 +35,10 @@ ver su salida en la terminal y consultar el historial de la sesión.
 El contador de avisos abre **Problemas** para ir al archivo y la línea.
 En el mismo panel, **Pruebas** permite elegir un perfil, ejecutar una suite
 o un caso, revisar fallos con sus valores y abrir el código correspondiente.
+Con un depurador instalado, marca una línea con **F9**, elige una
+configuración en **Ejecutar** e inicia con **F5**. En pausa puedes
+avanzar con **F10**, consultar variables y usar la consola de depuración.
+**Mayús+F5** detiene la sesión.
 En **Proveedores y agentes** puedes retirar permisos y cerrar sesiones de
 los proveedores de autenticación registrados por extensiones.
 En Preferencias puedes elegir el **Formateador** y activar **Formato al escribir**.

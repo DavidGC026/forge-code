@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useStore } from '../store';
 import { X, Terminal as TerminalIcon, AlertTriangle, FileOutput, Bug, Plus } from 'lucide-react';
 import type { BottomTab, Problem, TerminalSession } from '../types';
+import DebugConsole from './Extensions/DebugConsole';
 import ExtensionOutput from './Extensions/ExtensionOutput';
 import XTermView from './Terminal/XTermView';
 
@@ -285,11 +286,7 @@ export default function BottomPanel() {
           </div>
         )}
         {activeBottomTab === 'output' && <ExtensionOutput />}
-        {activeBottomTab === 'debug' && (
-          <div className="absolute inset-0 p-3 font-mono text-[13px] text-forge-text">
-            La consola de depuración está lista.
-          </div>
-        )}
+        {activeBottomTab === 'debug' && <DebugConsole />}
       </div>
     </div>
   );

@@ -1,0 +1,28 @@
+.monaco-editor .forge-breakpoint {
+  display: grid !important;
+  place-items: center;
+  cursor: pointer;
+}
+.monaco-editor .forge-breakpoint::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid #e05a68;
+  background: #e05a68;
+}
+.monaco-editor .forge-breakpoint.unverified::before {
+  background: transparent;
+}
+.monaco-editor .forge-debug-position {
+  background: rgba(197, 165, 114, .19);
+  border-block: 1px solid rgba(197, 165, 114, .2);
+}
+.monaco-editor .forge-debug-arrow::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-left: 7px solid #c5a572;
+}
