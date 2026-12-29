@@ -71,6 +71,9 @@
     ],
     "npmRebuild": false,
     "linux": {
+      "extraResources": [
+        { "from": "dist-electron/assets/forge-claude-wrapper", "to": "forge-claude-wrapper" }
+      ],
       "icon": "dist-electron/assets/forge-logo.png",
       "target": [
         "AppImage"

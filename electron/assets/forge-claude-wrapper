@@ -1,0 +1,10 @@
+#!/bin/sh
+# The extension prepends the bundled executable when a wrapper is set.
+case "${1:-}" in
+  /*/resources/native-binary/claude|/*/resources/native-binaries/linux-*/claude) shift ;;
+esac
+case "${HOME:-}" in
+  /*) ;;
+  *) exit 126 ;;
+esac
+exec "$HOME/.local/bin/claude" "$@"

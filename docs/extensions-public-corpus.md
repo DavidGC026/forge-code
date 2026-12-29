@@ -83,7 +83,7 @@ interfaz de red local aislada para consultar Live Server.
 | Prettier | 12.4.0 | Cargó el módulo ES, formateó un documento JavaScript y permitió deshacer el cambio |
 | Material Icon Theme | 5.36.1 | Se activó junto con los demás paquetes |
 | Language Support for Java de Red Hat | 1.56.2026071508 | Se activó al notificar el lenguaje Java. La prueba posterior cubre el [servidor estándar](#java-en-modo-estándar) |
-| Claude Code | 2.1.207 | Se activó y configuró el entorno de terminal. Quedan pendientes la autenticación y una conversación real |
+| Claude Code | 2.1.207 | Se activó y configuró el entorno de terminal. La [prueba posterior del panel](#claude-code-en-el-panel) cubre una conversación autenticada |
 
 Las cinco extensiones quedaron activas en la primera generación sin
 reinicios ni llamadas a API faltantes registradas durante el recorrido.
@@ -128,3 +128,32 @@ extensión mostró JavaSE-26 con el proceso de JDK 27.
 No se probaron importaciones Gradle o Maven. Una solicitud del módulo de
 telemetría al directorio global de otro componente se denegó por la política
 de almacenamiento y produjo una advertencia. El servidor siguió operativo.
+
+## Claude Code en el panel
+
+El 29 de diciembre de 2026 se probó la extensión 2.1.207 con la CLI
+2.1.358 en la aplicación empaquetada para Linux x64. Se usaron dos
+recorridos separados en una pantalla y un perfil temporales.
+
+1. El ejecutable del paquete era ARM64 y carecía de permiso de ejecución.
+   En una carpeta local de confianza, sin ajustes de Claude, el lanzador
+   incluido en Forge eligió la instalación nativa x64 del usuario. El
+   panel mostró el inicio de sesión en un entorno sin credenciales.
+2. Con la cuenta ya autenticada en la CLI se abrió el mismo panel en un
+   perfil nuevo y una carpeta vacía. Un lanzador de prueba temporal conectó
+   la entrada y salida de la extensión con la CLI oficial. Solo permitió una
+   consulta fija, sin herramientas, MCP, hooks ni historial de sesión.
+   Se escribió el mensaje en el panel, se pulsó Intro y se verificó la
+   respuesta `FORGE_OK` en el resultado de la CLI y en la conversación
+   visible. La extensión no recibió acceso al directorio personal. No se
+   probó un alta de cuenta ni la autorización OAuth desde el navegador.
+
+La selección automática utiliza el ajuste `claudeCode.claudeProcessWrapper`
+solo como valor predeterminado. Respeta valores explícitos, incluido el
+texto vacío. Busca la instalación nativa de Linux x64 o ARM64 en
+`~/.local/bin/claude` y verifica permisos, propietario y arquitectura sin
+ejecutarla. No cambia el paquete ni guarda una ruta en los ajustes. Una
+fuente incrustada que la política del propio panel bloquea puede usar
+la tipografía de reserva. El caso automatizado en
+`tests/extensions/claude-defaults.test.cjs` no necesita cuenta ni hace
+consultas al proveedor.

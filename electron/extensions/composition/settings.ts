@@ -9,6 +9,7 @@ import {
   type ConfigurationInspection,
   type WritableConfigurationScope,
 } from '../application/configuration-service';
+import { claudeDefaults } from '../infrastructure/claude-defaults';
 import { javaDefaults } from '../infrastructure/java-defaults';
 import { ForgeWorkspaceSettingsStore } from '../infrastructure/forge-workspace-settings-store';
 import { extensionRegistry } from '../composition/profile';
@@ -32,9 +33,14 @@ export function createWindowSettings() {
 
   // User-scope setting values live under their own forge-config.json key so
   // they survive uninstall/reinstall of the extension that declares them.
+  const trustedLocal = () => !!localWorkspaceDir() && getWorkspaceTrustStatus().state === 'trusted';
+  const adjustJava = javaDefaults(trustedLocal);
+  const adjustClaude = claudeDefaults({
+    trustedLocal, directory: () => extensionRegistry.get('anthropic.claude-code')?.dir,
+  });
   const configurationService = new ConfigurationService({
     records: () => extensionRegistry.list(),
-    runtimeDefaults: javaDefaults(() => !!localWorkspaceDir() && getWorkspaceTrustStatus().state === 'trusted'),
+    runtimeDefaults: entries => adjustClaude(adjustJava(entries)),
     workspaceStore: () => {
       const dir = localWorkspaceDir();
       return dir ? new ForgeWorkspaceSettingsStore({ workspaceDir: dir }) : null;
