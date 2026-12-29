@@ -1,0 +1,14 @@
+{
+  "name": "schemas",
+  "displayName": "Forge · Esquemas JSON",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "contributes": {
+    "jsonValidation": [
+      { "fileMatch": ["*sample.json", "!ignore-sample.json"], "url": "./schemas/format.json" },
+      { "fileMatch": ".prettierrc", "url": "https://json.schemastore.org/prettierrc" },
+      { "fileMatch": "package.json", "url": "./schemas/package.json" }
+    ]
+  }
+}

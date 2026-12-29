@@ -280,3 +280,34 @@ Con el VSIX `language` de prueba en Linux se abrió `lazy.txt` con
 detalles para `forgeSuma`. Tab insertó la importación al principio del
 archivo y el fragmento con el primer argumento seleccionado. Ctrl+Z
 restauró el texto original en un paso.
+
+## 5.9 — Validación declarativa de JSON
+
+Forge asocia los patrones de `contributes.jsonValidation` al servicio JSON
+de Monaco. Los avisos en el editor y las sugerencias usan el mismo esquema.
+Cada regla conserva sus exclusiones. Los nombres exactos como
+`.prettierrc` reciben el lenguaje JSON cuando no hay una asociación más
+específica. Una regla con exclusiones o comodines solo participa en la
+validación de documentos que ya usan JSON. También se reconoce `.jsonc`.
+
+El lector resuelve archivos JSON y JSONC del paquete, referencias relativas
+y fragmentos. Cada versión tiene su propio espacio de nombres. Para
+Prettier y ESLint hay tres archivos de
+[SchemaStore con licencia y revisión fijas](../electron/assets/schemastore/SOURCE.md).
+Los esquemas se registran en memoria. Los enlaces de archivos, rutas que
+salen del paquete y direcciones externas sin copia se descartan junto
+con la regla que depende de ellos. La ficha informa de la carga parcial.
+El editor no descarga esquemas de Internet. El soporte se limita a las
+características del servicio JSON de Monaco. Se omiten los cambios de
+base que pueda indicar `$id`.
+
+Cada extensión admite 64 reglas, 32 patrones por regla, 32 recursos,
+1 MiB por archivo y 2 MiB de archivos en conjunto. El límite de lectura
+para todas las extensiones es de 16 MiB. Las instalaciones anteriores
+recuperan las reglas de su manifiesto local. El modo seguro y la
+desactivación retiran las asociaciones, incluso si hay una lectura en curso.
+
+`tests/smoke/schemas.cjs` verifica la referencia a un fragmento de otro
+archivo, una exclusión, dos avisos en el mismo manifiesto y el cambio de
+lenguaje con una pestaña abierta. Las [pruebas con paquetes de Open VSX](./extensions-public-corpus.md)
+cubren tres versiones de extensiones en perfiles existentes.

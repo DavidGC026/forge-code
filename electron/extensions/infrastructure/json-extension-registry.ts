@@ -7,6 +7,7 @@ import { readDebuggers } from '../domain/debug';
 import { readCustomEditors } from '../domain/custom-editors';
 import { readNotebooks } from '../domain/notebooks';
 import { readNotebookRenderers } from '../domain/notebooks';
+import { readJsonValidation } from '../domain/json-schema';
 import { readAuthProviders } from '../domain/authentication';
 import { iconDefaults } from '../domain/product-icons';
 import { readViews, readContainers } from '../domain/view-manifest';
@@ -264,6 +265,7 @@ export function decodeInstalledExtensionRecord(
     ...(Array.isArray(raw.customEditors) && { customEditors: readCustomEditors(raw.customEditors) }),
     ...(Array.isArray(raw.notebooks) && { notebooks: readNotebooks(raw.notebooks) }),
     ...(Array.isArray(raw.notebookRenderer) && { notebookRenderer: readNotebookRenderers(raw.notebookRenderer) }),
+    ...(Array.isArray(raw.jsonValidation) && { jsonValidation: readJsonValidation(raw.jsonValidation) }),
     ...(Array.isArray(raw.authentication) && { authentication: readAuthProviders(raw.authentication) }),
     ...(Array.isArray(raw.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(raw.semanticTokenScopes) }),
     menus: menus(raw.menus),

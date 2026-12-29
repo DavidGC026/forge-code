@@ -8,6 +8,7 @@ import { RemotePermissions } from './extensions/application/remote-permissions';
 import { bindUpdates } from './extensions/ipc/updates';
 import { UpdateStore } from './extensions/infrastructure/update-store';
 import { HostSession } from './extensions/application/host-session';
+import { JsonSchemas } from './extensions/infrastructure/json-schemas';
 import { bindExtensionHealth } from './extensions/ipc/extension-health';
 import { effectiveActivationEvents } from './extensions/domain/activation-events';
 import type { EditorRequests } from './extensions/ipc/editor-requests';
@@ -147,6 +148,9 @@ function getExtensionsRoot(): string {
 
 // ── Install / list / uninstall ──────────────────────────────────────────
 
+const schemaReader = new JsonSchemas();
+export const jsonResources = () => safeModeService.active ? [] : schemaReader.resources(extensionRegistry.list());
+
 function entryToPayload(
   entry: InstalledExtensionRecord,
   trustState: 'trusted' | 'restricted' = getWorkspaceTrustStatus().state,
@@ -158,6 +162,7 @@ function entryToPayload(
   const iconThemes = iconThemeReader.read(entry);
   const productIcons = readProductIcons(entry);
   const grammars = grammarReader.read(entry);
+  const { bindings } = schemaReader.read(entry);
   const compatibility = compatibilityAnalyzer.analyze(entry, {
     themes: themes.length,
     snippets: snippets.length,
@@ -181,6 +186,7 @@ function entryToPayload(
     customEditors: entry.customEditors?.length ?? 0,
     notebooks: entry.notebooks?.length ?? 0,
     notebookRenderer: entry.notebookRenderer?.length ?? 0,
+    jsonValidation: bindings.length,
     authentication: entry.authentication?.length ?? 0,
     views: entry.views?.filter(view => view.type === 'tree').length ?? 0,
     viewsContainers: entry.viewsContainers?.length ?? 0,
@@ -219,6 +225,7 @@ function entryToPayload(
     commands: entry.commands,
     keybindings: entry.keybindings,
     grammars,
+    ...(!safeMode && bindings.length > 0 && { jsonValidation: bindings }),
     semanticTokenScopes: entry.semanticTokenScopes,
     menus: entry.menus,
     capabilities: entry.capabilities,

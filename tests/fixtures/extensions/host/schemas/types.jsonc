@@ -1,0 +1,6 @@
+{
+  // El ejemplo admite dos valores.
+  "definitions": {
+    "mode": { "enum": ["normal", "rápido"] },
+  }
+}

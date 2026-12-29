@@ -56,3 +56,15 @@ marcas. Al habilitarla reaparecieron sin tener que reabrir el archivo.
 
 La prueba cubre estas dos reglas en una carpeta local de confianza.
 No acredita todos los servidores que usan el protocolo LSP.
+
+## Validación de configuraciones sin conexión
+
+Se volvieron a abrir los perfiles con los tres paquetes de la tabla.
+Cada uno recuperó sus tres reglas de `jsonValidation` sin reinstalarse.
+Con Prettier se probaron `.prettierrc`, `.prettierrc.json` y la clave
+`prettier` de `package.json`. Monaco marcó `"printWidth": "abc"` y
+aceptó `"printWidth": 80`. Para ESLint se probaron `.eslintrc`,
+`.eslintrc.json` y `eslintConfig` en `package.json`. El valor
+`"extends": 42` produjo un aviso y `"extends": "eslint:recommended"`
+pasó la validación. Se consultó el servicio JSON con modelos temporales,
+sin editar los archivos de configuración de la prueba de formato.

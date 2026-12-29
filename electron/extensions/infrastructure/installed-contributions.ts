@@ -5,7 +5,7 @@ import type { InstalledExtensionRecord, NormalizedExtensionManifest } from '../d
 import { EXTENSION_IDENTIFIER_PATTERN } from '../domain/extension-manifest';
 import { readPackageMessages, translateLabels } from './manifest-localization';
 
-export const CONTRIBUTION_SCHEMA = 9;
+export const CONTRIBUTION_SCHEMA = 10;
 type Source = { manifest: NormalizedExtensionManifest; labels: Map<string, string> };
 
 /** Installed versions are immutable. Fill in metadata added after a VSIX
@@ -62,6 +62,7 @@ export class InstalledContributions {
       ...(!entry.customEditors && parts.has('customEditors') && { customEditors: source.customEditors }),
       ...(!entry.notebooks && parts.has('notebooks') && { notebooks: source.notebooks }),
       ...(!entry.notebookRenderer && parts.has('notebookRenderer') && { notebookRenderer: source.notebookRenderer }),
+      ...(!entry.jsonValidation && parts.has('jsonValidation') && { jsonValidation: source.jsonValidation }),
       ...(!entry.authentication && parts.has('authentication') && { authentication: source.authentication }),
       ...(!entry.icons && parts.has('icons') && { icons: source.icons }),
       ...(!entry.productIconThemes && parts.has('productIconThemes') && { productIconThemes: source.productIconThemes }),

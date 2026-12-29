@@ -29,6 +29,7 @@ de cada función, con los límites conocidos.
 
 | Área | Estado | Observaciones |
 | --- | --- | --- |
+| Esquemas JSON | `declarative` | [Validación con Monaco](./extensions-phase5-progress.md) mediante `jsonValidation`, recursos del VSIX, referencias locales y copias incluidas para Prettier y ESLint. Sin descarga de esquemas |
 | Perfiles | `partial` | Apertura desde la interfaz y CLI. Inventario, ajustes y confianza por perfil. Sin importación, sincronización entre equipos ni eliminación |
 | Recomendaciones | `partial` | `@recommended`, listas de la carpeta local de confianza, exclusiones, configuración de ESLint y Prettier y ocultación por perfil. Sin espacios multirraíz ni SSH |
 | Open VSX search/detail | `partial` | [Búsqueda paginada y ficha por versión](./extensions-phase10-progress.md). Filtros locales, plataforma, API de destino y documentación. Se acota el historial consultado y el README |
@@ -104,7 +105,7 @@ reportará. Prioridad inicial:
 | --- | --- | --- |
 | Apariencia/lenguaje básico | themes, snippets, languages, grammars, iconThemes, productIconThemes, colors, icons | M2 |
 | Configuración/contexto | configuration, configurationDefaults, commands, keybindings, menus | M2 |
-| Validación/build | jsonValidation, problemPatterns, problemMatchers, breakpoints | M2/M7 |
+| Validación/build | jsonValidation, problemPatterns, problemMatchers, breakpoints | M5/M7 |
 | Workbench | views, viewsContainers, viewsWelcome, walkthroughs | M6 |
 | Lenguaje runtime | semanticTokenScopes y providers vía API | M5 |
 | Debug/tasks/tests | debuggers, taskDefinitions y APIs runtime | M7 |

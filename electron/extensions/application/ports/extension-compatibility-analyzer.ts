@@ -28,6 +28,7 @@ export interface LoadedContributionCounts {
   customEditors: number;
   notebooks: number;
   notebookRenderer: number;
+  jsonValidation: number;
   authentication: number;
   views: number;
   viewsContainers: number;

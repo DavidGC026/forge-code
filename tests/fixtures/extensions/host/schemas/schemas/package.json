@@ -1,0 +1,7 @@
+{
+  "type": "object",
+  "properties": {
+    "prettier": { "$ref": "https://json.schemastore.org/prettierrc" },
+    "eslintConfig": { "$ref": "https://json.schemastore.org/eslintrc" }
+  }
+}

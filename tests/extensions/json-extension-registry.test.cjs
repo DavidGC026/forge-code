@@ -134,7 +134,7 @@ function installation(t, alter = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-catalog-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const record = installedRecord({
-    enabled: false, main: './old.js', contributes: ['views', 'viewsContainers', 'commands', 'languages'],
+    enabled: false, main: './old.js', contributes: ['views', 'viewsContainers', 'commands', 'languages', 'jsonValidation'],
     commands: [{ command: 'hello', title: 'Mi comando' }], languages: [{ id: 'xyz' }],
   });
   record.dir = path.join(root, record.id, record.version);
@@ -146,6 +146,7 @@ function installation(t, alter = {}) {
       viewsContainers: { activitybar: [{ id: 'test', title: 'Test' }] },
       views: { test: [{ id: 'test.all', name: 'All' }] },
       commands: [{ command: 'hello', title: 'Changed', icon: '$(pass)' }, { command: 'new' }],
+      jsonValidation: [{ fileMatch: '.xyzc', url: './schema.json' }],
       languages: [{ id: 'xyz', filenamePatterns: ['*.xyz.*'] }],
     },
     ...alter,
@@ -172,6 +173,8 @@ test('existing installations recover display data without reinstallation, activa
   assert.equal(current.views[0].id, 'test.all');
   assert.equal(current.viewsContainers[0].title, 'Test');
   assert.deepEqual(current.languages[0].filenamePatterns, ['*.xyz.*']);
+  assert.deepEqual(current.jsonValidation, [{ fileMatch: ['.xyzc'], url: './schema.json' }]);
+  assert.equal(config().extensions[record.id].jsonValidation, undefined);
   assert.equal(config().extensions[record.id].views, undefined);
   registry.get(record.id);
   assert.equal(reads(), 1);

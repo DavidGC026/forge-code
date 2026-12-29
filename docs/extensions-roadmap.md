@@ -250,6 +250,9 @@ Criterios de salida:
 
 ## Milestone 5 — Language features
 
+La [validación declarativa de JSON](./extensions-phase5-progress.md) admite
+esquemas empaquetados y copias locales para Prettier y ESLint.
+
 Las extensiones de lenguaje pueden publicar diagnósticos en Monaco y
 Problemas, aplicar formato por documento, selección o al escribir, y
 ofrecer completado, ayuda al pasar el cursor, firmas y acciones rápidas.

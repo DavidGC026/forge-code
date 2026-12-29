@@ -162,6 +162,7 @@ export interface InstalledExtensionPayload {
     requiresExtensionHost: boolean;
   };
   compatibility: ExtensionCompatibilityReport;
+  jsonValidation?: import('./json-schema').JsonBinding[];
   /** Disabled extensions stay listed but the renderer applies none of their
    *  contributions. */
   enabled: boolean;

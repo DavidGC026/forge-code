@@ -41,6 +41,7 @@ import {
   catalogVersions,
   searchOpenVsx,
   getOpenVsxDetail,
+  jsonResources,
   listExtensions,
   listConfiguration,
   setConfigurationValue,
@@ -1811,6 +1812,11 @@ ipcMain.handle('ext:detail', async (_event, extensionId: string, version?: strin
     throw new Error('Identificador de extensión requerido.');
   }
   return getOpenVsxDetail(extensionId, version);
+});
+
+ipcMain.handle('ext:jsonSchemas', ({ sender, senderFrame }) => {
+  if (!BrowserWindow.fromWebContents(sender) || senderFrame !== sender.mainFrame) throw new Error('Se requiere una ventana de Forge.');
+  return jsonResources();
 });
 
 ipcMain.handle('ext:list', async () => {

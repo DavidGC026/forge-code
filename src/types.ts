@@ -124,6 +124,7 @@ export const extensionToLanguage: Record<string, string> = {
   js: 'javascript',
   jsx: 'javascript',
   json: 'json',
+  jsonc: 'json',
   html: 'html',
   htm: 'html',
   css: 'css',
@@ -174,7 +175,7 @@ export function getLanguageFromPath(filePath: string): string {
   if (lowerName === 'makefile') return 'plaintext';
 
   const ext = name.includes('.') ? name.split('.').pop()?.toLowerCase() || '' : '';
-  return Object.prototype.hasOwnProperty.call(extensionToLanguage, ext) ? extensionToLanguage[ext] : 'plaintext';
+  return Object.prototype.hasOwnProperty.call(extensionToLanguage, ext) ? extensionToLanguage[ext] : associations.jsonFile(name) ? 'json' : 'plaintext';
 }
 
 // ── Terminal Disposable ────────────────────────────────────────────────
@@ -601,6 +602,7 @@ export interface InstalledExtension {
     requiresExtensionHost: boolean;
   };
   compatibility: ExtensionCompatibilityReport;
+  jsonValidation?: import('../electron/extensions/domain/json-schema').JsonBinding[];
   /** Disabled extensions stay installed but contribute nothing. */
   enabled: boolean;
   /** Retained version an explicit rollback would return to, if any. */
@@ -930,6 +932,7 @@ export interface ElectronAPI {
     debug: import('../electron/extensions/domain/debug').DebugApi;
     webviews: import('../electron/extensions/domain/webviews').WebApi;
     notebooks: import('../electron/extensions/domain/notebook-protocol').NotebookApi;
+    jsonSchemas: () => Promise<import('../electron/extensions/domain/json-schema').JsonResource[]>;
     health: import('../electron/extensions/domain/extension-health').HealthApi;
     updates: import('../electron/extensions/domain/extension-updates').UpdateApi;
     auth: import('../electron/extensions/domain/authentication').AuthApi;

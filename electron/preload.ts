@@ -329,6 +329,7 @@ export interface ElectronAPI {
     debug: import('./extensions/domain/debug').DebugApi;
     webviews: import('./extensions/domain/webviews').WebApi;
     notebooks: import('./extensions/domain/notebook-protocol').NotebookApi;
+    jsonSchemas: () => Promise<import('./extensions/domain/json-schema').JsonResource[]>;
     health: import('./extensions/domain/extension-health').HealthApi;
     updates: import('./extensions/domain/extension-updates').UpdateApi;
     auth: import('./extensions/domain/authentication').AuthApi;
@@ -799,6 +800,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       open: query => ipcRenderer.invoke('ext:notebooks:open', query),
       request: query => ipcRenderer.invoke('ext:notebooks:request', query),
     },
+    jsonSchemas: () => ipcRenderer.invoke('ext:jsonSchemas'),
     health: {
       ...extensionFeed<import('./extensions/domain/extension-health').HealthSnapshot>('ext:health'),
       clear: () => ipcRenderer.invoke('ext:health:clear'),

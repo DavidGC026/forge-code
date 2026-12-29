@@ -1,12 +1,13 @@
 import type { InstalledExtension, Tab } from '../types';
 
 type Pattern = { test(value: string): boolean };
-type Source = Pick<InstalledExtension, 'enabled' | 'languages'>;
+type Source = Pick<InstalledExtension, 'enabled' | 'languages' | 'jsonValidation'>;
 
 /** Monaco cannot unregister language ids. Keep file associations separate
  * so disabling a contribution takes effect even while a tab stays open. */
 export class LanguageAssociations {
   private patterns: { id: string; length: number; path: boolean; matcher: Pattern }[] = [];
+  private jsonFiles = new Set<string>();
   private cache = new Map<string, string | undefined>();
   private files = new Map<string, string>();
   private suffixes = new Map<string, string>();
@@ -15,9 +16,17 @@ export class LanguageAssociations {
     this.patterns = [];
     this.cache.clear();
     this.files.clear();
+    this.jsonFiles.clear();
     this.suffixes.clear();
     for (const source of sources) {
       if (source.enabled === false) continue;
+      for (const binding of source.jsonValidation ?? []) {
+        if (binding.fileMatch.some(item => item.startsWith('!'))) continue;
+        for (const name of binding.fileMatch) {
+          if (/^\.[a-zA-Z0-9_.-]+$/.test(name) && this.jsonFiles.size < 1024)
+            this.jsonFiles.add(name.toLowerCase());
+        }
+      }
       for (const contribution of source.languages ?? []) {
         const { id, extensions, filenames } = contribution;
         if (!id || id.length > 256 || /[\s\0]/.test(id)) continue;
@@ -49,6 +58,10 @@ export class LanguageAssociations {
     if (this.cache.size >= 2048) this.cache.delete(this.cache.keys().next().value!);
     this.cache.set(file, id);
     return id;
+  }
+
+  jsonFile(name: string) {
+    return this.jsonFiles.has(name.toLowerCase());
   }
 
   private resolve(file: string) {

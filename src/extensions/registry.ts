@@ -10,6 +10,7 @@
 // so applyExtensions() remembers the latest payload and attachMonaco()
 // (called from the editor's beforeMount) replays it.
 
+import { applyJsonSchemas } from './jsonSchemas';
 import { monacoProviders } from './language';
 import { editorMarks } from './editorMarks';
 import { diagnosticMarkers } from './diagnosticMarkers';
@@ -467,6 +468,7 @@ export function attachMonaco(monaco: Monaco): void {
   editorMarks.attach(monaco, documentSyncService);
   monacoProviders.attach(monaco, documentSyncService);
   contributionRegistry.sync(monaco, pendingExtensions);
+  applyJsonSchemas(monaco, pendingExtensions);
   editorMenuService.attach(monaco.editor);
 }
 
@@ -493,6 +495,7 @@ export function applyExtensions(extensions: InstalledExtension[]): void {
   editorMenuService.sync(active);
   if (monacoInstance) {
     contributionRegistry.sync(monacoInstance, active);
+    applyJsonSchemas(monacoInstance, active);
   }
 }
 

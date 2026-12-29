@@ -198,6 +198,7 @@ export interface NormalizedExtensionManifest {
   customEditors?: import('./custom-editors').CustomEditorDeclaration[];
   notebooks?: import('./notebooks').NotebookDeclaration[];
   notebookRenderer?: import('./notebooks').RendererDeclaration[];
+  jsonValidation?: import('./json-schema').JsonValidation[];
   authentication?: import('./authentication').AuthProvider[];
   viewsContainers?: import('./view-manifest').ViewContainer[];
   /** Where the extension declares it is willing to run (`capabilities`). */
