@@ -2,22 +2,14 @@ import path from 'path';
 import type { TaskRun } from '../domain/tasks';
 import { problemLimits, resolveMatchers, type Matcher, type ProblemContributions, type Found, type ParseInput } from '../domain/problem-matchers';
 import { sanitizeDiagnostic, type DiagnosticGroup } from '../domain/diagnostics';
+import { inside, type LocationAccess } from './execution-target';
 
-type Options = {
-  trusted(): boolean;
-  workspace(): string | null;
-  authorise(owner: string, path: string): Promise<string>;
-  file(path: string): Promise<boolean>;
+type Options = LocationAccess & {
   publish(groups: DiagnosticGroup[]): void;
   parse(input: ParseInput, signal: AbortSignal): Promise<Found[] | null>;
 };
 export type TaskMonitor = { data(text: string): void; end(complete: boolean): void };
 type Collection = { source: AbortController; groups: DiagnosticGroup[] };
-
-function inside(root: string, target: string) {
-  const rel = path.relative(root, target);
-  return !!rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
-}
 
 function resolveFile(file: string, rule: Matcher, root: string, cwd: string) {
   if (!file || !rule || /[\p{Cc}\p{Cf}]/u.test(file) || file.includes('://')) return;

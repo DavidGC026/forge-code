@@ -1,6 +1,8 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
 import { AuthenticationService, type AuthOwner } from '../application/authentication-service';
 import type { AuthChoice, AuthRegistration, ManageAuth } from '../domain/authentication';
+import { TestService } from '../application/test-service';
+import type { TestRequest, TestUpdate } from '../domain/testing';
 import { TaskProblems } from '../application/task-problems';
 import { OutputParser } from '../infrastructure/parse-task-output';
 import type { DiagnosticGroup } from '../domain/diagnostics';
@@ -29,10 +31,19 @@ type Options = {
   fs: ExtensionFileSystemPort;
 };
 
+function control<T>(channel: string, handler: (query: T) => unknown) {
+  ipcMain.handle(channel + ':request', ({ sender, senderFrame }, query: T) => {
+    if (!BrowserWindow.fromWebContents(sender) || senderFrame !== sender.mainFrame) return false;
+    return handler(query);
+  });
+}
+
 /** Desktop integrations share the host generation and the window boundary. */
 export class DesktopFeatures {
   private readonly consent = new Consent();
   readonly links: UriService;
+  private tests: TestService;
+  private testFeed = publishSnapshot('ext:tests', () => this.tests.snapshot(), 24);
   private tasks: TaskService;
   private taskFeed = publishSnapshot('ext:tasks', () => this.tasks.snapshot(), 16);
   private auth: AuthenticationService;
@@ -42,12 +53,20 @@ export class DesktopFeatures {
 
   private terminals?: ExtensionTerminals;
   constructor(private options: Options) {
+    const access = {
+      trusted: options.trusted, workspace: options.workspace,
+      authorise: (owner: string, target: string) => options.access.authorise(owner, target, 'read'),
+      file: async (target: string) => ((await options.fs.stat(target)).type & 1) === 1,
+    };
+    this.tests = new TestService({
+      ...access, changed: () => this.testFeed.changed(),
+      send: (owner, payload) => options.host.request('features.event', { name: 'tests', payload },
+        { extensionId: owner, timeoutMs: 30_000 }),
+    });
     const parser = new OutputParser();
     this.tasks = new TaskService({
       problems: new TaskProblems({
-        trusted: options.trusted, workspace: options.workspace, publish: options.taskDiagnostics,
-        authorise: (owner, target) => options.access.authorise(owner, target, 'read'),
-        file: async target => ((await options.fs.stat(target)).type & 1) === 1,
+        ...access, publish: options.taskDiagnostics,
         parse: (input, signal) => parser.parse(input, signal),
       }),
       trusted: options.trusted, workspace: options.workspace, activate: options.activate,
@@ -94,12 +113,14 @@ export class DesktopFeatures {
   begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner)[]) {
     this.consent.reset();
     this.terminals?.begin(records.map(record => record.id));
+    this.tests.begin(records.map(record => record.id));
     this.tasks.begin(records);
     this.auth.begin(records);
     this.links.begin(records);
     this.scm.begin(records);
   }
   handle(owner: string, method: string, data: unknown) {
+    if (method === 'features.tests') return this.tests.update(owner, data as TestUpdate);
     if (method === 'features.tasks') return this.tasks.update(owner, data as TaskUpdate);
     if (method === 'features.terminal') return this.terminals?.handle(owner, data as TerminalAction) ?? false;
     if (method === 'features.auth.register') return this.auth.register(owner, data as AuthRegistration);
@@ -112,20 +133,13 @@ export class DesktopFeatures {
   }
 
   register() {
+    this.testFeed.register();
+    control<TestRequest>('ext:tests', query => this.tests.request(query));
     this.taskFeed.register();
-    ipcMain.handle('ext:tasks:request', ({ sender, senderFrame }, query: TaskRequest) => {
-      if (!BrowserWindow.fromWebContents(sender) || sender.mainFrame !== senderFrame) return false;
-      return this.tasks.request(query);
-    });
+    control<TaskRequest>('ext:tasks', query => this.tasks.request(query));
     this.authFeed.register();
-    ipcMain.handle('ext:auth:request', ({ sender, senderFrame }, query: ManageAuth) => {
-      if (!BrowserWindow.fromWebContents(sender) || sender.mainFrame !== senderFrame) return false;
-      return this.auth.manage(query);
-    });
+    control<ManageAuth>('ext:auth', query => this.auth.manage(query));
     this.scmFeed.register();
-    ipcMain.handle('ext:scm:request', ({ sender, senderFrame }, query: ScmRequest) => {
-      if (!BrowserWindow.fromWebContents(sender) || senderFrame !== sender.mainFrame) return null;
-      return this.scm.request(query);
-    });
+    control<ScmRequest>('ext:scm', query => this.scm.request(query));
   }
 }

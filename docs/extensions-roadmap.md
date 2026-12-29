@@ -318,7 +318,7 @@ Trabajo:
 
 - Proveedores, ejecuciones y patrones de problemas disponibles al finalizar.
 - Terminal API sobre el servicio PTY persistente.
-- Testing API y panel de resultados.
+- Controladores de pruebas y panel de resultados disponibles. Falta cobertura visual.
 - Debug configuration providers y tracker factories.
 - DAP session manager y UI de debugging.
 - Workspace Trust obligatorio en rutas de ejecución.

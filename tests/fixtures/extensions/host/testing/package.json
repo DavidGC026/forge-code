@@ -1,0 +1,16 @@
+{
+  "name": "testing",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "displayName": "Forge · Pruebas de ensayo",
+  "main": "./extension.js",
+  "engines": { "vscode": "^1.85.0" },
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "contributes": {
+    "commands": [
+      { "command": "fixture.tests.direct", "title": "Lanzar prueba directa" },
+      { "command": "fixture.tests.stats", "title": "Contar las ejecuciones de prueba" }
+    ]
+  }
+}

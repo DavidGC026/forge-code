@@ -95,3 +95,27 @@ En la prueba de Linux se mostró uno. El contador de la tarea abrió
 **Problemas** y el aviso seleccionó las cuatro primeras letras de la
 tercera línea de `tareas.txt`. Al repetir la tarea sin errores se
 retiraron el subrayado y el aviso.
+
+## 7.4 — Pruebas de extensiones
+
+En **Ejecutar**, la sección **Pruebas** aparece al registrar un controlador.
+Admite colecciones anidadas, carga al expandir, actualización, perfiles
+con etiquetas y configuración, ejecución de todos los casos o una rama,
+cancelación y limpieza de resultados. El panel muestra el estado y duración,
+los mensajes de fallo, los valores esperado y recibido y la salida reciente.
+Al elegir un caso se revisa el acceso al archivo de la ubicación del fallo
+o del propio caso antes de abrir el rango.
+
+Se admiten `tests.createTestController`, `TestRunRequest`, `TestTag`,
+`TestMessage.diff`, eventos de cancelación y los métodos de resultado
+de `TestRun`. Se muestran hasta 1 500 nodos por controlador, ocho mensajes
+por prueba y 65 536 caracteres de salida por controlador. Los resultados
+pertenecen a la sesión. No se almacenan al cerrar. Los perfiles de depuración
+o cobertura pueden ejecutar el manejador de la extensión. Quedan pendientes
+la ejecución continua y la visualización de cobertura.
+
+El VSIX `testing` se probó en Linux junto con `tasks`. Descubrió dos casos
+al expandir, mostró un éxito y un fallo con comparación, abrió la tercera
+línea del archivo, repitió el caso seleccionado y canceló un perfil lento.
+Tras revocar la confianza desapareció el controlador y la ejecución por
+comando directo fue rechazada.
