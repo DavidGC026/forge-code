@@ -1,6 +1,22 @@
+import { create } from 'zustand';
+import { useTrees } from './treeCatalog';
 import type { WebPanel, WebSnapshot } from '../../electron/extensions/domain/webviews';
 import type { Tab } from '../types';
 import { useStore } from '../store';
+
+export const useWebSidebars = create<{ panels: WebPanel[] }>(() => ({ panels: [] }));
+
+function updateSidebars(panels: WebPanel[]) {
+  const previous = useWebSidebars.getState().panels;
+  useWebSidebars.setState({ panels });
+  for (const panel of panels) {
+    const shown = previous.find(item => item.key === panel.key)?.reveal ?? 0;
+    if (panel.reveal <= shown) continue;
+    const group = useTrees.getState().containers.find(entry => entry.views.some(view =>
+      view.type === 'webview' && view.owner === panel.owner && view.id === panel.type));
+    if (group) useStore.setState({ activeSidebarPanel: group.id, sidebarVisible: true });
+  }
+}
 
 function makeTab(panel: WebPanel): Tab {
   const id = 'webview:' + panel.key;
@@ -19,7 +35,8 @@ export function watchWebviews() {
   function accept(snapshot: WebSnapshot) {
     if (!active || snapshot.revision <= revision) return;
     revision = snapshot.revision;
-    const models = new Map(snapshot.panels.map(panel => [panel.key, panel]));
+    updateSidebars(snapshot.panels.filter(panel => panel.sidebar));
+    const models = new Map(snapshot.panels.filter(panel => !panel.sidebar).map(panel => [panel.key, panel]));
     for (const key of closing) if (!models.has(key)) closing.delete(key);
     const state = useStore.getState();
     const openTabs: Tab[] = [];
@@ -63,5 +80,5 @@ export function watchWebviews() {
   });
   const listener = api.onChange(accept);
   void api.snapshot().then(accept).catch(() => {});
-  return () => { active = false; stop(); listener.dispose(); };
+  return () => { active = false; stop(); listener.dispose(); updateSidebars([]); };
 }

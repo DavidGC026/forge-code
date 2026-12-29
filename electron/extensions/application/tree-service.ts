@@ -26,14 +26,14 @@ export class TreeService {
   private byId = new Map<string, View>();
   constructor(private ports: Ports) {}
 
-  begin(sources: TreeSource[]) {
+  begin(sources: TreeSource[], includeWebviews = false) {
     this.views.clear();
     this.byId.clear();
     for (const source of sources) {
       const commands = new Set(source.menus?.filter(item => item.menu === 'view/item/context').map(item => item.command));
       const containers = new Map(source.viewsContainers?.map(item => [item.id, item.title]));
       for (const entry of source.views ?? []) {
-        if (entry.type !== 'tree' || this.byId.has(entry.id) || this.views.size >= 512) continue;
+        if ((entry.type !== 'tree' && !includeWebviews) || this.byId.has(entry.id) || this.views.size >= 512) continue;
         const key = this.next++;
         const info = { ...entry, owner: source.id, containerName: containers.get(entry.container),
           key, ready: false, revision: 0 };
@@ -72,7 +72,7 @@ export class TreeService {
 
   update(owner: string, change: TreeChange): boolean {
     const view = this.byId.get(change?.id);
-    if (!view || view.info.owner !== owner || !ticket(change.provider) || !ticket(change.revision)) return false;
+    if (!view || view.info.type !== 'tree' || view.info.owner !== owner || !ticket(change.provider) || !ticket(change.revision)) return false;
     if (change.kind === 'register') {
       if (view.provider || change.revision !== 1) return false;
       view.provider = change.provider;
@@ -130,7 +130,7 @@ export class TreeService {
 
   async request(sender: number, query: TreeRequest): Promise<TreeResponse> {
     const view = this.views.get(query?.key);
-    if (!view) return null;
+    if (!view || view.info.type !== 'tree') return null;
     const audience = view.windows.get(sender);
     if (query.action === 'visible') {
       if (typeof query.visible !== 'boolean') return false;

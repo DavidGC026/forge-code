@@ -19,10 +19,13 @@ function setup(t) {
   const workspace = path.join(dir, 'project');
   fs.mkdirSync(workspace);
   fs.mkdirSync(media);
-  const records = [{ id: owner, dir }, { id: other, dir }];
+  const records = [{ id: owner, dir, views: [
+    { type: 'webview', id: 'book', name: 'Notas' }, { type: 'tree', id: 'tree', name: 'Árbol' },
+  ] }, { id: other, dir }];
   const mounts = [], commands = [], links = [], updates = [];
   const state = { trusted: true, client: 10, approve: false };
   const service = new WebviewService({
+    activate: (id, reason) => state.activate?.(id, reason),
     trusted: () => state.trusted, workspace: () => workspace, client: () => state.client, changed() {},
     mount(options) {
       const info = { options, disposed: false, posts: [], layouts: [] };
@@ -221,4 +224,64 @@ test('sin confianza se rechaza la creación y las opciones inseguras no se habil
   await tick();
   assert.equal(service.update(owner, { ...updates[0], kind: 'post', message: '4' }), false);
   assert.throws(() => { panel.webview.html = 'x'.repeat(viewLimits.html + 1); }, /demasiado/);
+});
+
+test('la vista lateral activa al dueño declarado una vez y mantiene la ventana original', async t => {
+  const { service, api, state, request, mounts } = setup(t);
+  const events = [];
+  let view;
+  state.activate = async (...args) => { events.push(args); state.client = 22; };
+  const provider = api.registerWebviewViewProvider('book', {
+    async resolveWebviewView(model, context, cancel) {
+      view = model;
+      assert.equal(context.state, undefined);
+      assert.equal(cancel.isCancellationRequested, false);
+      view.title = 'Apuntes';
+      view.description = 'Ahora';
+      view.badge = { value: 2, tooltip: 'Notas' };
+      view.onDidChangeVisibility(() => events.push(view.visible));
+      view.webview.html = '<p>Hoy</p>';
+    },
+  });
+  assert.throws(() => api.registerWebviewViewProvider('book', { resolveWebviewView() {} }), /duplicado/);
+  const resolve = (id, type) => service.resolver.sidebar(10, id, type);
+  assert.equal(await resolve(other, 'book'), false);
+  assert.equal(await resolve(owner, 'tree'), false);
+  assert.deepEqual(await Promise.all([resolve(owner, 'book'), resolve(owner, 'book')]), [true, true]);
+  assert.equal(await resolve(owner, 'book'), true);
+  assert.deepEqual(events, [[owner, 'onView:book']]);
+  assert.deepEqual(service.snapshot(22).panels, []);
+  const info = service.snapshot(10).panels[0];
+  assert.equal(info.sidebar, true);
+  assert.equal(info.title, 'Apuntes');
+  assert.equal(info.description, 'Ahora');
+  assert.equal(info.badge.value, 2);
+  assert.equal(info.reveal, 0);
+  request('layout', info.key, { bounds }, 10);
+  assert.equal(mounts[0].options.html, '<p>Hoy</p>');
+  request('layout', info.key, {}, 10);
+  assert.deepEqual(events.slice(1), [true, false]);
+  view.show();
+  await tick();
+  assert.ok(service.snapshot(10).panels[0].reveal > 0);
+  provider.dispose();
+  await tick();
+  assert.deepEqual(service.snapshot(10).panels, []);
+});
+
+test('desconectar durante la activación y rechazar el proveedor no deja paneles sueltos', async t => {
+  const { service, api, state } = setup(t);
+  let resume;
+  state.activate = () => new Promise(resolve => { resume = resolve; });
+  api.registerWebviewViewProvider('book', { resolveWebviewView() { throw new Error('fallo'); } });
+  const job = service.resolver.sidebar(10, owner, 'book');
+  service.disconnect(10);
+  resume();
+  assert.equal(await job, false);
+  state.activate = undefined;
+  assert.equal(await service.resolver.sidebar(10, owner, 'book'), false);
+  await tick();
+  assert.equal(service.snapshot(10).panels.length, 0);
+  assert.equal(service.update(owner, { kind: 'create', token: 'a'.repeat(32), nonce: 'b'.repeat(32),
+    type: 'book', title: 'Notas', options: { scripts: true, commands: [], forms: false, retain: false }, resolved: true }), false);
 });

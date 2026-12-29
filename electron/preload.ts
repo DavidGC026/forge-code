@@ -762,6 +762,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     webviews: {
       ...extensionFeed<import('./extensions/domain/webviews').WebSnapshot>('ext:webviews'),
+      resolve: (owner, type) => ipcRenderer.invoke('ext:webviews:resolve', owner, type),
       request: query => ipcRenderer.invoke('ext:webviews:request', query),
     },
     auth: {

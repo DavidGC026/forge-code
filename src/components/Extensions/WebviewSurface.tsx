@@ -4,15 +4,18 @@ import type { WebBounds, WebPanel } from '../../../electron/extensions/domain/we
 
 function measure(element: HTMLElement): WebBounds | undefined {
   const rect = element.getBoundingClientRect();
-  const x = Math.ceil(rect.left), y = Math.ceil(rect.top);
-  const width = Math.floor(rect.right) - x, height = Math.floor(rect.bottom) - y;
+  const clip = element.closest('.sidebar-scroll')?.getBoundingClientRect();
+  const x = Math.ceil(Math.max(rect.left, clip?.left ?? 0));
+  const y = Math.ceil(Math.max(rect.top, clip?.top ?? 0));
+  const width = Math.floor(Math.min(rect.right, clip?.right ?? innerWidth)) - x;
+  const height = Math.floor(Math.min(rect.bottom, clip?.bottom ?? innerHeight)) - y;
   if (x < 0 || y < 0 || width < 12 || height < 12 || x + width > innerWidth || y + height > innerHeight) return;
   return { x, y, width, height };
 }
 
 function obscured(element: HTMLElement, bounds: WebBounds) {
   const { x, y, width, height } = bounds;
-  for (const overlay of document.querySelectorAll('.context-menu, [role="dialog"], [role="menu"]')) {
+  for (const overlay of document.querySelectorAll('.context-menu, .dropdown-menu, [role="dialog"], [role="menu"]')) {
     if (overlay.contains(element) || element.contains(overlay)) continue;
     const r = overlay.getBoundingClientRect();
     if (r.width && r.height && r.right > x && r.bottom > y && r.left < x + width && r.top < y + height) return true;

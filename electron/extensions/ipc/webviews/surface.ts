@@ -82,7 +82,10 @@ export function mountWebview(options: SurfaceOptions): WebSurface {
     if (input.type === 'keyDown' && (input.control || input.meta) && !input.alt && !input.shift &&
       input.key.toLowerCase() === 'w') {
       event.preventDefault();
-      if (attached && valid() && !input.isAutoRepeat) options.close();
+      if (attached && valid() && !input.isAutoRepeat) {
+        if (options.sidebar) client.focus();
+        else options.close();
+      }
     }
   });
   wc.ipc.on('view:initial', event => {

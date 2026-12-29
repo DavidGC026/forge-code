@@ -80,7 +80,7 @@ El motor declarativo cerró en el Milestone 2.
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |
 | Notebooks | `partial` | Documentos sin título programáticos, celdas de texto y eventos en el host. Sin editor visual todavía |
 | Árboles | `partial` | Carga por ramas, selección, casillas, eventos, control de acceso y `TreeView.reveal` mediante `getParent`. [Estado de la integración](./extensions-phase6-progress.md) |
-| Webviews | `partial` | Paneles de una columna, recursos locales, mensajería JSON, estado y retención limitada en carpetas de confianza. [Política y pruebas](./extensions-phase8-progress.md) |
+| Webviews | `partial` | Paneles de una columna, vistas laterales por proveedor, recursos locales, mensajería JSON, estado y retención limitada en carpetas de confianza. [Política y pruebas](./extensions-phase8-progress.md) |
 | Remote extension host | `unsupported` | Remote SSH no ejecuta extensiones junto al workspace |
 | Workspace Trust | `compatible` | Trust por workspace y Restricted Mode con política de activación honrada por el host: una extensión bloqueada ni siquiera viaja en el handshake. Safe Mode (`--disable-extensions` o decisión persistida) vacía el conjunto activable en el origen |
 | Extension Host (kernel) | `compatible` | `utilityProcess` con handshake, envelope RPC, heartbeat, backoff y circuit breaker; carga extensiones, activa por evento, ejecuta comandos y se diagnostica en la UI (estado, tiempos, fallos). Safe Mode disponible. El Hello World oficial corre sin modificar |

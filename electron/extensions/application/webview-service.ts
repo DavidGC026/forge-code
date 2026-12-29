@@ -2,10 +2,13 @@ import {
   readBounds, readWebOptions, viewLimits, viewTitle, viewToken, viewType, webJSON,
   type WebBounds, type WebEvent, type WebOptions, type WebPanel, type WebRequest, type WebSnapshot, type WebUpdate,
 } from '../domain/webviews';
+import type { ViewManifest } from '../domain/view-manifest';
+import { readOptions } from '../domain/trees';
+import { WebviewResolver } from './webview-resolver';
 import { webCommand, webResource } from './webview-resources';
 
 export type SurfaceOptions = {
-  client: number; token: string; nonce: string; html: string; scripts: boolean;
+  client: number; token: string; nonce: string; html: string; scripts: boolean; sidebar?: boolean;
   live(): boolean;
   resource(pathname: string): ReturnType<typeof webResource>;
   ready(): void;
@@ -22,8 +25,9 @@ export type WebSurface = {
   post(message: string): void;
   dispose(): void;
 };
-export type WebOwner = { id: string; dir: string };
+export type WebOwner = { id: string; dir: string; views?: readonly ViewManifest[] };
 type Options = Parameters<typeof webResource>[0] & {
+  activate?(owner: string, reason: string): Promise<void>;
   trusted(): boolean;
   workspace(): string | null;
   client(): number | undefined;
@@ -44,14 +48,27 @@ export class WebviewService {
   private panels = new Map<number, Panel>();
   private nextKey = 1;
   private revision = 0;
-  constructor(private options: Options) {}
+  readonly resolver: WebviewResolver;
+  constructor(private options: Options) {
+    this.resolver = new WebviewResolver({
+      activate: options.activate, deliver: options.send, live: () => options.trusted() && !!options.workspace(),
+      exists: (client, owner, type) => [...this.panels.values()].some(item => item.client === client &&
+        item.owner === owner && item.model.sidebar && item.model.type === type && this.live(item)),
+      discard: token => {
+        const entry = [...this.panels.values()].find(item => item.token === token);
+        if (entry) this.remove(entry, true);
+      },
+    });
+  }
 
   begin(owners: WebOwner[]) {
+    this.resolver.begin(owners);
     for (const item of this.panels.values()) this.remove(item, false);
     this.owners = new Map(owners.map(record => [record.id, record]));
   }
 
   disconnect(client: number) {
+    this.resolver.disconnect(client);
     for (const item of this.panels.values()) if (item.client === client) this.remove(item, true);
   }
 
@@ -66,14 +83,18 @@ export class WebviewService {
     if (!record || !workspace || !this.options.trusted() || !viewToken(change?.token)) return false;
     const item = [...this.panels.values()].find(value => value.token === change.token);
     if (change.kind === 'create') {
-      const client = this.options.client();
+      const ticket = this.resolver.ticket(change.token);
+      if (!!ticket !== !!change.resolved ||
+          (ticket && (ticket.owner !== owner || ticket.request.type !== change.type))) return false;
+      const client = ticket?.client ?? this.options.client();
       const options = readWebOptions(change.options);
       const title = viewTitle(change.title);
       if (!client || item || !options || options.forms || !viewType(change.type) || !title || !viewToken(change.nonce) ||
         this.panels.size >= viewLimits.total ||
         [...this.panels.values()].filter(value => value.owner === owner).length >= viewLimits.perOwner) return false;
       const model: WebPanel = {
-        key: this.nextKey++, owner, type: change.type, title, reveal: this.revision + 1,
+        key: this.nextKey++, owner, type: change.type, title, reveal: ticket ? 0 : this.revision + 1,
+        sidebar: ticket?.request.role === 'sidebar',
         preserve: change.preserve === true, loading: true,
       };
       const panel: Panel = {
@@ -91,6 +112,14 @@ export class WebviewService {
         const title = viewTitle(change.title);
         if (!title) return false;
         item.model.title = title;
+        this.changed(item);
+        break;
+      }
+      case 'details': {
+        if (!item.model.sidebar) return false;
+        const { badge, description } = readOptions(change.details);
+        item.model.description = description;
+        item.model.badge = badge;
         this.changed(item);
         break;
       }
@@ -176,7 +205,7 @@ export class WebviewService {
     };
     try {
       item.surface = this.options.mount({
-        token, nonce, client, html, live, scripts: item.options.scripts, fail,
+        token, nonce, client, html, live, scripts: item.options.scripts, sidebar: item.model.sidebar, fail,
         resource: pathname => webResource(this.options, item, pathname, live),
         ready: () => {
           if (!live() || !item.surface) return;
@@ -185,7 +214,7 @@ export class WebviewService {
           for (const text of item.queue.splice(0)) item.surface.post(text);
           this.changed(item);
         },
-        close: () => { if (live()) this.remove(item, true); },
+        close: () => { if (live() && !item.model.sidebar) this.remove(item, true); },
         state: () => live() ? item.state : undefined,
         save: value => {
           if (live() && item.options.scripts && (value === '' || webJSON(value, viewLimits.state))) item.state = value || undefined;

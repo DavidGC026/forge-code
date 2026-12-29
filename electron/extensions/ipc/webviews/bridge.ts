@@ -21,20 +21,29 @@ export class WebviewBridge {
       client: () => {
         const wc = this.focused?.();
         if (!wc || wc.isDestroyed() || !windowFor(wc)) return;
-        if (!this.observing.has(wc)) {
-          this.observing.add(wc);
-          const id = wc.id;
-          wc.once('destroyed', () => this.service.disconnect(id));
-          wc.on('did-start-navigation', (_event, _url, sameDocument, mainFrame) => {
-            if (mainFrame && !sameDocument) this.service.disconnect(id);
-          });
-        }
+        this.observe(wc);
         return wc.id;
       },
     });
   }
 
+  private observe(wc: Electron.WebContents) {
+    if (!this.observing.has(wc)) {
+      this.observing.add(wc);
+      const id = wc.id;
+      wc.once('destroyed', () => this.service.disconnect(id));
+      wc.on('did-start-navigation', (_event, _url, sameDocument, mainFrame) => {
+        if (mainFrame && !sameDocument) this.service.disconnect(id);
+      });
+    }
+  }
+
   register() {
+    ipcMain.handle('ext:webviews:resolve', ({ sender, senderFrame }, owner: string, type: string) => {
+      if (!windowFor(sender) || senderFrame !== sender.mainFrame) return false;
+      this.observe(sender);
+      return this.service.resolver.sidebar(sender.id, owner, type);
+    });
     ipcMain.handle('ext:webviews:snapshot', ({ sender, senderFrame }) => {
       if (senderFrame === sender.mainFrame && windowFor(sender)) return this.service.snapshot(sender.id);
       throw new Error('Se requiere la ventana de Forge.');

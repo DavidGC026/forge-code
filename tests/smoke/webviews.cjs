@@ -38,12 +38,27 @@ async function run({ evaluate, wait, click }) {
   assert.equal((await invoke('send', 'retenido')).result, true);
   await wait('la entrega en segundo plano', report + '.then(s=>s.messages.some(m=>m.value==="retenido"))');
   console.log('Retención, estado, cierre y vista sin scripts OK');
+  const side = 'electronAPI.ext.executeCommand("fixture.webside.report",[]).then(r=>r.result)';
+  assert.equal(await evaluate('electronAPI.ext.activationReport().then(r=>r.metrics.some(e=>e.id==="forge-tests.webside"))'), false);
+  await evaluate('[...document.querySelectorAll("button")].find(el=>el.textContent.trim()==="Bitácora").click()');
+  await wait('la activación de la vista', 'electronAPI.ext.activationReport().then(r=>r.metrics.some(e=>e.reason==="onView:fixture.webBook"))');
+  await wait('el primer render lateral', side + '.then(s=>s.visits.length===1)');
+  await evaluate('[...document.querySelectorAll("button")].find(el=>el.textContent.trim()==="Explorador").click()');
+  await click('Registro');
+  await wait('el render del Explorador', side + '.then(s=>s.visits.length===2)');
+  await evaluate('electronAPI.ext.executeCommand("fixture.webside.show",["fixture.webBook"])');
+  await wait('la solicitud de mostrar la vista', side + '.then(s=>s.visits.length===3)');
+  const result = await evaluate(side);
+  assert.deepEqual(result.resolved, ['fixture.webBook', 'fixture.webMini']);
+  assert.deepEqual(result.visits.at(-1), ['fixture.webBook', 2]);
+  assert.equal(await evaluate('document.querySelector("[role=tab][aria-selected=true]").textContent'), 'ejemplo.txt');
+  console.log('Activación lateral, Explorador y estado de la vista OK');
   assert.equal(await evaluate('electronAPI.ext.revokeWorkspaceTrust().then(s=>s.state)'), 'restricted');
   await wait('la limpieza de paneles', 'electronAPI.ext.webviews.snapshot().then(s=>!s.panels.length)');
   assert.match((await invoke('open')).error.message, /confianza/);
   console.log('Revocación y bloqueo de vistas OK');
 }
 
-desktop({ fixtures: ['webview'], run, setup: workspace => {
+desktop({ fixtures: ['webview', 'webside'], run, setup: workspace => {
   fs.writeFileSync(path.join(workspace, 'ejemplo.txt'), 'ejemplo\n');
 } }).catch(error => { console.error(error); process.exitCode = 1; });

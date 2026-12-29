@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
+import { WebviewProviders } from './webview-providers';
 import { asExtension } from './owner';
 import { EventEmitter, Uri } from './vscode-api/primitives';
 import type { FeaturePorts } from './feature-ports';
 import {
   readWebOptions, viewLimits, viewOrigin, viewScheme, viewTitle, viewType, webJSON,
-  type WebEvent, type WebUpdate,
+  type WebDetails, type WebEvent, type WebResolution, type WebUpdate,
 } from '../extensions/domain/webviews';
 
 type Options = {
@@ -31,7 +32,7 @@ function encode(options: Options, retain: boolean, owns: (id: string) => boolean
   return parsed;
 }
 
-type Panel = ReturnType<typeof makePanel>;
+export type Panel = ReturnType<typeof makePanel>;
 function makePanel(owner: string, viewType: string, label: string, options: Options, ports: FeaturePorts,
   remove: () => void, token: string) {
   const nonce = random();
@@ -131,7 +132,9 @@ function makePanel(owner: string, viewType: string, label: string, options: Opti
   };
   return {
     owner, panel, finish,
-    create: (preserve: boolean) => send({ kind: 'create', token, nonce, type: viewType, title, options: current, preserve }),
+    details: (details: WebDetails) => void send({ kind: 'details', token, details }),
+    flush: () => pending,
+    create: (preserve: boolean, resolved = false) => send({ kind: 'create', token, nonce, resolved, type: viewType, title, options: current, preserve }),
     async accept(event: WebEvent) {
       if (disposed) return false;
       if (event.kind === 'dispose') finish(false);
@@ -153,18 +156,31 @@ function makePanel(owner: string, viewType: string, label: string, options: Opti
 
 export class HostWebviews {
   private panels = new Map<string, Panel>();
+  private providers = new WebviewProviders((owner, event, options) => this.resolve(owner, event, options));
   constructor(private ports: FeaturePorts, private trusted: boolean) {}
+
+  private make(owner: string, token: string, type: string, title: string, options: Options) {
+    if (!this.trusted) throw new Error('Las vistas web requieren un espacio de trabajo local de confianza.');
+    if (!viewType(type) || !viewTitle(title) || this.panels.has(token))
+      throw new TypeError('Identificador o título de vista no válido.');
+    const owned = [...this.panels.values()].filter(item => item.owner === owner).length;
+    if (owned >= viewLimits.perOwner || this.panels.size >= viewLimits.total) throw new Error('Límite de vistas alcanzado.');
+    const entry = makePanel(owner, type, viewTitle(title), options, this.ports, () => this.panels.delete(token), token);
+    this.panels.set(token, entry);
+    return entry;
+  }
+
+  private async resolve(owner: string, event: WebResolution, options: Options) {
+    const entry = this.make(owner, event.token, event.type, event.title, options);
+    if (!await entry.create(true, true)) throw new Error('No se pudo abrir la vista.');
+    return entry;
+  }
 
   api(owner: string) {
     return {
+      ...this.providers.api(owner),
       createWebviewPanel: (type: string, title: string, show: Show, options: Options = {}) => {
-        if (!this.trusted) throw new Error('Las vistas web requieren un espacio de trabajo local de confianza.');
-        if (!viewType(type) || !viewTitle(title)) throw new TypeError('Identificador o título de vista no válido.');
-        const owned = [...this.panels.values()].filter(item => item.owner === owner).length;
-        if (owned >= viewLimits.perOwner || this.panels.size >= viewLimits.total) throw new Error('Límite de vistas alcanzado.');
-        const token = random();
-        const entry = makePanel(owner, type, viewTitle(title), options, this.ports, () => this.panels.delete(token), token);
-        this.panels.set(token, entry);
+        const entry = this.make(owner, random(), type, title, options);
         void entry.create(typeof show === 'object' && show?.preserveFocus === true);
         return entry.panel;
       },
@@ -172,12 +188,14 @@ export class HostWebviews {
   }
 
   accept(owner: string, event: WebEvent) {
+    if (event?.kind === 'resolve') return asExtension(owner, () => this.providers.resolve(owner, event));
     const entry = this.panels.get(event?.token);
     if (!entry || entry.owner !== owner) return false;
     return asExtension(owner, () => entry.accept(event));
   }
 
   release(owner?: string) {
+    this.providers.release(owner);
     for (const entry of this.panels.values()) if (!owner || entry.owner === owner) entry.finish(!!owner);
   }
 }

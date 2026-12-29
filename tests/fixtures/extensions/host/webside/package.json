@@ -1,0 +1,19 @@
+{
+  "name": "webside",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "displayName": "Forge · Vistas de ensayo",
+  "main": "./extension.js",
+  "engines": { "vscode": "^1.85.0" },
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "fixture.book", "title": "Bitácora" }] },
+    "views": {
+      "fixture.book": [{ "type": "webview", "id": "fixture.webBook", "name": "Notas de sesión" }],
+      "explorer": [{ "type": "webview", "id": "fixture.webMini", "name": "Registro", "visibility": "collapsed" }]
+    },
+    "commands": [
+      { "command": "fixture.webside.report", "title": "Revisar vistas" },
+      { "command": "fixture.webside.show", "title": "Mostrar la vista" }
+    ]
+  }
+}

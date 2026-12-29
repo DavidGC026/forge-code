@@ -749,7 +749,7 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     const records = activatableExtensions();
     const extensions = records.map(toHostDescriptor);
     desktopFeatures.begin(records);
-    treeBridge.service.begin(records);
+    treeBridge.service.begin(records, getWorkspaceTrustStatus().state === 'trusted' && !!localWorkspaceDir());
     const owners = extensions.map(d => d.id);
     extensionUiBridge.service.begin(owners);
     extensionSecrets.begin(owners);

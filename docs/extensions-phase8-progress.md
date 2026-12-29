@@ -51,3 +51,19 @@ en el nombre, el bloqueo de otros recursos, el aislamiento del DOM y de
 Node, los mensajes, la retención y la revocación de confianza. También se
 comprobaron el diálogo de consentimiento, la paleta y Ctrl+W con foco en
 la vista en el editor empaquetado.
+
+## 8.2 — Vistas laterales
+
+`window.registerWebviewViewProvider` resuelve las entradas con
+`type: "webview"` de `contributes.views`. La sección usa las mismas
+condiciones, acciones de título y contenedores que los árboles y la
+activación `onView` es implícita. Las solicitudes simultáneas se agrupan
+por extensión, tipo y ventana. Un registro desechado o una ventana cerrada
+invalida el resultado pendiente.
+
+La vista admite título, descripción, contador, `show`, visibilidad y
+cierre. Al contraer se conserva el estado JSON. El VSIX de prueba
+`webside` comprueba la activación al abrir Bitácora, el registro del
+Explorador y el regreso a la vista sin alterar la pestaña seleccionada.
+También se verificó la presentación simultánea de un panel de editor y
+una vista del Explorador en Linux.

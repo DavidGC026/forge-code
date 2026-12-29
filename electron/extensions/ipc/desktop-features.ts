@@ -67,7 +67,7 @@ export class DesktopFeatures {
       file: async (target: string) => ((await options.fs.stat(target)).type & 1) === 1,
     };
     this.webviews = new WebviewBridge({
-      ...access, fs: options.fs,
+      ...access, fs: options.fs, activate: options.activate,
       open: (value, owner) => this.links.open(value, owner),
       approve: (owner, command) => this.consent.approve('¿Ejecutar el comando de la vista?',
         owner + ' solicita ejecutar ' + command + '.', 'Ejecutar'),
