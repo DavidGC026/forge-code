@@ -6,6 +6,16 @@ VSIX y paquetes de [Open VSX](https://open-vsx.org/). El
 alcance de las API. La [verificación de la tienda](./extensions-phase10-progress.md)
 explica los límites de descarga y las pruebas con paquetes reales.
 
+## Organizar perfiles
+
+Desde **Archivo → Perfiles** o **Administrar perfiles** en Extensiones,
+escribe un nombre, pulsa **Crear perfil** y después **Abrir**. Cada perfil
+guarda su inventario, temas, ajustes y decisiones de confianza. Los nuevos
+empiezan vacíos. El perfil predeterminado conserva los datos anteriores.
+Puedes tener varios abiertos. Al elegir uno que ya está abierto, su ventana
+pasa al frente. También puedes iniciar Forge con `--profile "Trabajo"`.
+Se admiten hasta 64 perfiles locales adicionales por directorio de datos.
+
 ## Buscar y abrir una ficha
 
 **Instaladas** muestra el inventario local y funciona sin conexión. El

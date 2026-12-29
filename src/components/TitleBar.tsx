@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { Minus, Search, Square, X } from 'lucide-react';
 import type { SidebarPanel } from '../types';
+import { ProfileButton, ProfileDialog, showProfiles } from './Extensions/Profiles';
 import WorkbenchHelp from './WorkbenchHelp';
 
 type MenuId = 'file' | 'edit' | 'view' | 'help';
@@ -120,6 +121,7 @@ export default function TitleBar() {
             </button>
             {openMenu === 'file' && (
               <MenuDropdown onClose={closeMenu}>
+                {window.electronAPI?.profiles && <MenuItem label="Perfiles…" onClick={() => { showProfiles(); closeMenu(); }} />}
                 <MenuItem label="Nueva ventana" onClick={() => { window.electronAPI?.newWindow(); closeMenu(); }} />
                 <MenuDivider />
                 <MenuItem label="Abrir carpeta…" onClick={() => { void openFolder(); closeMenu(); }} />
@@ -229,6 +231,7 @@ export default function TitleBar() {
 
       {/* Right: Window Controls */}
       <div className="flex items-center h-full no-drag shrink-0">
+        <ProfileButton/>
         <button
           onClick={handleMinimize} aria-label="Minimizar ventana"
           className="w-[38px] h-full flex items-center justify-center hover:bg-white/10 transition-colors"
@@ -249,6 +252,7 @@ export default function TitleBar() {
         </button>
       </div>
     </div>
+    <ProfileDialog/>
     {helpMode && <WorkbenchHelp mode={helpMode} onClose={() => { setHelpMode(null); document.querySelector<HTMLButtonElement>('[data-help-menu]')?.focus(); }} />}
     </>
   );

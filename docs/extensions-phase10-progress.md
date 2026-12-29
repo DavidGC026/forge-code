@@ -201,3 +201,28 @@ nuevas dependencias. Con Open VSX se preparó Prettier 11.0.3 mientras
 10.4.0 seguía instalada. El siguiente inicio, en un entorno de escritorio
 aislado sin red, aplicó el paquete antes de activar el host. El formato de
 documento y selección funcionó y la copia de 10.4.0 quedó disponible.
+
+## M10.9 · Perfiles locales
+
+**Archivo → Perfiles** y el selector del panel de extensiones permiten
+crear y abrir un perfil independiente. El de uso actual queda identificado
+en la lista y los perfiles nuevos muestran su nombre en la barra superior.
+El argumento `--profile "Edición"` abre el perfil o lo crea si falta.
+
+La raíz predeterminada continúa en su sitio. Cada perfil adicional tiene
+datos de Electron, configuración, extensiones, actualizaciones y decisiones
+de confianza propios. El nombre visible se normaliza y se guarda en un
+marcador. El directorio se deriva de un identificador estable. Se ignoran
+carpetas enlazadas y marcadores incompletos. Cada perfil inicia su propio
+proceso y obtiene su propio bloqueo de instancia. Al abrir uno que ya está
+en uso, Forge enfoca la ventana. Se conserva `--disable-extensions` al
+abrir otros perfiles desde una sesión iniciada con esa opción.
+
+Se comprobaron la creación desde la interfaz, duplicados, almacenamiento
+persistente después de recargar y dos procesos simultáneos con el binario
+Linux. La sesión predeterminada conservó dos extensiones y la carpeta de
+confianza. La nueva empezó sin extensiones y en modo restringido. La
+prueba de cambio entre ventanas comprobó el título y la persistencia de
+valores distintos de `localStorage`. Los perfiles separan preferencias
+de un mismo usuario del sistema. Comparten acceso a los archivos del
+equipo y al servicio de llavero. No se importan ni eliminan perfiles.

@@ -1,8 +1,9 @@
+import { activeProfile, profileCatalog } from './app-identity';
 import { loadConfig, saveConfig } from './config';
 import { confirmSsh } from './extensions/ipc/ssh-approval';
 import { sshTarget, buildRemoteWorkspaceUri, parseRemoteWorkspaceUri } from './extensions/domain/ssh-workspace';
 import { createRemoteFileSystemObserver } from './extensions/infrastructure/remote-file-system-observer';
-import './app-identity';
+import { registerProfiles } from './profiles/ipc';
 import { saveDocument, saveRemoteDocument } from './document-save';
 import { app, BrowserWindow, protocol, ipcMain, dialog, nativeImage, clipboard, screen, shell } from 'electron';
 import * as path from 'path';
@@ -518,13 +519,14 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
   const iconPath = resolveIconPath();
   const icon = iconPath ? nativeImage.createFromPath(iconPath) : undefined;
 
+  const windowTitle = activeProfile.id === 'default' ? 'Forge Code' : 'Forge Code · ' + activeProfile.name;
   const window = new BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 520,
     minHeight: 600,
     frame: false,
-    title: 'Forge Code',
+    title: windowTitle,
     titleBarStyle: 'hidden',
     backgroundColor: '#323643',
     icon,
@@ -536,6 +538,7 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
     },
   });
   mainWindow = window;
+  if (activeProfile.id !== 'default') window.on('page-title-updated', event => event.preventDefault());
   extensionUiBridge.observe(window);
 
   installEdgeSnap(window);
@@ -1771,6 +1774,7 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 });
 
 // ── Extensions (VSIX / Open VSX) ───────────────────────────────────────────
+registerProfiles(profileCatalog, activeProfile);
 updateBridge.register();
 extensionUiBridge.register();
 desktopFeatures.register();
@@ -2159,7 +2163,13 @@ configureExtensionRemoteFileSystem({
 // ── App Lifecycle ─────────────────────────────────────────────────────────
 
 const deepLinks = listenForLinks(
-  uri => desktopFeatures.links.open(uri), () => createWindow({ restoreLastWorkspace: false }),
+  uri => desktopFeatures.links.open(uri), focus => {
+    const target = mainWindow && !mainWindow.isDestroyed() ? mainWindow : BrowserWindow.getAllWindows()[0];
+    if (!focus || !target) return createWindow({ restoreLastWorkspace: false });
+    if (target.isMinimized()) target.restore();
+    target.show();
+    target.focus();
+  },
 );
 if (!deepLinks.primary) app.quit();
 else app.whenReady().then(async () => {

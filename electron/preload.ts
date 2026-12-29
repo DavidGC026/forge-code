@@ -162,6 +162,7 @@ function extensionFeed<T>(channel: string) {
 }
 
 export interface ElectronAPI {
+  profiles: import('./profiles/protocol').ProfilesApi;
   // Dialog
   openFolder: () => Promise<string | null>;
   // Remote SSH workspace
@@ -754,6 +755,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('git:log', workspacePath, relPath, limit),
   },
   // ── Extensions (VSIX) ─────────────────────────────────────────────
+  profiles: {
+    snapshot: () => ipcRenderer.invoke('profiles:list'),
+    create: name => ipcRenderer.invoke('profiles:create', name),
+    open: id => ipcRenderer.invoke('profiles:open', id),
+  },
   ext: {
     tasks: {
       ...extensionFeed<import('./extensions/domain/tasks').TaskSnapshot>('ext:tasks'),

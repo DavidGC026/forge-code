@@ -42,6 +42,12 @@ Electron esté listo. Así la configuración y el almacenamiento de Chromium
 - Un `--user-data-dir=/ruta/absoluta` explícito tiene prioridad en ambos
   modos y mantiene allí toda la sesión. Sirve también para QA aislado.
 
+Los [perfiles con nombre](./extensions-phase10-progress.md) usan
+`<raíz>/forge-profiles/p-<identificador>` y se eligen antes de registrar
+el bloqueo de instancia. El directorio base se puede fijar con
+`--user-data-dir`. `--profile "Pruebas"` elige el perfil dentro de esa raíz.
+Usa `--profile default` para volver al predeterminado.
+
 En Linux, `appData` suele ser `~/.config` (o `$XDG_CONFIG_HOME`). La copia
 local comprobada antes del cambio usa `~/.config/forge`. No se renombran
 ni se copian perfiles automáticamente y no se crea un perfil adicional

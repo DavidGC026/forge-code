@@ -744,6 +744,7 @@ export interface ClaudeIdeEditorState {
 
 // ── Electron API type declaration ──────────────────────────────────────
 export interface ElectronAPI {
+  profiles: import('../electron/profiles/protocol').ProfilesApi;
   // Dialog
   openFolder: () => Promise<string | null>;
   // Remote SSH workspace

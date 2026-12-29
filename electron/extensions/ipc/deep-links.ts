@@ -5,7 +5,7 @@ import { parseExternalLink } from '../domain/extension-uri';
  * memory until restoration selects the workspace, trust and host generation. */
 export function listenForLinks(
   open: (uri: string) => Promise<boolean>,
-  anotherWindow: () => void,
+  anotherWindow: (focus: boolean) => void,
 ) {
   let ready = false;
   const queue: string[] = [];
@@ -36,7 +36,7 @@ export function listenForLinks(
     app.on('second-instance', (_, args) => {
       const uri = argument(args);
       if (uri) incoming(uri);
-      else if (ready) anotherWindow();
+      else if (ready) anotherWindow(args.includes('--focus-profile'));
     });
     const initial = argument(process.argv.slice(1));
     if (initial) incoming(initial);

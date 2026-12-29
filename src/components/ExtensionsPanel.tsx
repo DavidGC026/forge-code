@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { ChevronDown, FileArchive, Filter, Loader2, Palette, RefreshCw, Search, X } from 'lucide-react';
+import { ChevronDown, FileArchive, Filter, Loader2, Palette, RefreshCw, Search, UserCircle, X } from 'lucide-react';
 import { useStore } from '../store';
 import { filters, parseSearch, type ExtensionFilter } from '../extensions/extensionSearch';
+import { showProfiles } from './Extensions/Profiles';
 import { tool } from './Extensions/ExtensionIcon';
 import { BuiltinList, InstalledList } from './Extensions/InstalledList';
 import { UpdateOptions } from './Extensions/Updates';
@@ -53,6 +54,8 @@ export default function ExtensionsPanel() {
         </button>
         <button aria-pressed={themes} className={tool + ' aria-pressed:bg-white/10'} aria-label="Temas e iconos" title="Temas e iconos"
           onClick={() => { setThemes(!themes); scroll.current?.scrollTo(0, 0); }}><Palette size={14}/></button>
+        {window.electronAPI?.profiles && <button className={tool} aria-label="Administrar perfiles" title="Administrar perfiles"
+          onClick={showProfiles}><UserCircle size={14}/></button>}
       </div>
       <div className="flex gap-1 items-center border border-forge-border bg-forge-input rounded pl-2 my-1 focus-within:border-forge-accent/80">
         <Search size={13} className="shrink-0 text-forge-text-dim"/>
