@@ -94,3 +94,41 @@ para su extensión. Los secretos corresponden a `context.secrets`.
 sin llavero. Con un llavero temporal de GNOME se comprobó también el retorno
 de la libreta en otro proceso de Forge, la recarga del renderer y la eliminación
 del archivo cifrado al cerrar el último panel.
+
+## 8.4 — Editores personalizados
+
+`contributes.customEditors` admite `viewType`, `displayName`, patrones de
+archivo y prioridad `default` u `option`. La apertura habitual desde el
+Explorador y la búsqueda rápida utiliza el único editor predeterminado o
+muestra la elección si coinciden varios. El menú **Abrir con…** también
+ofrece los opcionales y el editor de Forge. Los saltos a líneas concretas
+usan el editor de texto. La activación `onCustomEditor:tipo` es implícita.
+
+`window.registerCustomEditorProvider` admite dos contratos.
+
+- Un `CustomTextEditorProvider` recibe el mismo `TextDocument` que se
+  sincroniza con el editor. Las modificaciones mediante `WorkspaceEdit`
+  cambian la pestaña. Se conservan el indicador de cambios, el guardado
+  automático, el control de conflictos y la pregunta al cerrar. El botón
+  **Volver al editor de texto** mantiene el contenido. Se admiten archivos
+  UTF-8 sin bytes nulos de hasta 8 MiB.
+- Un `CustomReadonlyEditorProvider` puede leer el archivo como bytes en
+  `openCustomDocument` y dibujarlo en `resolveCustomEditor`. La vista se
+  identifica como de solo lectura y cierra el documento con `dispose`.
+  Se admiten archivos locales de hasta 64 MiB. Quedan fuera la edición
+  binaria, los respaldos de documentos binarios y los grupos divididos.
+
+El comando `vscode.openWith` acepta una URI local y el tipo declarado por la
+extensión que lo invoca. La comprobación de tipo, archivo y confianza se
+repite al recuperar la pestaña. La versión de texto se obtiene de la ventana
+propietaria. Al recargar se restablece primero la carpeta de esa ventana y
+luego sus editores. La recuperación guarda la referencia al recurso y el
+estado de presentación. Los cambios pendientes siguen en el buffer de Forge
+y se confirman al salir.
+
+`tests/smoke/editors.cjs` utiliza el VSIX de ensayo `custom`. Se probaron
+una edición sin guardar, la cancelación del cierre, el reinicio del host, el
+guardado, la conmutación entre la vista y Monaco, una lectura binaria con
+cero y bytes no UTF-8, la recarga del renderer y la liberación del documento.
+También se reabrió el editor empaquetado con ambas pestañas y se probaron
+Ctrl+W y Ctrl+S con el foco dentro de la vista en Linux.

@@ -158,6 +158,7 @@ export class ExtensionRuntime {
         options.log('warn', 'No se pudieron actualizar las marcas del editor.', owner));
     });
     this.features = new HostFeatures({
+      document: file => this.documents.get(file),
       send: async (owner, name, payload) => options.request?.('features.' + name, payload, owner),
       execute: (command, args) => this.commands.execute(command, args),
       owns: (owner, command) => this.commands.ownedBy(owner).includes(command),
@@ -475,6 +476,7 @@ export class ExtensionRuntime {
       ) => this.commands.register(extensionId, commandId, handler, thisArg),
 
       executeCommand: async (commandId: string, ...args: unknown[]) => {
+        if (commandId === 'vscode.openWith') return this.features.webviews.custom.openWith(extensionId, args);
         if (commandId === 'setContext') return this.uiFor(extensionId).setContext(args[0], args[1]);
         if (this.commands.has(commandId)) return this.commands.execute(commandId, args);
         // Workbench commands (`workbench.action.*`, `editor.action.*`) live
@@ -493,7 +495,7 @@ export class ExtensionRuntime {
       // VS Code returns every command it knows; Forge can only speak for the
       // host's own, and saying which ones those are is more useful than
       // refusing the call outright.
-      getCommands: async () => ['setContext', ...this.commands.ids()],
+      getCommands: async () => ['setContext', 'vscode.openWith', ...this.commands.ids()],
     };
   }
 

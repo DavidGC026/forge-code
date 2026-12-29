@@ -67,6 +67,7 @@ export interface EditorApplyEditsRequest {
 
 /** A request from an extension to reveal a document. */
 export interface EditorShowRequest {
+  asText?: boolean;
   id: number;
   uri: string;
   preserveFocus: boolean;
@@ -762,6 +763,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     webviews: {
       ...extensionFeed<import('./extensions/domain/webviews').WebSnapshot>('ext:webviews'),
+      choices: file => ipcRenderer.invoke('ext:webviews:choices', file),
+      open: (owner, selection) => ipcRenderer.invoke('ext:webviews:open', owner, selection),
+      onShortcut: callback => {
+        const listener = (_e: Electron.IpcRendererEvent, key: number, action: 'save' | 'close') => callback(key, action);
+        ipcRenderer.on('ext:webviews:shortcut', listener);
+        return { dispose: () => ipcRenderer.removeListener('ext:webviews:shortcut', listener) };
+      },
       resolve: (owner, type) => ipcRenderer.invoke('ext:webviews:resolve', owner, type),
       request: query => ipcRenderer.invoke('ext:webviews:request', query),
     },

@@ -170,6 +170,13 @@ function ContextMenu({
       style={{ top: state.y, left: state.x }}
       onClick={(e) => e.stopPropagation()}
     >
+      {state.node.type === 'file' && !state.node.path.startsWith('ssh://') && (
+        <button className="context-menu-item w-full text-left" onClick={() => {
+          const path = state.node.path;
+          onClose();
+          void useStore.getState().openFilePath(path, { chooseEditor: true });
+        }}>Abrir con…</button>
+      )}
       {isHtml && (
         <>
           <div

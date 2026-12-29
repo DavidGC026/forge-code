@@ -1,0 +1,62 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { desktop } = require('./desktop.cjs');
+
+async function run({ evaluate, wait, click, reload }, workspace) {
+  const file = path.join(workspace, 'idea.ficha');
+  const invoke = id => evaluate('electronAPI.ext.executeCommand("fixture.custom.' + id + '",[])');
+  const report = 'electronAPI.ext.executeCommand("fixture.custom.report",[]).then(r=>r.result)';
+  const editor = 'monaco.editor.getEditors()[0]';
+  const node = '[...document.querySelectorAll("aside *")].reverse().find(el=>el.textContent==="idea.ficha")';
+  const ready = 'electronAPI.ext.webviews.snapshot().then(s=>s.panels.some(p=>p.type==="forge.note" && !p.error && !p.loading))';
+  await wait('la carpeta', '!!' + node);
+  await evaluate(node + '.click()');
+  await wait('la vista de texto', ready);
+  await wait('la primera ficha', report + '.then(s=>s.text.includes("Primera"))');
+  assert.equal((await invoke('edit')).result, true);
+  await wait('la modificación pendiente', report + '.then(s=>s.edits===1 && s.text.includes("Primera + nota"))');
+  assert.equal(fs.readFileSync(file, 'utf8'), 'Primera');
+  await click('Cerrar idea.ficha');
+  await click('Cancelar');
+  await evaluate('electronAPI.ext.restartHost()');
+  await wait('la recuperación del cambio sin guardar', ready);
+  assert.deepEqual((await evaluate(report)).opened, [['text', 'Primera + nota', true]]);
+  await click('Guardar');
+  await wait('el guardado', '![...document.querySelectorAll("[role=tab]")].some(el=>el.title.includes("Sin guardar"))');
+  assert.equal(fs.readFileSync(file, 'utf8'), 'Primera + nota');
+  console.log('Edición de texto, cierre, reinicio y guardado OK');
+  assert.equal((await invoke('bytes')).ok, true);
+  await wait('la vista binaria', report + '.then(s=>s.bytes.includes("0 255 147 5"))');
+  await reload();
+  await wait('el proyecto original con las dos pestañas', '!!' + node + ' && document.querySelectorAll("[role=tab]").length===2');
+  await click('datos.muestra');
+  await wait('la recuperación del binario', report + '.then(s=>s.bytes.length>=2)');
+  await click('Cerrar datos.muestra');
+  await wait('la liberación del documento', report + '.then(s=>s.closed.filter(v=>v==="bytes").length>=2)');
+  assert.deepEqual([...fs.readFileSync(path.join(workspace, 'datos.muestra'))], [0, 255, 147, 5]);
+  console.log('Editor de solo lectura, recarga de la carpeta y liberación de bytes OK');
+  await click('Volver al editor de texto');
+  await wait('el documento en Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel()');
+  assert.equal(await evaluate(editor + '.getValue()'), 'Primera + nota');
+  await evaluate(editor + '.setValue("Edición en Monaco")');
+  await evaluate(node + '.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:90,clientY:175}))');
+  await click('Abrir con…');
+  await wait('el selector', '!!document.querySelector("dialog[open]")');
+  await evaluate('[...document.querySelectorAll("dialog button")].find(el=>el.textContent.includes("Ficha de texto")).click()');
+  await wait('el texto compartido', report + '.then(s=>s.text.includes("Edición en Monaco"))');
+  await click('Volver al editor de texto');
+  await wait('la vuelta a Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel()');
+  assert.equal(await evaluate(editor + '.getValue()'), 'Edición en Monaco');
+  await click('Cerrar idea.ficha');
+  await click('No guardar');
+  await wait('el cierre de la ficha', '!document.querySelector("[role=tab]")');
+  assert.equal(fs.readFileSync(file, 'utf8'), 'Primera + nota');
+  console.log('Selección de editor y conservación del contenido sin guardar OK');
+}
+
+desktop({ fixtures: ['custom'], run, setup(workspace) {
+  fs.writeFileSync(path.join(workspace, 'idea.ficha'), 'Primera');
+  fs.writeFileSync(path.join(workspace, 'datos.muestra'), Buffer.from([0, 255, 147, 5]));
+} }).catch(error => { console.error(error); process.exitCode = 1; });

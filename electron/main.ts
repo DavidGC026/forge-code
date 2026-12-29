@@ -118,6 +118,7 @@ protocol.registerSchemesAsPrivileged([{
 
 let mainWindow: BrowserWindow | null = null;
 let currentWorkspacePath: string | null = null;
+const windowWorkspaces = new WeakMap<Electron.WebContents, string>();
 const lspManager = new LspManager();
 /** Active AI streaming handles, keyed by stream id. */
 const aiStreams = new Map<string, StreamHandle>();
@@ -614,7 +615,14 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
     }
   });
 
-  window.webContents.once('did-finish-load', () => {
+  let firstLoad = true;
+  window.webContents.on('did-finish-load', () => {
+    if (!firstLoad) {
+      const workspace = windowWorkspaces.get(window.webContents);
+      if (workspace) window.webContents.send('workspace:restore', workspace);
+      return;
+    }
+    firstLoad = false;
     if (!restoreLastWorkspace) return;
     const lastPath = getLastWorkspaceFromStore();
     if (window.isDestroyed()) return;
@@ -932,7 +940,9 @@ ipcMain.handle('fs:renameItem', async (_event, oldPath: string, newPath: string)
 // fs:unwatch when it closes / switches workspace. Switching workspaces is
 // handled implicitly: a second fs:watch call tears down the previous
 // watcher first.
-ipcMain.handle('fs:watch', async (_event, dirPath: string) => {
+ipcMain.handle('fs:watch', async (event, dirPath: string) => {
+  if (event.senderFrame !== event.sender.mainFrame ||
+    BrowserWindow.fromWebContents(event.sender)?.webContents !== event.sender) return false;
   if (dirPath) {
     const changed = currentWorkspacePath !== dirPath;
     currentWorkspacePath = dirPath;
@@ -945,7 +955,9 @@ ipcMain.handle('fs:watch', async (_event, dirPath: string) => {
     // it was decided before: push the state without waiting for a poll.
     broadcastWorkspaceTrust(getWorkspaceTrustStatus());
     if (pending) await pending;
-    if (currentWorkspacePath !== dirPath) return false;
+    if (currentWorkspacePath !== dirPath || event.sender.isDestroyed()) return false;
+    windowWorkspaces.set(event.sender, dirPath);
+    desktopFeatures.workspaceReady(event.sender, dirPath);
   }
   if (isRemoteWorkspacePath(dirPath)) {
     closeWorkspaceWatcher();
@@ -955,7 +967,11 @@ ipcMain.handle('fs:watch', async (_event, dirPath: string) => {
   return true;
 });
 
-ipcMain.handle('fs:unwatch', async () => {
+ipcMain.handle('fs:unwatch', async (event) => {
+  if (event.senderFrame !== event.sender.mainFrame ||
+    BrowserWindow.fromWebContents(event.sender)?.webContents !== event.sender) return false;
+  windowWorkspaces.delete(event.sender);
+  desktopFeatures.workspaceReady(event.sender, null);
   closeWorkspaceWatcher();
   currentWorkspacePath = null;
   const pending = changeExtensionWorkspace();
@@ -1951,7 +1967,8 @@ ipcMain.on('ext:host:message:respond', (_event, id: number, selection: string | 
 // forget: opening a file must not wait on an extension, nor fail with it.
 // The renderer's buffers, mirrored for extensions. `send`, not `invoke`:
 // typing must never wait on the extension subsystem.
-const editorRequests = new EditorRequests(() => mainWindow?.webContents);
+const editorRequests = new EditorRequests(() => mainWindow?.webContents,
+  uri => syncExtensionDocument({ kind: 'close', uri }));
 editorRequests.register();
 configureExtensionEditors(editorRequests, saveWorkspaceFile);
 

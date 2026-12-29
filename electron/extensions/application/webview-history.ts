@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { viewLimits, viewTitle, viewToken, viewType, webJSON } from '../domain/webviews';
 import type { SecretRepository } from './extension-secrets';
 
-type Owner = { id: string; dir: string; activationEvents?: readonly string[] };
+type Owner = { customEditors?: readonly { viewType: string }[]; id: string; dir: string; activationEvents?: readonly string[] };
 export type Recovery = {
-  id: string; role: 'panel' | 'sidebar'; type: string; title: string; state?: string;
+  id: string; role: 'panel' | 'sidebar' | 'custom'; file?: string; type: string; title: string; state?: string;
 };
 type Group = { scope: string; entries: Map<string, Recovery>; dirty: boolean; writable: boolean };
 export type SavedPanel = {
@@ -18,9 +18,10 @@ function decode(id: string, text: string): Recovery | undefined {
   try {
     const raw = JSON.parse(text);
     if (!viewType(raw?.type) || !viewTitle(raw.title) ||
-      (raw.role !== 'panel' && raw.role !== 'sidebar') ||
+      (raw.role !== 'panel' && raw.role !== 'sidebar' && raw.role !== 'custom') ||
+      (raw.role === 'custom' && (typeof raw.file !== 'string' || !raw.file || raw.file.length > 4096 || raw.file.includes('\0'))) ||
       (raw.state !== undefined && !webJSON(raw.state, viewLimits.state))) return;
-    return { id, type: raw.type, title: viewTitle(raw.title), state: raw.state, role: raw.role };
+    return { id, ...(raw.role === 'custom' && { file: raw.file }), type: raw.type, title: viewTitle(raw.title), state: raw.state, role: raw.role };
   } catch { return; }
 }
 
@@ -55,17 +56,19 @@ export class WebviewHistory {
   }
 
   panels(workspace: string, owner: Owner) {
-    if (!owner.activationEvents?.some(event => event.startsWith('onWebviewPanel:'))) return [];
+    if (!owner.customEditors?.length && !owner.activationEvents?.some(event => event.startsWith('onWebviewPanel:'))) return [];
     return [...this.load(workspace, owner).entries.values()].filter(entry =>
-      entry.role === 'panel' && canRestore(owner, entry.type)).slice(-viewLimits.perOwner);
+      entry.role === 'custom' ? owner.customEditors?.some(editor => editor.viewType === entry.type) :
+        entry.role === 'panel' && canRestore(owner, entry.type)).slice(-viewLimits.perOwner);
   }
 
   sidebar(workspace: string, owner: Owner, type: string) {
     return [...this.load(workspace, owner).entries.values()].find(entry => entry.role === 'sidebar' && entry.type === type);
   }
 
-  bind(workspace: string, owner: Owner, role: Recovery['role'], type: string, slot?: string): SavedPanel | undefined {
+  bind(workspace: string, owner: Owner, role: Recovery['role'], type: string, slot?: string, file?: string): SavedPanel | undefined {
     if (role === 'panel' && !canRestore(owner, type)) return;
+    if (role === 'custom' && (!file || !owner.customEditors?.some(item => item.viewType === type))) return;
     const group = this.load(workspace, owner);
     const id = slot ?? randomBytes(16).toString('hex');
     return {
@@ -75,7 +78,7 @@ export class WebviewHistory {
         const current = group.entries.get(id);
         if (current && current.title === title && current.state === state) return;
         group.entries.delete(id);
-        group.entries.set(id, { id, type, title, state, role });
+        group.entries.set(id, { id, type, title, state, role, ...(role === 'custom' && { file }) });
         while (group.entries.size > viewLimits.perOwner * 2) group.entries.delete(group.entries.keys().next().value!);
         this.schedule(group);
       },

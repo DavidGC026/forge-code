@@ -41,6 +41,10 @@ Forge pide confirmación antes de abrir un enlace externo o ejecutar un comando
 desde ella. Los paneles recuperables reaparecen al volver al proyecto cuando
 el llavero del sistema está disponible.
 
+Usa **Abrir con…** en el Explorador para elegir un editor de extensión.
+Las vistas de texto comparten los cambios pendientes y el guardado con
+Monaco. También se admiten visores de archivos binarios de solo lectura.
+
 Con un depurador instalado, marca una línea con **F9**, elige una
 configuración en **Ejecutar** e inicia con **F5**. En pausa puedes
 avanzar con **F10**, consultar variables y usar la consola de depuración.

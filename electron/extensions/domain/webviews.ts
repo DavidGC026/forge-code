@@ -1,3 +1,5 @@
+import type { EditorChoice, EditorMode, EditorPresentation, OpenWith } from './custom-editors';
+
 export const viewScheme = 'forge-view';
 export const viewLimits = {
   total: 24, perOwner: 8, retained: 3, html: 2 * 1024 * 1024, message: 512 * 1024,
@@ -15,7 +17,7 @@ export type WebOptions = {
 export type WebBounds = { x: number; y: number; width: number; height: number };
 export type WebDetails = { description?: string; badge?: { value: number; tooltip: string } };
 export type WebPanel = WebDetails & {
-  sidebar?: boolean;
+  sidebar?: boolean; editor?: EditorPresentation;
   key: number; title: string; type: string; owner: string; reveal: number;
   preserve: boolean; error?: string; loading: boolean;
 };
@@ -26,11 +28,14 @@ export type WebRequest =
 export type WebApi = {
   snapshot(): Promise<WebSnapshot>;
   onChange(callback: (snapshot: WebSnapshot) => void): { dispose(): void };
+  choices(file: string): Promise<EditorChoice[]>;
+  open(owner: string, selection: OpenWith): Promise<boolean>;
+  onShortcut(callback: (key: number, action: 'save' | 'close') => void): { dispose(): void };
   resolve(owner: string, type: string): Promise<boolean>;
   request(query: WebRequest): Promise<boolean>;
 };
 export type WebUpdate = { token: string } & (
-  | { kind: 'create'; nonce: string; resolved?: boolean; type: string; title: string; options: WebOptions; preserve: boolean }
+  | { kind: 'create'; mode?: EditorMode; nonce: string; resolved?: boolean; type: string; title: string; options: WebOptions; preserve: boolean }
   | { kind: 'content'; html: string; options: WebOptions }
   | { kind: 'details'; details: WebDetails }
   | { kind: 'title'; title: string }
@@ -39,7 +44,7 @@ export type WebUpdate = { token: string } & (
   | { kind: 'dispose' }
 );
 export type WebResolution = {
-  kind: 'resolve'; role: 'sidebar' | 'panel'; token: string; type: string; title: string; state?: string;
+  kind: 'resolve'; role: 'sidebar' | 'panel' | 'custom'; file?: string; preserve?: boolean; token: string; type: string; title: string; state?: string;
 };
 export type WebEvent = WebResolution | { token: string } & (
   | { kind: 'visibility'; visible: boolean; active: boolean }

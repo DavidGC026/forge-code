@@ -105,7 +105,15 @@ async function connect(profile, child) {
       type, key: name, code: name, modifiers: shift ? 8 : 0, windowsVirtualKeyCode: 111 + Number(name.slice(1)),
     });
   };
-  return { evaluate, wait, click, key, close: () => socket.close() };
+  const reload = async () => {
+    await evaluate('window.__previousForgePage = true');
+    await send('Page.reload', {});
+    await until('la recarga del editor', async () => {
+      try { return await evaluate('!window.__previousForgePage && !!window.electronAPI?.ext && !!document.querySelector("aside")'); }
+      catch { return false; }
+    });
+  };
+  return { evaluate, wait, click, key, reload, close: () => socket.close() };
 }
 
 async function desktop({ fixtures, setup, run, executable = process.argv[2] || 'release/linux-unpacked/forge-code' }) {

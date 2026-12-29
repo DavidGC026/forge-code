@@ -27,6 +27,7 @@ import type { ScmRequest, ScmUpdate } from '../domain/scm';
 import { publishSnapshot } from './snapshot';
 
 type Options = {
+  showEditor(client: number, file: string): Promise<boolean>;
   webviewStorage?: import('../application/extension-secrets').SecretRepository;
   host: ExtensionHost;
   taskDiagnostics(groups: DiagnosticGroup[]): void;
@@ -68,7 +69,7 @@ export class DesktopFeatures {
       file: async (target: string) => ((await options.fs.stat(target)).type & 1) === 1,
     };
     this.webviews = new WebviewBridge({
-      ...access, fs: options.fs, activate: options.activate, repository: options.webviewStorage,
+      ...access, fs: options.fs, show: options.showEditor, activate: options.activate, repository: options.webviewStorage,
       open: (value, owner) => this.links.open(value, owner),
       approve: (owner, command) => this.consent.approve('¿Ejecutar el comando de la vista?',
         owner + ' solicita ejecutar ' + command + '.', 'Ejecutar'),
@@ -146,6 +147,10 @@ export class DesktopFeatures {
     this.scm.begin(records);
   }
   handle(owner: string, method: string, data: unknown) {
+    if (method === 'features.webviews.open')
+      return this.webviews.service.openWith(owner, data as import('../domain/custom-editors').OpenWith);
+    if (method === 'features.webviews.prepare')
+      return this.webviews.service.resolver.prepare(owner, (data as { token: string })?.token);
     if (method === 'features.webviews') return this.webviews.service.update(owner, data as WebUpdate);
     if (method === 'features.debug') return this.debug.update(owner, data as DebugUpdate);
     if (method === 'features.tests') return this.tests.update(owner, data as TestUpdate);
@@ -160,7 +165,18 @@ export class DesktopFeatures {
     return false;
   }
 
-  restorePanels() { return this.webviews.service.restore(); }
+  workspaceReady(client: Electron.WebContents, workspace: string | null) {
+    this.webviews.observe(client);
+    if (!workspace) { this.webviews.ready.delete(client); return; }
+    this.webviews.ready.set(client, workspace);
+    this.restorePanels(client);
+  }
+
+  restorePanels(client = this.webviews.focused?.()) {
+    if (!client || client.isDestroyed() || this.options.host.state.status !== 'running' ||
+      this.options.host.state.restartsInWindow || this.webviews.ready.get(client) !== this.options.workspace()) return;
+    void this.webviews.service.restore(client.id);
+  }
 
   register() {
     this.webviews.register();

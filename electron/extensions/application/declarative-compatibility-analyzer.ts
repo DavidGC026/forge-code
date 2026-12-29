@@ -23,7 +23,7 @@ const DECLARATIVE_FAMILIES: DeclarativeFamily[] = [
   'grammars',
   'semanticTokenScopes',
   'menus',
-  'views', 'viewsContainers', 'taskDefinitions', 'problemPatterns', 'problemMatchers', 'debuggers', 'authentication',
+  'views', 'viewsContainers', 'taskDefinitions', 'problemPatterns', 'problemMatchers', 'debuggers', 'customEditors', 'authentication',
 ];
 
 function isDeclarativeFamily(key: string): key is DeclarativeFamily {
@@ -54,6 +54,7 @@ export class DeclarativeCompatibilityAnalyzer implements ExtensionCompatibilityA
       problemPatterns: extension.problemPatterns?.length ?? 0,
       problemMatchers: extension.problemMatchers?.length ?? 0,
       debuggers: extension.debuggers?.length ?? 0,
+      customEditors: extension.customEditors?.length ?? 0,
       authentication: extension.authentication?.length ?? 0,
       views: extension.views?.length ?? 0,
       viewsContainers: extension.viewsContainers?.length ?? 0,

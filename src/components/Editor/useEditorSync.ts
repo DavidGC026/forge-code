@@ -115,7 +115,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
           return;
         }
 
-        if (model && tab.id === state.activeTabId) {
+        if (model && !tab.custom && tab.id === state.activeTabId) {
           if (activeTabIdRef.current !== tab.id || model.getValue() !== request.expected) {
             api.respondApplyEdits(request.id, false);
             return;
@@ -198,7 +198,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
           // extension revealing a document in the background must not steal
           // the user's caret.
           const result = await openFilePath(request.uri, {
-            makeFrontmost: !request.preserveFocus,
+            makeFrontmost: !request.preserveFocus, asText: request.asText,
           });
           if (result.success) {
             // React publishes the new document and layout after rendering
@@ -207,7 +207,10 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
               await new Promise(resolve => setTimeout(resolve, 16));
             }
             shown = documentSyncService.tracked.includes(request.uri);
-            if (shown) publishEditorLayout();
+            if (shown) {
+              documentSyncService.flush(request.uri);
+              publishEditorLayout();
+            }
           }
         } catch {
           shown = false;

@@ -6,6 +6,7 @@ import { fileIcons } from './extensions/iconTheme';
 import { productIcons } from './extensions/productIcons';
 import { editorMarks } from './extensions/editorMarks';
 import { watchDebug } from './extensions/debug';
+import OpenWithDialog from './components/Editor/OpenWithDialog';
 import { watchWebviews } from './extensions/webviews';
 import { watchTerminals } from './extensions/terminals';
 import { watchTrees } from './extensions/treeCatalog';
@@ -800,6 +801,7 @@ export default function App() {
       <ExtensionNotifications />
       <ExtensionUi />
       <DocumentDialogs />
+      <OpenWithDialog />
     </div>
   );
 }

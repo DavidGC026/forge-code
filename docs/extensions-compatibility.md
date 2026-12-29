@@ -45,7 +45,7 @@ El motor declarativo cerró en el Milestone 2.
 | Analyzer | `partial` | Nivel `none` / `partial` / `full` + blockers tipados por carga real; sin evidencia runtime |
 | Grammars | `declarative` | TextMate real (vscode-textmate + oniguruma WASM) con estado multi-línea e inyecciones |
 | Configuration | `partial` | Valores de fábrica, ajustes del usuario y de la carpeta, `inspect` y `onDidChangeConfiguration`. Una extensión puede escribir sus propios ajustes declarados en carpetas de confianza. Sin ámbitos por lenguaje |
-| Commands | `partial` | `registerCommand`/`executeCommand`/`getCommands` ejecutan en el host desde la paleta, el menú del editor y keybindings; los comandos del propio workbench aún no son invocables desde una extensión |
+| Commands | `partial` | `registerCommand`/`executeCommand`/`getCommands` ejecutan en el host desde la paleta, el menú del editor y keybindings; incluye `setContext` y `vscode.openWith` con restricciones. Sin acceso general a los comandos del workbench |
 | Keybindings | `declarative` | Chords single-stroke por plataforma, gated por `when`, tras los atajos nativos |
 | Menús | `partial` | `explorer/context`, `editor/context`, `editor/title`, `view/title` y `view/item/context` con condiciones, grupos e iconos de producto. Sin submenús |
 | Context keys / `when` | `partial` | `setContext` con propiedad por extensión, comparaciones, `in` y `not in`. Sin expresiones regulares |
@@ -80,6 +80,7 @@ El motor declarativo cerró en el Milestone 2.
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |
 | Notebooks | `partial` | Documentos sin título programáticos, celdas de texto y eventos en el host. Sin editor visual todavía |
 | Árboles | `partial` | Carga por ramas, selección, casillas, eventos, control de acceso y `TreeView.reveal` mediante `getParent`. [Estado de la integración](./extensions-phase6-progress.md) |
+| Editores personalizados | `partial` | Selector **Abrir con…**, `vscode.openWith` de la propia extensión, texto con buffer compartido y documentos de solo lectura. Sin edición binaria |
 | Webviews | `partial` | Paneles de una columna, vistas laterales por proveedor, restauración cifrada con serializador, recursos locales, mensajería JSON, estado y retención limitada en carpetas de confianza. [Política y pruebas](./extensions-phase8-progress.md) |
 | Remote extension host | `unsupported` | Remote SSH no ejecuta extensiones junto al workspace |
 | Workspace Trust | `compatible` | Trust por workspace y Restricted Mode con política de activación honrada por el host: una extensión bloqueada ni siquiera viaja en el handshake. Safe Mode (`--disable-extensions` o decisión persistida) vacía el conjunto activable en el origen |

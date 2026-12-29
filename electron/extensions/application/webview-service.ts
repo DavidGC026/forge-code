@@ -2,6 +2,8 @@ import {
   readBounds, readWebOptions, viewLimits, viewTitle, viewToken, viewType, webJSON,
   type WebBounds, type WebEvent, type WebOptions, type WebPanel, type WebRequest, type WebSnapshot, type WebUpdate,
 } from '../domain/webviews';
+import type { CustomEditorDeclaration, OpenWith } from '../domain/custom-editors';
+import { editorFile } from './custom-editor-file';
 import type { ViewManifest } from '../domain/view-manifest';
 import { readOptions } from '../domain/trees';
 import { WebviewHistory, type SavedPanel } from './webview-history';
@@ -15,7 +17,7 @@ export type SurfaceOptions = {
   resource(pathname: string): ReturnType<typeof webResource>;
   ready(): void;
   fail(): void;
-  close(): void;
+  shortcut(action: 'close' | 'save'): void;
   state(): string | undefined;
   save(value: string): void;
   message(value: string): void;
@@ -27,8 +29,11 @@ export type WebSurface = {
   post(message: string): void;
   dispose(): void;
 };
-export type WebOwner = { id: string; dir: string; activationEvents?: readonly string[]; views?: readonly ViewManifest[] };
+export type WebOwner = {
+  customEditors?: readonly CustomEditorDeclaration[]; id: string; dir: string; activationEvents?: readonly string[]; views?: readonly ViewManifest[] };
 type Options = Parameters<typeof webResource>[0] & {
+  show?(client: number, file: string): Promise<boolean>;
+  shortcut?(client: number, key: number, action: 'close' | 'save'): void;
   repository?: SecretRepository;
   activate?(owner: string, reason: string): Promise<void>;
   trusted(): boolean;
@@ -56,6 +61,15 @@ export class WebviewService {
   constructor(private options: Options) {
     this.history = new WebviewHistory(options.repository);
     this.resolver = new WebviewResolver({
+      check: (owner, file, text) => editorFile(options, owner, file, text),
+      show: (client, file) => options.show?.(client, file) ?? Promise.resolve(false),
+      customExists: (client, owner, query) => {
+        const entry = [...this.panels.values()].find(item => item.client === client && item.owner === owner &&
+          item.model.editor?.file === query.file && item.model.type === query.type && this.live(item));
+        if (!entry) return false;
+        if (!query.preserve) this.update(owner, { kind: 'show', token: entry.token, preserve: false });
+        return true;
+      },
       workspace: options.workspace, history: this.history,
       restored: slot => [...this.panels.values()].some(item => item.saved?.id === slot),
       activate: options.activate, deliver: options.send, live: () => options.trusted() && !!options.workspace(),
@@ -81,6 +95,11 @@ export class WebviewService {
     for (const item of this.panels.values()) if (item.client === client) this.remove(item, true);
   }
 
+  openWith(owner: string, query: OpenWith) {
+    const client = this.options.client();
+    return client ? this.resolver.custom(client, owner, query) : false;
+  }
+
   restore(client = this.options.client()) {
     if (client) return this.resolver.restore(client);
   }
@@ -99,6 +118,9 @@ export class WebviewService {
       const ticket = this.resolver.ticket(change.token);
       if (!!ticket !== !!change.resolved ||
           (ticket && (ticket.owner !== owner || ticket.request.type !== change.type))) return false;
+      const custom = ticket?.request.role === 'custom';
+      if ((custom && (change.mode !== 'readonly' && (change.mode !== 'text' || !ticket?.prepared))) ||
+          (!custom && change.mode !== undefined)) return false;
       const client = ticket?.client ?? this.options.client();
       const options = readWebOptions(change.options);
       const title = viewTitle(change.title);
@@ -106,16 +128,27 @@ export class WebviewService {
         this.panels.size >= viewLimits.total ||
         [...this.panels.values()].filter(value => value.owner === owner).length >= viewLimits.perOwner) return false;
       const model: WebPanel = {
-        key: this.nextKey++, owner, type: change.type, title, reveal: ticket ? 0 : this.revision + 1,
+        key: this.nextKey++, owner, type: change.type, title, reveal: ticket && !custom ? 0 : this.revision + 1,
         sidebar: ticket?.request.role === 'sidebar',
-        preserve: change.preserve === true, loading: true,
+        ...(custom && ticket?.request.file && change.mode && {
+          editor: { file: ticket.request.file, mode: change.mode, displayName: ticket.displayName ?? change.type },
+        }),
+        preserve: custom ? ticket?.request.preserve === true : change.preserve === true, loading: true,
       };
       const panel: Panel = {
         model, owner, client, dir: record.dir, workspace, token: change.token, nonce: change.nonce,
         state: ticket?.request.state,
-        saved: this.history.bind(workspace, record, model.sidebar ? 'sidebar' : 'panel', change.type, ticket?.slot),
+        saved: this.history.bind(workspace, record, ticket?.request.role ?? 'panel', change.type, ticket?.slot,
+          ticket?.request.file),
         options, html: '', ready: false, queue: [], sending: 0, hidden: 0, generation: 0,
       };
+      if (model.editor?.mode === 'text') {
+        for (const previous of this.panels.values()) {
+          const editor = previous.model.editor;
+          if (client === previous.client && editor?.mode === 'text' && editor.file === model.editor.file)
+            this.remove(previous, true, true);
+        }
+      }
       this.panels.set(model.key, panel);
       panel.saved?.save(title, panel.state);
       this.changed(panel);
@@ -231,7 +264,10 @@ export class WebviewService {
           for (const text of item.queue.splice(0)) item.surface.post(text);
           this.changed(item);
         },
-        close: () => { if (live() && !item.model.sidebar) this.remove(item, true, true); },
+        shortcut: action => {
+          if (live() && !item.model.sidebar && item.bounds && !item.covered)
+            this.options.shortcut?.(client, item.model.key, action);
+        },
         state: () => live() ? item.state : undefined,
         save: value => {
           if (live() && item.options.scripts && (value === '' || webJSON(value, viewLimits.state))) {

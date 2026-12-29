@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Blocks, RotateCw } from 'lucide-react';
+import { useStore } from '../../store';
+import type { Tab } from '../../types';
+import { Blocks, RotateCw, Save, FileText } from 'lucide-react';
 import type { WebBounds, WebPanel } from '../../../electron/extensions/domain/webviews';
 
 function measure(element: HTMLElement): WebBounds | undefined {
@@ -15,7 +17,7 @@ function measure(element: HTMLElement): WebBounds | undefined {
 
 function obscured(element: HTMLElement, bounds: WebBounds) {
   const { x, y, width, height } = bounds;
-  for (const overlay of document.querySelectorAll('.context-menu, .dropdown-menu, [role="dialog"], [role="menu"]')) {
+  for (const overlay of document.querySelectorAll('.context-menu, .dropdown-menu, dialog[open], [role="alert"], [role="dialog"], [role="menu"]')) {
     if (overlay.contains(element) || element.contains(overlay)) continue;
     const r = overlay.getBoundingClientRect();
     if (r.width && r.height && r.right > x && r.bottom > y && r.left < x + width && r.top < y + height) return true;
@@ -28,7 +30,7 @@ function obscured(element: HTMLElement, bounds: WebBounds) {
   return false;
 }
 
-export function WebviewSurface({ panel, compact }: { panel: WebPanel; compact?: boolean }) {
+export function WebviewSurface({ panel, compact, textTab }: { panel: WebPanel; compact?: boolean; textTab?: Tab }) {
   const slot = useRef<HTMLDivElement>(null);
   const api = window.electronAPI.ext.webviews;
   const key = panel.key;
@@ -74,9 +76,17 @@ export function WebviewSurface({ panel, compact }: { panel: WebPanel; compact?: 
       {!compact && (
         <div className="flex h-[30px] shrink-0 items-center gap-2 border-b border-forge-border/70 px-3 text-[12px] text-forge-text-dim">
           <Blocks size={13} className="shrink-0 text-forge-accent" />
-          <span className="truncate text-forge-text">{panel.title}</span>
+          <span className="truncate text-forge-text">{panel.editor?.displayName ?? panel.title}</span>
           <span aria-hidden="true">·</span>
           <span className="truncate" title="Extensión responsable de esta vista">{panel.owner}</span>
+          {panel.editor?.mode === 'readonly' && <span className="ml-auto shrink-0 text-forge-gold">Solo lectura</span>}
+          {textTab && <>
+            <span className="ml-auto hidden shrink-0 sm:inline">{textTab.isUnsaved ? 'Sin guardar' : 'Guardado'}</span>
+            <button className="forge-toolbar-button" aria-label="Guardar" title="Guardar"
+              onClick={() => void useStore.getState().saveFile(textTab.id)}><Save size={14} /></button>
+            <button className="forge-toolbar-button shrink-0" aria-label="Volver al editor de texto" title="Volver al editor de texto"
+              onClick={() => void api.request({ action: 'close', key })}><FileText size={14} /></button>
+          </>}
         </div>
       )}
       <div ref={slot} data-webview={panel.key} tabIndex={0}

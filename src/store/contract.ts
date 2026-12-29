@@ -28,6 +28,8 @@ export interface EditorRevealRequest {
 }
 
 export interface OpenFilePathOptions {
+  asText?: boolean;
+  chooseEditor?: boolean;
   startText?: string;
   endText?: string;
   selectToEndOfLine?: boolean;

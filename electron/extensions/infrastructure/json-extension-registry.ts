@@ -2,6 +2,7 @@ import { CONTRIBUTION_SCHEMA, type InstalledContributions } from './installed-co
 import { readTaskDefinitions } from '../domain/tasks';
 import { readProblemPatterns, readProblemMatchers } from '../domain/problem-matchers';
 import { readDebuggers } from '../domain/debug';
+import { readCustomEditors } from '../domain/custom-editors';
 import { readAuthProviders } from '../domain/authentication';
 import { iconDefaults } from '../domain/product-icons';
 import { readViews, readContainers } from '../domain/view-manifest';
@@ -254,6 +255,7 @@ export function decodeInstalledExtensionRecord(
     ...(Array.isArray(raw.problemPatterns) && { problemPatterns: readProblemPatterns(raw.problemPatterns) }),
     ...(Array.isArray(raw.problemMatchers) && { problemMatchers: readProblemMatchers(raw.problemMatchers) }),
     ...(Array.isArray(raw.debuggers) && { debuggers: readDebuggers(raw.debuggers, process.platform) }),
+    ...(Array.isArray(raw.customEditors) && { customEditors: readCustomEditors(raw.customEditors) }),
     ...(Array.isArray(raw.authentication) && { authentication: readAuthProviders(raw.authentication) }),
     ...(Array.isArray(raw.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(raw.semanticTokenScopes) }),
     menus: menus(raw.menus),

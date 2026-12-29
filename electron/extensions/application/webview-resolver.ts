@@ -1,9 +1,12 @@
+import path from 'node:path';
+import { matchesEditor, type EditorChoice, type OpenWith } from '../domain/custom-editors';
+import { inside } from './execution-target';
 import { randomBytes } from 'node:crypto';
 import { viewType, type WebResolution } from '../domain/webviews';
-import type { WebviewHistory } from './webview-history';
+import type { Recovery, WebviewHistory } from './webview-history';
 import type { WebOwner } from './webview-service';
 
-type Ticket = { slot?: string; owner: string; request: WebResolution; client: number };
+type Ticket = { displayName?: string; prepared?: boolean; slot?: string; owner: string; request: WebResolution; client: number };
 type Ports = {
   activate?(owner: string, reason: string): Promise<void>;
   deliver(owner: string, request: WebResolution): Promise<unknown>;
@@ -11,6 +14,9 @@ type Ports = {
   history: WebviewHistory;
   workspace(): string | null;
   restored(slot: string): boolean;
+  customExists(client: number, owner: string, query: OpenWith): boolean;
+  check(owner: string, file: string, text: boolean): Promise<boolean>;
+  show(client: number, file: string): Promise<boolean>;
   exists(client: number, owner: string, type: string): boolean;
   discard(token: string): void;
 };
@@ -52,6 +58,10 @@ export class WebviewResolver {
         for (const entry of this.ports.history.panels(workspace, owner)) {
           if (!valid()) return;
           if (this.ports.restored(entry.id)) continue;
+          if (entry.role === 'custom' && entry.file) {
+            await this.custom(client, owner.id, { type: entry.type, file: entry.file, preserve: true }, entry);
+            continue;
+          }
           const request: WebResolution = {
             token: randomBytes(16).toString('hex'), kind: 'resolve', type: entry.type,
             title: entry.title, role: 'panel', state: entry.state,
@@ -62,6 +72,52 @@ export class WebviewResolver {
     } finally {
       if (this.reviving.get(client) === generation) this.reviving.delete(client);
     }
+  }
+
+  choices(file: string) {
+    const root = this.ports.workspace();
+    const choices: EditorChoice[] = [];
+    if (!root || !this.ports.live() || typeof file !== 'string' || file.length > 4096 ||
+        file.includes('\0') || !path.isAbsolute(file) || !inside(root, file)) return choices;
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    for (const owner of this.records.values()) {
+      for (const entry of owner.customEditors ?? []) {
+        if (!matchesEditor(entry, relative)) continue;
+        const { viewType, displayName, priority } = entry;
+        choices.push({ viewType, displayName, priority, owner: owner.id });
+        if (choices.length >= 64) return choices;
+      }
+    }
+    return choices;
+  }
+
+  custom(client: number, owner: string, query: OpenWith, saved?: Recovery) {
+    const choice = this.choices(query?.file).find(item => item.owner === owner && item.viewType === query.type);
+    if (!choice || !client) return Promise.resolve(false);
+    if (this.ports.customExists(client, owner, query)) return Promise.resolve(true);
+    const key = JSON.stringify([client, owner, query.type, query.file]);
+    const current = this.pending.get(key);
+    if (current) return current;
+    const request: WebResolution = {
+      kind: 'resolve', role: 'custom', token: randomBytes(16).toString('hex'), type: query.type,
+      file: query.file, title: path.basename(query.file), state: saved?.state, preserve: query.preserve === true,
+    };
+    const job = this.open({ owner, request, client, slot: saved?.id, displayName: choice.displayName },
+      'onCustomEditor:' + query.type).finally(() => {
+      if (this.pending.get(key) === job) this.pending.delete(key);
+    });
+    this.pending.set(key, job);
+    return job;
+  }
+
+  async prepare(owner: string, token: string) {
+    const ticket = this.tickets.get(token);
+    const file = ticket?.request.file;
+    const live = () => this.tickets.get(token) === ticket && this.ports.live();
+    if (!ticket || !file || ticket.prepared || ticket.owner !== owner || ticket.request.role !== 'custom' || !live()) return false;
+    if (!await this.ports.check(owner, file, true) || !live() || !await this.ports.show(ticket.client, file) || !live()) return false;
+    ticket.prepared = true;
+    return true;
   }
 
   sidebar(client: number, owner: string, type: string) {
@@ -91,8 +147,10 @@ export class WebviewResolver {
     let accepted = false;
     const live = () => this.tickets.get(token) === ticket && this.ports.live();
     try {
+      if (request.role === 'custom' && (!request.file || !await this.ports.check(owner, request.file, false) || !live())) return false;
       await this.ports.activate?.(owner, reason);
       if (!live()) return false;
+      if (request.file && (!await this.ports.check(owner, request.file, false) || !live())) return false;
       accepted = await this.ports.deliver(owner, request) === true && live();
       return accepted;
     } catch { return false; }

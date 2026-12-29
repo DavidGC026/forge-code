@@ -38,12 +38,27 @@ export function watchWebviews() {
     updateSidebars(snapshot.panels.filter(panel => panel.sidebar));
     const models = new Map(snapshot.panels.filter(panel => !panel.sidebar).map(panel => [panel.key, panel]));
     for (const key of closing) if (!models.has(key)) closing.delete(key);
+    const text = new Map<string, WebPanel>();
+    for (const panel of models.values()) {
+      if (panel.editor?.mode === 'text' && !closing.has(panel.key)) text.set(panel.editor.file, panel);
+    }
     const state = useStore.getState();
     const openTabs: Tab[] = [];
     let activeTabId = state.activeTabId;
     let reveal = 0;
     for (const tab of state.openTabs) {
-      if (!tab.webview) { openTabs.push(tab); continue; }
+      if (!tab.webview) {
+        const next = !tab.imageDataUrl && !tab.gitDiff && !tab.extension ? text.get(tab.path) : undefined;
+        if (next) {
+          if (!activeTabId || (!next.preserve && next.reveal > (tab.custom?.reveal ?? 0) && next.reveal > reveal)) {
+            activeTabId = tab.id;
+            reveal = next.reveal;
+          }
+          models.delete(next.key);
+        }
+        openTabs.push(tab.custom === next ? tab : { ...tab, custom: next });
+        continue;
+      }
       const panel = models.get(tab.webview.key);
       if (!panel) continue;
       if (panel.reveal > tab.webview.reveal && !panel.preserve && panel.reveal > reveal) {
@@ -55,6 +70,12 @@ export function watchWebviews() {
     }
     for (const panel of models.values()) {
       if (closing.has(panel.key)) continue;
+      if (panel.editor?.mode === 'text') {
+        // The user closed the document during asynchronous activation.
+        closing.add(panel.key);
+        void api.request({ action: 'close', key: panel.key }).catch(() => closing.delete(panel.key));
+        continue;
+      }
       const tab = makeTab(panel);
       openTabs.push(tab);
       if (!activeTabId || (!panel.preserve && panel.reveal > reveal)) {
@@ -70,15 +91,23 @@ export function watchWebviews() {
     try { useStore.setState({ openTabs, activeTabId }); } finally { syncing = false; }
   }
   const stop = useStore.subscribe((state, previous) => {
-    if (syncing || state.openTabs === previous.openTabs) return;
+    if (syncing || state.openTabs === previous.openTabs || state.workspacePath !== previous.workspacePath) return;
     for (const tab of previous.openTabs) {
-      if (!tab.webview || state.openTabs.some(item => item.id === tab.id)) continue;
-      const key = tab.webview.key;
+      const panel = tab.webview ?? tab.custom;
+      if (!panel || state.openTabs.some(item => item.id === tab.id)) continue;
+      const key = panel.key;
       closing.add(key);
       void api.request({ action: 'close', key }).catch(() => closing.delete(key));
     }
   });
+  const shortcuts = api.onShortcut((key, action) => {
+    const state = useStore.getState();
+    const tab = state.openTabs.find(item => item.id === state.activeTabId);
+    if (!tab || (tab.webview ?? tab.custom)?.key !== key) return;
+    if (action === 'close') void state.closeTab(tab.id);
+    else if (action === 'save' && tab.custom) void state.saveFile(tab.id);
+  });
   const listener = api.onChange(accept);
   void api.snapshot().then(accept).catch(() => {});
-  return () => { active = false; stop(); listener.dispose(); updateSidebars([]); };
+  return () => { active = false; stop(); listener.dispose(); shortcuts.dispose(); updateSidebars([]); };
 }

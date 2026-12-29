@@ -80,11 +80,11 @@ export function mountWebview(options: SurfaceOptions): WebSurface {
   wc.on('will-attach-webview', stop);
   wc.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && (input.control || input.meta) && !input.alt && !input.shift &&
-      input.key.toLowerCase() === 'w') {
+      ['w', 's'].includes(input.key.toLowerCase())) {
       event.preventDefault();
       if (attached && valid() && !input.isAutoRepeat) {
         if (options.sidebar) client.focus();
-        else options.close();
+        else options.shortcut(input.key.toLowerCase() === 's' ? 'save' : 'close');
       }
     }
   });

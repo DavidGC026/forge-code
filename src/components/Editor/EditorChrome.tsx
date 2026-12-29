@@ -16,7 +16,7 @@ export function EditorToolbar() {
   const problems = useStore((s) => s.problems);
 
   const activeTab = openTabs.find((t) => t.id === activeTabId);
-  if (!activeTab || activeTab.gitDiff || activeTab.extension || activeTab.webview) return null;
+  if (!activeTab || activeTab.gitDiff || activeTab.extension || activeTab.webview || activeTab.custom) return null;
 
   const rel = relativizePath(workspacePath, activeTab.path);
   const crumbs = rel.split('/').filter(Boolean);

@@ -1,0 +1,29 @@
+{
+  "name": "custom",
+  "version": "1.0.0",
+  "publisher": "forge-tests",
+  "displayName": "Forge · Editores de ensayo",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "forge.note",
+        "displayName": "Ficha de texto",
+        "selector": [{ "filenamePattern": "*.ficha" }],
+        "priority": "default"
+      },
+      {
+        "viewType": "forge.bytes",
+        "displayName": "Vista de bytes",
+        "selector": [{ "filenamePattern": "*.muestra" }, { "filenamePattern": "*.ficha" }],
+        "priority": "option"
+      }
+    ],
+    "commands": [
+      { "command": "fixture.custom.report", "title": "Inspeccionar editores" },
+      { "command": "fixture.custom.bytes", "title": "Mostrar bytes" },
+      { "command": "fixture.custom.edit", "title": "Editar ficha" }
+    ]
+  }
+}

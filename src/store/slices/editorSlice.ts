@@ -1,3 +1,4 @@
+import { openWith } from '../../extensions/openWith';
 import { mergeProblems } from '../../extensions/diagnosticMarkers';
 import type { Slice, EditorSlice, OpenFilePathOptions, SelectedNodeKind } from '../contract';
 import { getLanguageFromPath, isImageFile, type InstalledExtension, type MarketplaceExtension, type Tab, type TreeNode, type CursorPosition, type Problem } from '../../types';
@@ -82,13 +83,29 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     const resolvedPath = workspacePath
       ? resolveWorkspacePath(workspacePath, filePath)
       : filePath;
-    const existingTab = openTabs.find((t) => !t.gitDiff && !t.extension && !t.webview && t.path === resolvedPath);
+    let existingTab = openTabs.find((t) => !t.gitDiff && !t.extension && !t.webview && t.path === resolvedPath);
     const makeFrontmost = options?.makeFrontmost !== false;
+
+    if (options?.chooseEditor || (!options && !existingTab && workspacePath)) {
+      const outcome = await openWith(resolvedPath, !!options?.chooseEditor, () => get().workspacePath === workspacePath);
+      if (outcome === 'opened') {
+        set({ selectedPath: resolvedPath, selectedKind: 'file' });
+        return { success: true, filePath: resolvedPath };
+      }
+      if (outcome === 'failed') set({ saveError: 'No se pudo abrir la vista. Elige otro editor con «Abrir con…».' });
+      if (outcome !== 'builtin') return { success: false, filePath: resolvedPath };
+      existingTab = get().openTabs.find(t => !t.gitDiff && !t.extension && !t.webview && t.path === resolvedPath);
+    }
+    if (options?.asText && existingTab?.imageDataUrl) return { success: false, filePath: resolvedPath };
 
     if (existingTab) {
       const reveal = findTextReveal(existingTab.content, options);
+      const tab = existingTab;
+      if (tab.custom && (options?.chooseEditor || reveal)) {
+        await window.electronAPI.ext.webviews.request({ action: 'close', key: tab.custom.key });
+      }
       set((state) => ({
-        ...(makeFrontmost ? { activeTabId: existingTab.id } : {}),
+        ...(makeFrontmost ? { activeTabId: tab.id } : {}),
         selectedPath: resolvedPath,
         selectedKind: 'file',
         pendingEditorReveal: reveal
@@ -113,7 +130,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
       // utf-8 string would produce garbage for binary formats and break
       // SVGs that contain non-utf-8 binary attachments. We ship a base64
       // data URL to the renderer instead so <img> can decode it natively.
-      if (isImageFile(resolvedPath)) {
+      if (!options?.asText && isImageFile(resolvedPath)) {
         const { dataUrl, size } = await window.electronAPI.readImageDataUrl(resolvedPath);
         const name = resolvedPath.split(/[\\/]/).pop() || resolvedPath;
         const newTab: Tab = {

@@ -42,6 +42,7 @@ export interface Tab {
   /** When set, the tab renders a marketplace extension-detail page (icon,
    *  stats, README, contributions) instead of a Monaco text editor. */
   extension?: MarketplaceExtension;
+  custom?: import('../electron/extensions/domain/webviews').WebPanel;
   webview?: import('../electron/extensions/domain/webviews').WebPanel;
 }
 
@@ -524,6 +525,7 @@ export interface EditorApplyEditsRequest {
 
 /** A request from an extension to reveal a document. */
 export interface EditorShowRequest {
+  asText?: boolean;
   id: number;
   uri: string;
   preserveFocus: boolean;

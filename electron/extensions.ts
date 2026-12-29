@@ -196,6 +196,7 @@ function entryToPayload(
     problemPatterns: entry.problemPatterns?.length ?? 0,
     problemMatchers: entry.problemMatchers?.length ?? 0,
     debuggers: entry.main ? entry.debuggers?.length ?? 0 : 0,
+    customEditors: entry.customEditors?.length ?? 0,
     authentication: entry.authentication?.length ?? 0,
     views: entry.views?.filter(view => view.type === 'tree').length ?? 0,
     viewsContainers: entry.viewsContainers?.length ?? 0,
@@ -953,7 +954,7 @@ export function syncExtensionEditors(raw: unknown): void {
   });
 }
 
-let editorRequests: Pick<EditorRequests, 'revealTree' | 'show' | 'save' | 'apply' | 'cancel'> | undefined;
+let editorRequests: Pick<EditorRequests, 'revealTree' | 'show' | 'prepare' | 'save' | 'apply' | 'cancel'> | undefined;
 type SaveWorkspaceFile = (file: string, text: string, expected: string) => Promise<{ saved: boolean }>;
 let saveWorkspaceFile: SaveWorkspaceFile | undefined;
 
@@ -1186,6 +1187,7 @@ const activationService = new ExtensionActivationService({
 });
 
 export const desktopFeatures = new DesktopFeatures({
+  showEditor: (client, file) => editorRequests?.prepare(client, file) ?? Promise.resolve(false),
   webviewStorage: new EncryptedSecretStore(() => path.join(app.getPath('userData'), 'extension-webviews'), safeStorage),
   taskDiagnostics: groups => editorOverlays.taskDiagnostics(groups),
   workspace: localWorkspaceDir,

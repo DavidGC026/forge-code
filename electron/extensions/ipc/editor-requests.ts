@@ -1,5 +1,5 @@
 import type { TreeReveal } from '../domain/trees';
-import { ipcMain, type WebContents } from 'electron';
+import { ipcMain, webContents, type WebContents } from 'electron';
 
 type Pending = { window: WebContents; channel: string; finish: (ok: boolean) => void };
 
@@ -11,7 +11,8 @@ export class EditorRequests {
   private readonly windows = new Map<string, WebContents>();
   private readonly watching = new WeakSet<WebContents>();
   private next = 1;
-  constructor(private readonly focused: () => WebContents | undefined) {}
+  constructor(private readonly focused: () => WebContents | undefined,
+    private readonly closed?: (uri: string) => void) {}
 
   register() {
     for (const channel of ['shown', 'editsApplied', 'saved', 'treeShown']) {
@@ -28,11 +29,18 @@ export class EditorRequests {
     if (this.watching.has(web)) return;
     this.watching.add(web);
     const forget = () => {
-      for (const [uri, window] of this.windows) if (window === web) this.windows.delete(uri);
+      for (const [uri, window] of this.windows) {
+        if (window !== web) continue;
+        this.windows.delete(uri);
+        this.closed?.(uri);
+      }
       for (const entry of this.pending.values()) if (entry.window === web) entry.finish(false);
     };
     web.once('destroyed', forget);
     web.on('render-process-gone', forget);
+    web.on('did-start-navigation', (_event, _url, sameDocument, mainFrame) => {
+      if (mainFrame && !sameDocument) forget();
+    });
   }
 
   track(web: WebContents, raw: unknown) {
@@ -55,6 +63,13 @@ export class EditorRequests {
 
   revealTree = (tree: TreeReveal) =>
     this.send('', 'revealTree', 'treeShown', { tree }, this.focused());
+
+  prepare = (client: number, uri: string) => {
+    const window = webContents.fromId(client);
+    const tracked = this.windows.get(uri);
+    if (!window || (tracked && tracked !== window)) return Promise.resolve(false);
+    return this.send(uri, 'show', 'shown', { preserveFocus: true, asText: true }, window);
+  };
 
   show = (uri: string, options: { preserveFocus: boolean }) =>
     this.send(uri, 'show', 'shown', options, this.focused());

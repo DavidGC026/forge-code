@@ -298,6 +298,7 @@ export default function MonacoWrapper() {
 
   if (!activeTab) return <WelcomeScreen />;
 
+  if (activeTab.custom) return <WebviewSurface key={activeTab.custom.key} panel={activeTab.custom} textTab={activeTab} />;
   if (activeTab.webview) return <WebviewSurface key={activeTab.id} panel={activeTab.webview} />;
 
   if (activeTab.gitDiff) {

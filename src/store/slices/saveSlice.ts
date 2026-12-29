@@ -70,7 +70,7 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
     if (!before || !editable(before) || state.agentStreamingPaths.has(before.path)) return false;
     if (expected !== undefined && before.content !== expected) return false;
     if (automatic && (!state.autoSave || !before.isUnsaved)) return !before.isUnsaved;
-    if (state.formatOnSave && id === state.activeTabId) {
+    if (!before.custom && state.formatOnSave && id === state.activeTabId) {
       try { await state.formatActiveDocument?.(); } catch { /* best-effort formatting */ }
     }
     const tab = find(id);

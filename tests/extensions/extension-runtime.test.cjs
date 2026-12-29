@@ -572,7 +572,9 @@ test('executeCommand reaches the host own commands and refuses workbench ones', 
     'fixture.greet',
     'fixture.leaked',
     'setContext',
+    'vscode.openWith',
   ]);
+  assert.throws(() => api.commands.registerCommand('vscode.openWith', () => null), /reservado/);
   assert.throws(() => api.commands.registerCommand('setContext', () => null), /reservado/);
 
   await assert.rejects(api.commands.executeCommand('workbench.action.files.save'), (err) => {

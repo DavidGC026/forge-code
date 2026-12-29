@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { HostCustomEditors } from './custom-editors';
+import type { EditorMode } from '../extensions/domain/custom-editors';
 import { WebviewProviders } from './webview-providers';
 import { asExtension } from './owner';
 import { EventEmitter, Uri } from './vscode-api/primitives';
@@ -134,7 +136,7 @@ function makePanel(owner: string, viewType: string, label: string, options: Opti
     owner, panel, finish,
     details: (details: WebDetails) => void send({ kind: 'details', token, details }),
     flush: () => pending,
-    create: (preserve: boolean, resolved = false) => send({ kind: 'create', token, nonce, resolved, type: viewType, title, options: current, preserve }),
+    create: (preserve: boolean, resolved = false, mode?: EditorMode) => send({ kind: 'create', token, nonce, mode, resolved, type: viewType, title, options: current, preserve }),
     async accept(event: WebEvent) {
       if (disposed) return false;
       if (event.kind === 'dispose') finish(false);
@@ -156,6 +158,7 @@ function makePanel(owner: string, viewType: string, label: string, options: Opti
 
 export class HostWebviews {
   private panels = new Map<string, Panel>();
+  readonly custom = new HostCustomEditors(this.ports, (owner, event, opts, mode) => this.resolve(owner, event, opts, mode));
   private providers = new WebviewProviders((owner, event, options) => this.resolve(owner, event, options));
   constructor(private ports: FeaturePorts, private trusted: boolean) {}
 
@@ -170,15 +173,16 @@ export class HostWebviews {
     return entry;
   }
 
-  private async resolve(owner: string, event: WebResolution, options: Options) {
+  private async resolve(owner: string, event: WebResolution, options: Options, mode?: EditorMode) {
     const entry = this.make(owner, event.token, event.type, event.title, options);
-    if (!await entry.create(true, true)) throw new Error('No se pudo abrir la vista.');
+    if (!await entry.create(true, true, mode)) throw new Error('No se pudo abrir la vista.');
     return entry;
   }
 
   api(owner: string) {
     return {
       ...this.providers.api(owner),
+      ...this.custom.api(owner),
       createWebviewPanel: (type: string, title: string, show: Show, options: Options = {}) => {
         const entry = this.make(owner, random(), type, title, options);
         void entry.create(typeof show === 'object' && show?.preserveFocus === true);
@@ -188,13 +192,15 @@ export class HostWebviews {
   }
 
   accept(owner: string, event: WebEvent) {
-    if (event?.kind === 'resolve') return asExtension(owner, () => this.providers.resolve(owner, event));
+    if (event?.kind === 'resolve') return asExtension(owner, () => event.role === 'custom'
+      ? this.custom.resolve(owner, event) : this.providers.resolve(owner, event));
     const entry = this.panels.get(event?.token);
     if (!entry || entry.owner !== owner) return false;
     return asExtension(owner, () => entry.accept(event));
   }
 
   release(owner?: string) {
+    this.custom.release(owner);
     this.providers.release(owner);
     for (const entry of this.panels.values()) if (!owner || entry.owner === owner) entry.finish(!!owner);
   }

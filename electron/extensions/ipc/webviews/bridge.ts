@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain, webContents } from 'electron';
 import { WebviewService } from '../../application/webview-service';
+import type { OpenWith } from '../../domain/custom-editors';
 import type { WebRequest } from '../../domain/webviews';
 import { mountWebview } from './surface';
 
@@ -12,12 +13,17 @@ function windowFor(sender: Electron.WebContents) {
 export class WebviewBridge {
   readonly service: WebviewService;
   private pending = new Set<number>();
+  readonly ready = new WeakMap<Electron.WebContents, string>();
   private observing = new WeakSet<Electron.WebContents>();
   focused?: () => Electron.WebContents | undefined;
 
   constructor(options: Options) {
     this.service = new WebviewService({
       ...options, mount: mountWebview, changed: id => this.changed(id),
+      shortcut: (client, key, action) => {
+        const wc = webContents.fromId(client);
+        if (wc && !wc.isDestroyed() && windowFor(wc)) wc.send('ext:webviews:shortcut', key, action);
+      },
       client: () => {
         const wc = this.focused?.();
         if (!wc || wc.isDestroyed() || !windowFor(wc)) return;
@@ -27,22 +33,27 @@ export class WebviewBridge {
     });
   }
 
-  private observe(wc: Electron.WebContents) {
+  observe(wc: Electron.WebContents) {
     if (!this.observing.has(wc)) {
       this.observing.add(wc);
       const id = wc.id;
       wc.once('destroyed', () => this.service.disconnect(id));
-      wc.on('render-process-gone', () => this.service.disconnect(id));
-      wc.on('did-finish-load', () => {
-        if (windowFor(wc)) void this.service.restore(id);
-      });
+      const stale = () => { this.ready.delete(wc); this.service.disconnect(id); };
+      wc.on('render-process-gone', stale);
       wc.on('did-start-navigation', (_event, _url, sameDocument, mainFrame) => {
-        if (mainFrame && !sameDocument) this.service.disconnect(id);
+        if (mainFrame && !sameDocument) stale();
       });
     }
   }
 
   register() {
+    ipcMain.handle('ext:webviews:choices', ({ sender, senderFrame }, file: string) =>
+      windowFor(sender) && senderFrame === sender.mainFrame ? this.service.resolver.choices(file) : []);
+    ipcMain.handle('ext:webviews:open', ({ sender, senderFrame }, owner: string, selection: OpenWith) => {
+      if (!windowFor(sender) || senderFrame !== sender.mainFrame) return false;
+      this.observe(sender);
+      return this.service.resolver.custom(sender.id, owner, selection);
+    });
     ipcMain.handle('ext:webviews:resolve', ({ sender, senderFrame }, owner: string, type: string) => {
       if (!windowFor(sender) || senderFrame !== sender.mainFrame) return false;
       this.observe(sender);
