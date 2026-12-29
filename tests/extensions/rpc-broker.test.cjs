@@ -476,3 +476,82 @@ test('a rename review extends only the language action that requested it', async
   assert.equal(await running, true);
   assert.equal(h.timers.pendingTimers(), 0);
 });
+
+test('método y propietario de la respuesta deben corresponder a la solicitud en ambos sentidos', async () => {
+  const h = createBroker();
+  const owner = 'forge-tests.one';
+  const pending = h.broker.request('commands.execute', null, { extensionId: owner });
+  const out = h.pipe.lastSent();
+  h.pipe.deliver(responseTo(out, 'otro método', { method: 'window.ui' }));
+  h.pipe.deliver(errorTo(out, 'CANCELLED', 'otro propietario', { extensionId: 'forge-tests.two' }));
+  assert.equal(h.broker.pendingCount, 1);
+  h.pipe.deliver(responseTo(out, 'ok', { extensionId: owner }));
+  assert.equal(await pending, 'ok');
+  const { hostMessages } = require('../../dist-electron/extension-host/host-messages.js');
+  let request;
+  const host = hostMessages({ notify: msg => { request = msg; } }, () => 3);
+  const question = host.hostRequest('window.ui', {}, owner);
+  host.settle(responseTo(request, 'otra generación', { gen: 2 }));
+  host.settle(responseTo(request, 'otro método', { method: 'commands.execute' }));
+  host.settle(responseTo(request, 'otro dueño', { extensionId: 'forge-tests.two' }));
+  host.settle(responseTo(request, 'ok', { extensionId: owner }));
+  assert.equal(await question, 'ok');
+  const closed = hostMessages({ notify() { throw Error('canal cerrado'); } }, () => 2);
+  await assert.rejects(closed.hostRequest('window.ui', {}, owner), { code: 'HOST_UNAVAILABLE' });
+});
+
+test('el canal mantiene la correlación bajo carga y libera toda la capacidad al finalizar', async () => {
+  const { RPC_PENDING_LIMIT } = require('../../dist-electron/extensions/domain/rpc-protocol.js');
+  const h = createBroker();
+  const calls = Array.from({ length: RPC_PENDING_LIMIT }, (_, i) => h.broker.request('commands.execute', i));
+  await assert.rejects(h.broker.request('commands.execute'), { code: 'HOST_UNAVAILABLE' });
+  assert.equal(h.broker.pendingCount, RPC_PENDING_LIMIT);
+  for (const sent of h.pipe.sent.slice().reverse()) h.pipe.deliver(responseTo(sent, sent.payload));
+  assert.deepEqual(await Promise.all(calls), Array.from(calls.keys()));
+  const recovered = h.broker.request('lifecycle.heartbeat');
+  h.pipe.deliver(responseTo(h.pipe.lastSent(), 'ok'));
+  assert.equal(await recovered, 'ok');
+  assert.equal(h.broker.pendingCount, 0);
+  assert.equal(h.timers.pendingTimers(), 0);
+});
+
+test('la cola global de registros es finita incluso con muchos propietarios', async () => {
+  const h = createBroker();
+  for (let i = 0; i < 10000; ++i) {
+    h.pipe.deliver(eventEnvelope('diagnostics.log', { message: i === 0 ? 'x'.repeat(6000) : 'ok' },
+      { extensionId: 'owner.' + (i % 800) }));
+  }
+  await h.timers.advance(100);
+  const lines = eventsOfType(h.events, 'logs').flatMap(batch => batch.entries);
+  assert.equal(lines.length, 1024);
+  assert.equal(lines[0].message.length, 4096);
+  assert.equal(eventsOfType(h.events, 'dropped').length, 10000 - 1024);
+  await h.timers.advance(1000);
+  h.pipe.deliver(eventEnvelope('diagnostics.log', { message: 'nueva ventana' }, { extensionId: 'owner.719' }));
+  await h.timers.advance(100);
+  assert.equal(eventsOfType(h.events, 'logs').at(-1).entries[0].message, 'nueva ventana');
+});
+
+test('las dos direcciones RPC aplican el mismo límite mientras el consumidor está ocupado', async () => {
+  const { RPC_PENDING_LIMIT } = require('../../dist-electron/extensions/domain/rpc-protocol.js');
+  const { hostMessages } = require('../../dist-electron/extension-host/host-messages.js');
+  let resolve;
+  const latch = new Promise(accept => { resolve = accept; });
+  const h = createBroker({ onRequest: () => latch });
+  const send = id => h.pipe.deliver({ v: 1, gen: 1, kind: 'request', method: 'test.api', id, payload: null });
+  for (let id = 1; id <= RPC_PENDING_LIMIT + 1; id++) send(id);
+  assert.equal(h.pipe.sent.length, 1);
+  assert.equal(h.pipe.lastSent().payload.code, 'HOST_UNAVAILABLE');
+  resolve(true);
+  await flush();
+  send(RPC_PENDING_LIMIT + 2);
+  await flush();
+  assert.equal(h.pipe.lastSent().payload, true);
+
+  const outgoing = [];
+  const host = hostMessages({ notify: msg => outgoing.push(msg) }, () => 1);
+  const pending = Array.from({ length: RPC_PENDING_LIMIT }, () => host.hostRequest('test.api', {}, undefined, 0));
+  await assert.rejects(host.hostRequest('test.api', {}), { code: 'HOST_UNAVAILABLE' });
+  for (const request of outgoing) host.settle(responseTo(request, true));
+  assert.ok((await Promise.all(pending)).every(Boolean));
+});

@@ -379,7 +379,8 @@ Trabajo:
 - [Filtros locales y ficha sin red](./extensions-phase10-progress.md) con `@installed`, `@enabled`, `@disabled`, `@updates`, `@builtin`.
 - [Verificación de descargas, validación de ZIP y recuperación de la instalación](./extensions-phase10-progress.md).
 - Matriz CI por SO, arquitectura, local/remoto y versión de API objetivo.
-- Auditoría de seguridad, fuzzing de VSIX/JSONC/RPC y pruebas de carga.
+- [Entradas generadas y pruebas de carga de VSIX, JSONC y RPC](./extensions-security-and-testing.md).
+- Revisiones periódicas de aislamiento, permisos y límites de recursos.
 
 Criterios de salida:
 

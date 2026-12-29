@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
-import { interactiveRequest, RpcError, RPC_PROTOCOL_VERSION, type RpcEnvelope, type RpcLogLevel } from '../extensions/domain/rpc-protocol';
+import { interactiveRequest, matchesResponse, RPC_PENDING_LIMIT, RpcError, RPC_PROTOCOL_VERSION, type RpcEnvelope, type RpcLogLevel } from '../extensions/domain/rpc-protocol';
 import { UI_TIMEOUT } from '../extensions/domain/workbench-ui';
 import type { BootstrapResponderOptions } from './responder';
 
@@ -9,6 +9,9 @@ export function hostMessages(options: BootstrapResponderOptions, generation: () 
   // because only *responses* are matched here and only *requests* are
   // switched on below.
   const pending = new Map<number, {
+    method: string;
+    extensionId?: string;
+    generation: number;
     resolve: (value: unknown) => void;
     reject: (err: RpcError) => void;
     timer: ReturnType<typeof setTimeout> | null;
@@ -63,6 +66,10 @@ export function hostMessages(options: BootstrapResponderOptions, generation: () 
       reject(new RpcError('HOST_UNAVAILABLE', 'El host no tiene canal hacia main.'));
       return;
     }
+    if (pending.size >= RPC_PENDING_LIMIT) {
+      reject(new RpcError('HOST_UNAVAILABLE', 'Demasiadas solicitudes en espera.'));
+      return;
+    }
     const id = nextRequestId++;
     const timer = timeoutMs > 0
       ? setTimeout(() => {
@@ -73,24 +80,30 @@ export function hostMessages(options: BootstrapResponderOptions, generation: () 
     // `unref` where available: a pending message box must not keep the
     // process alive when everything else is done.
     timer?.unref?.();
-    pending.set(id, { resolve, reject, timer });
+    pending.set(id, { method, extensionId, generation: generation(), resolve, reject, timer });
 
-    options.notify({
-      v: RPC_PROTOCOL_VERSION,
-      gen: generation(),
-      id,
-      kind: 'request',
-      ...(interactiveRequest(method, payload) && parent.getStore()
-        ? { parentId: parent.getStore() } : {}),
-      method,
-      payload,
-      ...(extensionId ? { extensionId } : {}),
-    });
+    try {
+      options.notify({
+        v: RPC_PROTOCOL_VERSION,
+        gen: generation(),
+        id,
+        kind: 'request',
+        ...(interactiveRequest(method, payload) && parent.getStore()
+          ? { parentId: parent.getStore() } : {}),
+        method,
+        payload,
+        ...(extensionId ? { extensionId } : {}),
+      });
+    } catch {
+      pending.delete(id);
+      if (timer) clearTimeout(timer);
+      reject(new RpcError('HOST_UNAVAILABLE', 'Se interrumpió el canal hacia Forge.'));
+    }
   });
 
   const settle = (message: RpcEnvelope): void => {
     const entry = pending.get(message.id);
-    if (!entry) return;
+    if (!entry || message.gen !== entry.generation || !matchesResponse(message, entry)) return;
     pending.delete(message.id);
     if (entry.timer) clearTimeout(entry.timer);
     if (message.kind === 'error') entry.reject(RpcError.fromPayload(message.payload));

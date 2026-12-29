@@ -267,3 +267,17 @@ modo seguro, deshabilita el paquete problemático y vuelve a activar una
 extensión sana. La prueba comprueba el registro de API ausente y el borrado
 del historial. Se comprobó también la persistencia de los cuatro incidentes
 al cerrar y volver a abrir la aplicación con el mismo perfil.
+
+## M10.12 · Pruebas de carga y entradas generadas
+
+El lector JSONC trata cada comentario como separación, acepta retornos de
+carro y marca de orden de bytes y rechaza comentarios de bloque truncados
+y comas solas. Los dos extremos de RPC comprueban generación, método y
+propietario cuando está presente. Se acotan solicitudes y registros. El
+control de tiempos y el de registros tienen módulos propios en
+`infrastructure/hosts/`.
+
+La [guía de pruebas](./extensions-security-and-testing.md) explica cómo
+repetir los casos generados y los límites del canal. La suite incluye
+secuencias de respuestas en orden inverso, consumidores ocupados, cierre
+del canal, cargas simultáneas y recuperación tras la saturación.

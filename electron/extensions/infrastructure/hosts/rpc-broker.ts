@@ -1,4 +1,7 @@
-import { interactiveRequest } from '../../domain/rpc-protocol';
+import { RpcLogBuffer } from './rpc-logs';
+import { resolveTimeoutMs, systemTimers, type RpcTimers, type RpcBrokerEvent, type RpcBrokerOptions } from './rpc-transport';
+export * from './rpc-transport';
+import { interactiveRequest, RPC_PENDING_LIMIT, matchesResponse } from '../../domain/rpc-protocol';
 import { UI_TIMEOUT } from '../../domain/workbench-ui';
 import {
   RPC_PROTOCOL_VERSION,
@@ -26,100 +29,6 @@ export type {
   RpcLogLevel,
 };
 
-/**
- * Byte pipe the broker talks through. Deliberately not `MessagePortMain`:
- * the broker must be testable with a fake transport and reusable by a remote
- * host, so Electron only appears in the adapter that builds one of these.
- */
-export interface RpcTransport {
-  send(envelope: RpcEnvelope): void;
-  /** Subscribes to raw incoming messages. Returns the unsubscribe. */
-  onMessage(listener: (message: unknown) => void): () => void;
-  close(): void;
-}
-
-/** Injected clock and timers so tests never wait in real time. */
-export interface RpcTimers {
-  now(): number;
-  setTimer(handler: () => void, delayMs: number): unknown;
-  clearTimer(handle: unknown): void;
-}
-
-export const systemTimers: RpcTimers = {
-  now: () => Date.now(),
-  setTimer: (handler, delayMs) => setTimeout(handler, delayMs),
-  clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
-};
-
-/** Fallback when neither the method nor its family declares a timeout. */
-export const DEFAULT_REQUEST_TIMEOUT_MS = 5_000;
-
-/** Per-family budgets (design §3.4). */
-export const FAMILY_TIMEOUTS_MS: Readonly<Record<string, number>> = {
-  lifecycle: 10_000,
-  commands: 5_000,
-  configuration: 2_000,
-  window: 5_000,
-  diagnostics: 1_000,
-};
-
-/** Method budgets that differ from their family's. */
-export const METHOD_TIMEOUTS_MS: Readonly<Record<string, number>> = {
-  'lifecycle.activate': 10_000,
-  'lifecycle.deactivate': 3_000,
-  'lifecycle.shutdown': 3_000,
-  // Must expire well inside the heartbeat interval, or a hung host would be
-  // detected several beats late.
-  'lifecycle.heartbeat': 2_000,
-  'commands.execute': 5_000,
-};
-
-/** Method override > family budget > global default. */
-export function resolveTimeoutMs(
-  method: string,
-  overrides?: Readonly<Record<string, number>>,
-): number {
-  const override = overrides?.[method] ?? overrides?.[methodFamily(method)];
-  if (typeof override === 'number' && override > 0) return override;
-  const declared = METHOD_TIMEOUTS_MS[method] ?? FAMILY_TIMEOUTS_MS[methodFamily(method)];
-  return typeof declared === 'number' ? declared : DEFAULT_REQUEST_TIMEOUT_MS;
-}
-
-export type RpcDropReason =
-  /** Structurally invalid message. */
-  | 'malformed'
-  /** Belongs to a previous host generation (design §1.3). */
-  | 'stale-generation'
-  /** Response whose request is no longer pending (timed out, cancelled). */
-  | 'unknown-response'
-  /** Log line over the per-extension rate limit (design §3.4). */
-  | 'log-rate-exceeded';
-
-export type RpcBrokerEvent =
-  | { type: 'notification'; envelope: RpcEnvelope }
-  | { type: 'logs'; entries: RpcLogEntry[] }
-  | { type: 'request-timeout'; method: string; extensionId: string | null }
-  | { type: 'dropped'; reason: RpcDropReason; method: string };
-
-/** Handles host → main requests. Returning nothing answers with `null`. */
-export type RpcRequestHandler = (envelope: RpcEnvelope) => Promise<unknown> | unknown;
-
-export interface RpcBrokerOptions {
-  transport: RpcTransport;
-  /** Generation this broker speaks for; other generations are discarded. */
-  generation: number;
-  timers?: RpcTimers;
-  /** Per-method or per-family timeout overrides. */
-  timeouts?: Readonly<Record<string, number>>;
-  onRequest?: RpcRequestHandler;
-  onEvent?: (event: RpcBrokerEvent) => void;
-  /** Aggregation window for `diagnostics.log`. */
-  logFlushIntervalMs?: number;
-  /** Lines per extension and second before the batch is trimmed. */
-  logRateLimitPerSecond?: number;
-  warn?: (message: string) => void;
-}
-
 interface PendingRequest {
   method: string;
   extensionId: string | null;
@@ -128,15 +37,6 @@ interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (error: RpcError) => void;
 }
-
-interface LogBudget {
-  windowStart: number;
-  count: number;
-  /** True once the "rate exceeded" line was emitted for this window. */
-  reported: boolean;
-}
-
-const LOG_LEVELS: readonly RpcLogLevel[] = ['debug', 'info', 'warn', 'error'];
 
 /**
  * Correlates requests, enforces per-family timeouts, discards envelopes from
@@ -149,17 +49,17 @@ export class RpcBroker {
   private readonly timers: RpcTimers;
   private readonly warn: (message: string) => void;
   private readonly pending = new Map<number, PendingRequest>();
-  private readonly logBudgets = new Map<string, LogBudget>();
   private readonly unsubscribe: () => void;
-  private logBuffer: RpcLogEntry[] = [];
-  private logFlushTimer: unknown = null;
   private nextId = 1;
+  private serving = 0;
+  private readonly logs: RpcLogBuffer;
   private disposed = false;
 
   constructor(options: RpcBrokerOptions) {
     this.options = options;
     this.timers = options.timers ?? systemTimers;
     this.warn = options.warn ?? ((message) => console.warn('[forge:ext-host]', message));
+    this.logs = new RpcLogBuffer(this.timers, options, event => this.emit(event));
     this.unsubscribe = options.transport.onMessage((message) => this.handleMessage(message));
   }
 
@@ -186,6 +86,9 @@ export class RpcBroker {
       return Promise.reject(
         new RpcError('HOST_UNAVAILABLE', `El host no está disponible para "${method}".`),
       );
+    }
+    if (this.pending.size >= RPC_PENDING_LIMIT) {
+      return Promise.reject(new RpcError('HOST_UNAVAILABLE', 'Demasiadas solicitudes en espera.'));
     }
     const id = this.nextId++;
     const extensionId = options?.extensionId ?? null;
@@ -256,7 +159,7 @@ export class RpcBroker {
     this.disposed = true;
     const failure = error ?? new RpcError('HOST_UNAVAILABLE', 'El Extension Host se detuvo.');
     for (const id of [...this.pending.keys()]) this.settleFailure(id, failure);
-    this.flushLogs();
+    this.logs.flush();
     this.unsubscribe();
     try {
       this.options.transport.close();
@@ -297,7 +200,7 @@ export class RpcBroker {
   }
 
   private rejectMalformed(message: unknown): void {
-    const method = readString(message, 'method') ?? '<unknown>';
+    const method = readString(message, 'method')?.slice(0, 256).replace(/[\u0000-\u0020\u007f]/g, '_') || '<unknown>';
     this.emit({ type: 'dropped', reason: 'malformed', method });
     this.warn(`envelope inválido descartado (method="${method}")`);
 
@@ -311,7 +214,7 @@ export class RpcBroker {
 
   private settleResponse(envelope: RpcEnvelope): void {
     const request = this.pending.get(envelope.id);
-    if (!request) {
+    if (!request || !matchesResponse(envelope, request)) {
       this.emit({ type: 'dropped', reason: 'unknown-response', method: envelope.method });
       return;
     }
@@ -327,7 +230,7 @@ export class RpcBroker {
       return;
     }
     const request = this.pending.get(envelope.id);
-    if (!request) {
+    if (!request || !matchesResponse(envelope, request)) {
       this.emit({ type: 'dropped', reason: 'unknown-response', method: envelope.method });
       return;
     }
@@ -367,6 +270,12 @@ export class RpcBroker {
       );
       return;
     }
+    if (this.serving >= RPC_PENDING_LIMIT) {
+      this.sendError(envelope.id, envelope.method, envelope.extensionId ?? null,
+        new RpcError('HOST_UNAVAILABLE', 'Demasiadas solicitudes simultáneas.'));
+      return;
+    }
+    this.serving++;
     try {
       this.extendForInteraction(envelope);
       const result = await handler(envelope);
@@ -383,78 +292,15 @@ export class RpcBroker {
     } catch (err) {
       if (this.disposed) return;
       this.sendError(envelope.id, envelope.method, envelope.extensionId ?? null, toRpcError(err));
-    }
+    } finally { this.serving--; }
   }
 
   private receiveEvent(envelope: RpcEnvelope): void {
     if (envelope.method === 'diagnostics.log') {
-      this.bufferLog(envelope);
+      this.logs.buffer(envelope);
       return;
     }
     this.emit({ type: 'notification', envelope });
-  }
-
-  // ── Log backpressure (design §3.4) ────────────────────────────────────
-
-  private bufferLog(envelope: RpcEnvelope): void {
-    const extensionId = envelope.extensionId ?? null;
-    const budget = this.consumeLogBudget(extensionId);
-    if (budget === 'exceeded') {
-      this.emit({ type: 'dropped', reason: 'log-rate-exceeded', method: envelope.method });
-      return;
-    }
-    const now = this.timers.now();
-    const entry: RpcLogEntry = budget === 'first-over-limit'
-      ? {
-        extensionId,
-        level: 'warn',
-        message: `log rate exceeded (${this.logRateLimit()} líneas/s)`,
-        at: now,
-      }
-      : { extensionId, level: readLevel(envelope.payload), message: readMessage(envelope.payload), at: now };
-
-    this.logBuffer.push(entry);
-    if (this.logFlushTimer === null) {
-      this.logFlushTimer = this.timers.setTimer(
-        () => this.flushLogs(),
-        this.options.logFlushIntervalMs ?? 100,
-      );
-    }
-  }
-
-  private logRateLimit(): number {
-    return this.options.logRateLimitPerSecond ?? 200;
-  }
-
-  /**
-   * Rolling one-second window per extension. The line that crosses the limit
-   * becomes the single "rate exceeded" notice; the rest of the window is
-   * dropped, so a `console.log` loop cannot flood broker, UI and disk.
-   */
-  private consumeLogBudget(extensionId: string | null): 'ok' | 'first-over-limit' | 'exceeded' {
-    const key = extensionId ?? '';
-    const now = this.timers.now();
-    const budget = this.logBudgets.get(key);
-    if (!budget || now - budget.windowStart >= 1_000) {
-      this.logBudgets.set(key, { windowStart: now, count: 1, reported: false });
-      return 'ok';
-    }
-    budget.count += 1;
-    if (budget.count <= this.logRateLimit()) return 'ok';
-    if (budget.reported) return 'exceeded';
-    budget.reported = true;
-    return 'first-over-limit';
-  }
-
-  private flushLogs(): void {
-    if (this.logFlushTimer !== null) {
-      this.timers.clearTimer(this.logFlushTimer);
-      this.logFlushTimer = null;
-    }
-    if (this.logBuffer.length === 0) return;
-    const entries = this.logBuffer;
-    this.logBuffer = [];
-    this.emit({ type: 'logs', entries });
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────
@@ -520,18 +366,7 @@ function readString(value: unknown, key: string): string | null {
 function readNumber(value: unknown, key: string): number | null {
   if (value === null || typeof value !== 'object') return null;
   const found = (value as Record<string, unknown>)[key];
-  return typeof found === 'number' && Number.isFinite(found) ? found : null;
-}
-
-function readLevel(payload: unknown): RpcLogLevel {
-  const level = readString(payload, 'level');
-  return LOG_LEVELS.includes(level as RpcLogLevel) ? (level as RpcLogLevel) : 'info';
-}
-
-function readMessage(payload: unknown): string {
-  const message = readString(payload, 'message');
-  if (message !== null) return message;
-  return typeof payload === 'string' ? payload : '';
+  return typeof found === 'number' && Number.isSafeInteger(found) ? found : null;
 }
 
 function describe(err: unknown): string {

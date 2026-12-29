@@ -8,6 +8,13 @@
 
 /** Protocol version negotiated in the handshake (design §3.2). */
 export const RPC_PROTOCOL_VERSION = 1;
+export const RPC_PENDING_LIMIT = 2048;
+
+/** Responses may omit the optional owner for protocol v1, but an explicit
+ * one must match the request, as must the method in either direction. */
+export function matchesResponse(reply: RpcEnvelope, request: { method: string; extensionId?: string | null }) {
+  return reply.method === request.method && (reply.extensionId === undefined || reply.extensionId === request.extensionId);
+}
 
 export function interactiveRequest(method: string, payload: unknown) {
   if (method === 'workspace.applyEdit') return !!(payload as { rename?: unknown })?.rename;
@@ -114,14 +121,16 @@ export function isRpcErrorCode(value: unknown): value is RpcErrorCode {
  * "validación en el borde").
  */
 export function isRpcEnvelope(value: unknown): value is RpcEnvelope {
-  if (value === null || typeof value !== 'object') return false;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const envelope = value as Partial<RpcEnvelope>;
   if (envelope.v !== RPC_PROTOCOL_VERSION) return false;
-  if (!Number.isInteger(envelope.gen) || (envelope.gen as number) < 0) return false;
-  if (!Number.isInteger(envelope.id) || (envelope.id as number) < 0) return false;
+  if (!Number.isSafeInteger(envelope.gen) || (envelope.gen as number) < 0) return false;
+  if (!Number.isSafeInteger(envelope.id) || (envelope.id as number) < 0) return false;
   if (!MESSAGE_KINDS.includes(envelope.kind as RpcMessageKind)) return false;
-  if (typeof envelope.method !== 'string' || !envelope.method) return false;
-  if (envelope.extensionId !== undefined && typeof envelope.extensionId !== 'string') return false;
+  if (typeof envelope.method !== 'string' || !envelope.method || envelope.method.length > 256 ||
+      /[\u0000-\u0020\u007f]/.test(envelope.method)) return false;
+  if (envelope.extensionId !== undefined && (typeof envelope.extensionId !== 'string' ||
+      !envelope.extensionId || envelope.extensionId.length > 256 || /[\u0000-\u001f\u007f]/.test(envelope.extensionId))) return false;
   if (envelope.parentId !== undefined && (!Number.isSafeInteger(envelope.parentId) || envelope.parentId <= 0)) return false;
   // Requests and responses correlate by a non-zero id; notifications use 0.
   if (envelope.kind === 'event' && envelope.id !== 0) return false;

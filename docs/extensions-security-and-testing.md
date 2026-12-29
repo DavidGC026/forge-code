@@ -191,3 +191,31 @@ controlada. La guarda contra reinicios, el modo seguro y la recuperación
 del proceso se prueban en `tests/smoke/health.cjs`. La prueba de
 [extensiones de navegador](./extensions-phase9-progress.md) comprueba
 también la detención de un Worker que deja de responder.
+
+### Pruebas locales de entradas y carga · 2026-12-29
+
+La suite incluye entradas sintéticas de tamaño acotado y semilla reproducible.
+Comprueba que JSONC conserva los valores, que se leen archivos ZIP almacenados
+y comprimidos con sus bytes y nombres originales, que un archivo incompleto
+se rechaza y que RPC distingue mensajes válidos e inválidos. Por defecto son
+128 rondas por grupo. Para repetir una ejecución ampliada en Linux, después
+de compilar Electron, usa:
+
+```bash
+FORGE_CHECK_SEED=41392 FORGE_CHECK_ROUNDS=10000 node --test tests/extensions/generated-inputs.test.cjs
+node --test tests/extensions/rpc-broker.test.cjs
+```
+
+Se admiten de 1 a 10 000 rondas. Un fallo indica la semilla y el número
+de caso. Estas comprobaciones evalúan las propiedades descritas. No cubren
+todos los formatos de ZIP ni sustituyen la revisión de un paquete antes
+de instalarlo.
+
+El límite de solicitudes pendientes es 2048 por canal y dirección. Las
+respuestas se cotejan por generación, número, método y propietario cuando
+está indicado. Se admite un máximo de 1024 líneas por lote de registros
+y 4096 caracteres por línea. Se reserva un presupuesto por propietario
+para los primeros 512 emisores y uno común para emisores adicionales.
+Las pruebas envían hasta 10 000 mensajes de 800 orígenes simulados, comprueban
+la cuota y verifican que se admiten nuevas solicitudes después de terminar
+las anteriores.

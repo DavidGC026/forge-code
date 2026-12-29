@@ -26,7 +26,7 @@ export async function projectJson(root: string, folder: '.forge' | '.vscode', na
         offset += bytesRead;
       }
       if (offset !== stat.size) throw new Error('El archivo cambió durante la lectura.');
-      return parseJsonc(bytes.toString('utf8', 0, offset).replace(/^\uFEFF/, ''));
+      return parseJsonc(bytes.toString('utf8', 0, offset));
     } finally { await handle.close(); }
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;

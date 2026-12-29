@@ -12,7 +12,7 @@ function stripJsonComments(source: string): string {
     const next = source[index + 1];
 
     if (inLineComment) {
-      if (char === '\n') {
+      if (char === '\n' || char === '\r') {
         inLineComment = false;
         output += char;
       }
@@ -42,9 +42,11 @@ function stripJsonComments(source: string): string {
       inString = true;
       output += char;
     } else if (char === '/' && next === '/') {
+      output += ' ';
       inLineComment = true;
       index += 1;
     } else if (char === '/' && next === '*') {
+      output += ' ';
       inBlockComment = true;
       index += 1;
     } else {
@@ -52,6 +54,7 @@ function stripJsonComments(source: string): string {
     }
   }
 
+  if (inBlockComment) throw new SyntaxError('Comentario de bloque sin cerrar.');
   return output;
 }
 
@@ -82,7 +85,11 @@ function stripTrailingCommas(source: string): string {
     if (char === ',') {
       let lookahead = index + 1;
       while (/\s/.test(source[lookahead] ?? '')) lookahead += 1;
-      if (source[lookahead] === '}' || source[lookahead] === ']') continue;
+      if (source[lookahead] === '}' || source[lookahead] === ']') {
+        let previous = index - 1;
+        while (previous >= 0 && /\s/.test(source[previous])) previous--;
+        if (source[previous] !== '{' && source[previous] !== '[') continue;
+      }
     }
     output += char;
   }
@@ -102,7 +109,7 @@ export class JsoncRootTypeError extends SyntaxError {
 }
 
 export function parseJsonc(source: string): JsonObject {
-  const parsed: unknown = JSON.parse(stripTrailingCommas(stripJsonComments(source)));
+  const parsed: unknown = JSON.parse(stripTrailingCommas(stripJsonComments(source.replace(/^\uFEFF/, ''))));
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new JsoncRootTypeError();
   }
