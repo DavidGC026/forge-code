@@ -35,6 +35,7 @@ export interface ConfigurationInspection {
 export interface ConfigurationServiceOptions {
   /** Installed records; the service ignores disabled extensions itself. */
   records: () => InstalledExtensionRecord[];
+  runtimeDefaults?: (entries: ConfigurationInspection[]) => ConfigurationInspection[];
   userStore: ConfigurationScopeStore;
   /** Workspace-scope store, or null while no local workspace is open
    *  (remote workspaces resolve their settings on the remote side). */
@@ -128,7 +129,7 @@ export class ConfigurationService {
       }
     }
 
-    return [...owners.entries()]
+    const entries = [...owners.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, { ownerId, schema }]) => {
         const defaultValue = initialValue(schema);
@@ -157,6 +158,7 @@ export class ConfigurationService {
           effectiveSource,
         };
       });
+    return this.options.runtimeDefaults?.(entries) ?? entries;
   }
 
   /** Effective value of one setting; `undefined` when nothing declares it. */

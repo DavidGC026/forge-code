@@ -82,7 +82,7 @@ interfaz de red local aislada para consultar Live Server.
 | Live Server | 5.7.10 | Arrancó el servidor sin abrir el navegador, devolvió el contenido de prueba con HTTP 200 y se detuvo desde su comando |
 | Prettier | 12.4.0 | Cargó el módulo ES, formateó un documento JavaScript y permitió deshacer el cambio |
 | Material Icon Theme | 5.36.1 | Se activó junto con los demás paquetes |
-| Language Support for Java de Red Hat | 1.56.2026071508 | Se activó al notificar el lenguaje Java. Queda pendiente una sesión completa con el servidor de lenguaje |
+| Language Support for Java de Red Hat | 1.56.2026071508 | Se activó al notificar el lenguaje Java. La prueba posterior cubre el [servidor estándar](#java-en-modo-estándar) |
 | Claude Code | 2.1.207 | Se activó y configuró el entorno de terminal. Quedan pendientes la autenticación y una conversación real |
 
 Las cinco extensiones quedaron activas en la primera generación sin
@@ -92,3 +92,39 @@ Prettier 12.4.0 y Claude Code 2.1.207 declaran respectivamente
 anteriores mantiene el objetivo de Forge en 1.85.0 y los filtros para
 instalaciones nuevas. La verificación de firmas de la tabla inicial
 se refiere únicamente a los tres VSIX de Open VSX allí enumerados.
+
+## Java en modo estándar
+
+El 29 de diciembre de 2026 se abrió la versión 1.56.2026071508 de
+`redhat.java` en la aplicación empaquetada para Linux x64. Se usaron perfiles
+temporales, un proyecto de un solo archivo, una red aislada y el servidor
+JDT LS en modo `Standard`. La extensión procedía de un perfil anterior.
+La prueba se repitió con OpenJDK 21 y el OpenJDK 27 del sistema.
+
+```java
+public class Prueba {
+    public String saludo() { return "Forge"; }
+    void ejemplo() { int dato = "texto"; saludo(); }
+}
+```
+
+- El estado llegó a **Java: Ready** sin reinicios. El servidor detectó la
+  asignación de `String` a `int` y ofreció cambiar el tipo de `dato`.
+- La ayuda y el completado reconocieron `saludo`. La definición apuntó a la
+  segunda línea. El esquema incluyó los dos métodos y la búsqueda de proyecto
+  encontró `Prueba`. En llamadas entrantes apareció `ejemplo()`.
+- Tras escribir `1` en vez de `"texto"` y guardar, se verificó el archivo en
+  disco y desapareció el error. Quedó el aviso esperado de variable sin uso.
+
+El JDK 27 rechazaba `AllowArchivingWithJavaAgent` antes de iniciar el servidor.
+Solo en carpetas locales de confianza, cuando se identifica ese JDK y el
+valor de `java.jdt.ls.appcds.enabled` procede del valor inicial `auto` del
+manifiesto, Forge usa `off` como valor predeterminado. Se consulta el archivo
+`release` del JDK sin lanzar procesos. Tienen prioridad los ajustes explícitos.
+La repetición sin configurar la ruta del JDK ni AppCDS completó las mismas
+comprobaciones. La etiqueta de nivel de lenguaje de esta versión de la
+extensión mostró JavaSE-26 con el proceso de JDK 27.
+
+No se probaron importaciones Gradle o Maven. Una solicitud del módulo de
+telemetría al directorio global de otro componente se denegó por la política
+de almacenamiento y produjo una advertencia. El servidor siguió operativo.

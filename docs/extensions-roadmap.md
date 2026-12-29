@@ -416,7 +416,9 @@ extensiones de navegador y de proyectos SSH. El
 La [matriz](./extensions-compatibility.md) distingue las funciones verificadas
 de las parciales. Los [resultados de escritorio](./extensions-test-results.md)
 corresponden a Linux x64. Siguen pendientes la validación en equipos Windows
-y macOS y las pruebas completas de servicios externos como Java y Claude Code.
+y macOS, Linux ARM64 y la sesión autenticada de Claude Code. El
+[servidor de Java](./extensions-public-corpus.md#java-en-modo-estándar) se
+verificó en Linux x64 con JDK 21 y 27, en un proyecto sin herramientas de compilación.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).

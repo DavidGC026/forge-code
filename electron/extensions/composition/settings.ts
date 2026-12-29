@@ -9,6 +9,7 @@ import {
   type ConfigurationInspection,
   type WritableConfigurationScope,
 } from '../application/configuration-service';
+import { javaDefaults } from '../infrastructure/java-defaults';
 import { ForgeWorkspaceSettingsStore } from '../infrastructure/forge-workspace-settings-store';
 import { extensionRegistry } from '../composition/profile';
 
@@ -33,6 +34,7 @@ export function createWindowSettings() {
   // they survive uninstall/reinstall of the extension that declares them.
   const configurationService = new ConfigurationService({
     records: () => extensionRegistry.list(),
+    runtimeDefaults: javaDefaults(() => !!localWorkspaceDir() && getWorkspaceTrustStatus().state === 'trusted'),
     workspaceStore: () => {
       const dir = localWorkspaceDir();
       return dir ? new ForgeWorkspaceSettingsStore({ workspaceDir: dir }) : null;
