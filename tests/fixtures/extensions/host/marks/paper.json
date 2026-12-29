@@ -1,0 +1,10 @@
+{
+  "type": "light",
+  "colors": {
+    "editor.background": "#FAF7F1",
+    "editor.foreground": "#24242B",
+    "editor.lineHighlightBackground": "#EEE9E2",
+    "editorWarning.foreground": "#845410"
+  },
+  "tokenColors": []
+}

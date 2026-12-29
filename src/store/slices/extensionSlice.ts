@@ -329,7 +329,9 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
   },
 
   setColorTheme: async (themeId: string) => {
-    const safeId = isThemeAvailable(themeId) ? themeId : 'forge-dark';
+    const offered = get().installedExtensions.some(ext => ext.enabled !== false &&
+      ext.themes.some(theme => theme.id === themeId));
+    const safeId = offered || isThemeAvailable(themeId) ? themeId : 'forge-dark';
     set({ activeTheme: safeId });
     try {
       await window.electronAPI.ext.setActiveTheme(safeId === 'forge-dark' ? null : safeId);

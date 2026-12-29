@@ -2,6 +2,11 @@ const vscode = require('vscode');
 
 exports.activate = context => {
   const { window, commands, Range, ThemeColor } = vscode;
+  const history = [window.activeColorTheme.kind];
+  context.subscriptions.push(
+    window.onDidChangeActiveColorTheme(theme => history.push(theme.kind)),
+    commands.registerCommand('fixture.marks.theme', () => ({ history, current: window.activeColorTheme.kind })),
+  );
   const type = window.createTextEditorDecorationType({
     fontWeight: 'bold',
     rangeBehavior: vscode.DecorationRangeBehavior.ClosedClosed,

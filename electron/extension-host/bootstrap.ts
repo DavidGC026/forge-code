@@ -13,6 +13,7 @@
  * `attachParentPort`, so the protocol behaviour is testable in-process
  * against the real broker.
  */
+import { themeState, type ThemeState } from '../extensions/domain/color-theme';
 import { reviveCommandArguments } from './vscode-api/resource-uri';
 import type { HostTreeRequest } from '../extensions/domain/trees';
 import type { HostProviderQuery } from '../extensions/domain/providers';
@@ -58,6 +59,7 @@ export interface BootstrapResponderOptions {
 
 export interface RuntimeFactoryInput {
   trusted: boolean;
+  colorTheme?: ThemeState;
   scopes: () => Record<string, unknown>;
   apiVersion: string;
   workspacePath: string | null;
@@ -108,6 +110,7 @@ function createDefaultRuntime(input: RuntimeFactoryInput): ExtensionRuntime {
     commandBridge: input.commandBridge,
     request: input.request,
     trusted: input.trusted,
+    colorTheme: input.colorTheme,
     scopes: input.scopes,
     configuration: input.configuration,
   });
@@ -267,7 +270,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
           const payload = message.payload as
             | { protocol?: unknown; apiVersion?: unknown; extensions?: unknown;
                 workspace?: unknown; configuration?: unknown; scopes?: unknown; trust?: unknown; documents?: unknown;
-                editors?: unknown }
+                editors?: unknown; colorTheme?: unknown }
             | null;
           if (!payload || typeof payload !== 'object'
             || payload.protocol !== RPC_PROTOCOL_VERSION) {
@@ -314,6 +317,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
             configuration: () => configuration,
             scopes: () => scopes,
             trusted: payload.trust === true,
+            colorTheme: themeState(payload.colorTheme),
             documents,
             editors: {
               editors: Array.isArray((payload as { editors?: { editors?: unknown } }).editors?.editors)
@@ -404,6 +408,9 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
           if (message.extensionId) requireRuntime().providers.cancel(message.extensionId, requestId);
           return reply(message, 'response', null);
         }
+        case 'window.theme':
+          requireRuntime().theme.change(message.payload);
+          return reply(message, 'response', null);
         case 'window.treeEvent': {
           const result = await parent.run(message.id, () =>
             requireRuntime().trees.accept(message.extensionId ?? '', message.payload as HostTreeRequest));

@@ -47,6 +47,7 @@ export interface ExtensionHostInitializePayload {
   extensions: ExtensionHostDescriptor[];
   workspace: string | null;
   trust: boolean;
+  colorTheme?: import('../../domain/color-theme').ThemeState;
   /** Effective settings, flattened by key. Sent whole because
    *  `workspace.getConfiguration(...).get()` is synchronous host-side. */
   configuration: Record<string, unknown>;

@@ -111,3 +111,21 @@ test('malformed or oversized marks never replace the last valid group', () => {
   assert.equal(markOptions({ rangeBehavior: -1, overviewRulerLane: 17 }).rangeBehavior, 0);
   assert.equal(markOptions({ overviewRulerLane: -1 }).overviewRulerLane, 7);
 });
+
+test('theme subscriptions notify on identity changes and distinguish both high-contrast variants', () => {
+  const { ColorThemeKind, kindForTheme } = require('../../dist-electron/extensions/domain/color-theme.js');
+  const { HostTheme } = require('../../dist-electron/extension-host/vscode-api/theme.js');
+  const host = new HostTheme();
+  const changes = [];
+  const listener = host.onChange(theme => changes.push(theme.kind));
+  assert.equal(host.current.kind, ColorThemeKind.Dark);
+  for (const uiTheme of ['vs', 'vs-dark', 'vs-dark', 'hc-black', 'hc-light']) {
+    host.change({ id: 'ext-' + uiTheme, kind: kindForTheme({ uiTheme }) });
+  }
+  assert.deepEqual(changes, [1, 2, 3, 4]);
+  assert.equal(Object.isFrozen(host.current), true);
+  listener.dispose();
+  host.change({ id: 'another', kind: 4 });
+  assert.equal(changes.length, 4);
+  host.dispose();
+});

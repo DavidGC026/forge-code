@@ -47,7 +47,7 @@ function readTheme(
   }
 }
 
-function toMonacoThemeId(extensionId: string, label: string): string {
+export function toMonacoThemeId(extensionId: string, label: string): string {
   const slug = `${extensionId}-${label}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')

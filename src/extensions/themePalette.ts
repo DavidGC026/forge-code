@@ -1,3 +1,4 @@
+import { kindForTheme, ColorThemeKind } from '../../electron/extensions/domain/color-theme.ts';
 import type * as MonacoNS from 'monaco-editor';
 import type { ExtensionTheme, InstalledExtension } from '../types';
 import type { SemanticScope, TokenLegend } from '../../electron/extensions/domain/semantic-tokens';
@@ -73,11 +74,10 @@ function normalizeColor(value: unknown): string | null {
 }
 
 export function themeBase(theme: ExtensionTheme): MonacoNS.editor.BuiltinTheme {
-  const hint = `${theme.uiTheme} ${theme.data?.type ?? ''}`.toLowerCase();
-  if (hint.includes('hc-light')) return 'hc-light';
-  if (hint.includes('hc')) return 'hc-black';
-  if (hint.includes('light') || hint.includes('vs ') || theme.uiTheme === 'vs') return 'vs';
-  return 'vs-dark';
+  const kind = kindForTheme(theme);
+  if (kind === ColorThemeKind.HighContrastLight) return 'hc-light';
+  if (kind === ColorThemeKind.HighContrast) return 'hc-black';
+  return kind === ColorThemeKind.Light ? 'vs' : 'vs-dark';
 }
 
 export function convertVsCodeTheme(

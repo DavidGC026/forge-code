@@ -34,6 +34,7 @@ import { createWorkspaceApi } from './vscode-api/workspace';
 import { asExtension, currentExtension } from './owner';
 import { submitEdit } from './submit-edit';
 import { HostDecorations } from './decorations';
+import { HostTheme } from './vscode-api/theme';
 import { HostTrees } from './trees';
 import { LanguageProviders } from './language-providers';
 import { HostDiagnostics } from './vscode-api/diagnostics';
@@ -88,6 +89,7 @@ export interface ExtensionRuntimeOptions {
   configuration?: () => Record<string, unknown>;
   scopes?: () => Record<string, unknown>;
   trusted?: boolean;
+  colorTheme?: import('../extensions/domain/color-theme').ThemeState;
   /** Documents open in the workbench when this generation started. */
   documents?: TextDocumentState[];
   /** Editors open then, and which one had focus. */
@@ -119,6 +121,7 @@ export class ExtensionRuntime {
   readonly notebooks: NotebookRegistry;
   private readonly diagnostics: HostDiagnostics;
   readonly providers: LanguageProviders;
+  readonly theme: HostTheme;
   readonly trees: HostTrees;
   readonly decorations: HostDecorations;
   readonly editors: EditorRegistry;
@@ -126,6 +129,7 @@ export class ExtensionRuntime {
 
   constructor(options: ExtensionRuntimeOptions) {
     this.options = options;
+    this.theme = new HostTheme(options.colorTheme);
     // Command ids are global, so the registry is shared; ownership inside it
     // is per extension, which is what `deactivate` needs to unwind.
     this.commands = new HostCommandRegistry(options.commandBridge ?? {
@@ -411,6 +415,7 @@ export class ExtensionRuntime {
     this.windows.clear();
     this.uninstallHook?.();
     this.uninstallHook = null;
+    this.theme.dispose();
     this.diagnostics.dispose();
     this.editors.dispose();
     this.documents.dispose();
@@ -527,9 +532,12 @@ export class ExtensionRuntime {
       };
 
     const editors = this.editors;
+    const theme = this.theme;
     const ui = this.uiFor(extensionId);
     return {
       ...this.trees.api(extensionId),
+      get activeColorTheme() { return theme.current; },
+      onDidChangeActiveColorTheme: this.events.wrap(extensionId, theme.onChange),
       createTextEditorDecorationType: (options: import('../extensions/domain/decorations').MarkOptions) =>
         this.decorations.create(extensionId, options),
       createStatusBarItem: ui.status.createStatusBarItem,

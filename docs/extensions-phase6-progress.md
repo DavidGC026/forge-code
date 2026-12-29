@@ -151,3 +151,18 @@ virtual y la ayuda. Al escribir cuatro caracteres delante del primer
 rango, solo ese rango se desplazó. Se probaron el borrado, la reaplicación
 y la eliminación definitiva del estilo. Tras deshacer la escritura y
 guardar, el contenido del archivo coincidió con el original.
+
+## 6.5 — Tema activo
+
+Las extensiones reciben `window.activeColorTheme`, los cuatro valores de
+`ColorThemeKind` y `onDidChangeActiveColorTheme`. El tipo y el identificador
+se envían durante la inicialización y se vuelven a comprobar al finalizar
+el arranque. Dos temas oscuros diferentes también producen un cambio.
+El selector puede guardar un tema instalado antes de abrir el primer editor.
+
+Con los VSIX de prueba `marks` y `semantic` se eligió **Papel de prueba**
+antes de abrir el archivo. Luego se cambió a **Forge Dark**, a **Mirador
+noche** y de nuevo a **Papel de prueba**. La extensión registró la secuencia
+de tipos 1, 2, 2 y 1. Las anotaciones conservaron la posición desplazada
+por una edición anterior y cambiaron de color. Al reiniciar, tanto el host
+como el editor recuperaron el tema claro.

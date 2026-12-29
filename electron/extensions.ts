@@ -112,7 +112,8 @@ import { InstalledContributions } from './extensions/infrastructure/installed-co
 import { JsonExtensionRegistry } from './extensions/infrastructure/json-extension-registry';
 import { FileLanguageContributionReader } from './extensions/infrastructure/language-contribution-reader';
 import { FileSnippetContributionReader } from './extensions/infrastructure/snippet-contribution-reader';
-import { FileThemeContributionReader } from './extensions/infrastructure/theme-contribution-reader';
+import { defaultTheme, kindForTheme, type ThemeState } from './extensions/domain/color-theme';
+import { FileThemeContributionReader, toMonacoThemeId } from './extensions/infrastructure/theme-contribution-reader';
 import { VscodeManifestReader } from './extensions/infrastructure/vscode-manifest-reader';
 
 const manifestReader: ManifestReader = new VscodeManifestReader();
@@ -242,11 +243,26 @@ export function listExtensions(): ExtensionListPayload {
   };
 }
 
+function selectedColorTheme(): ThemeState {
+  const id = loadConfig().activeTheme;
+  if (!id || typeof id !== 'string') return defaultTheme;
+  const entry = extensionRegistry.list().find(owner => owner.enabled &&
+    owner.themes.some(theme => toMonacoThemeId(owner.id, theme.label) === id));
+  const theme = entry && themeReader.read(entry).find(theme => theme.id === id);
+  return theme ? { id, kind: kindForTheme(theme) } : defaultTheme;
+}
+
+function updateHostTheme() {
+  if (!hostSession.current || extensionHost.state.status !== 'running') return;
+  void extensionHost.request('window.theme', selectedColorTheme()).catch(() => undefined);
+}
+
 export function setActiveTheme(themeId: string | null): void {
   const cfg = loadConfig();
   if (themeId) cfg.activeTheme = themeId;
   else delete cfg.activeTheme;
   saveConfig(cfg);
+  updateHostTheme();
 }
 
 export function setActiveIconTheme(iconThemeId: string | null): void {
@@ -723,6 +739,7 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
       apiVersion: FORGE_VSCODE_API_VERSION,
       extensions,
       workspace: workspaceProvider(),
+      colorTheme: selectedColorTheme(),
       trust: getWorkspaceTrustStatus().state === 'trusted',
       ...hostConfigurationSnapshot(),
       documents: openDocumentsSnapshot(),
@@ -1191,6 +1208,7 @@ extensionHost.onEvent((event) => {
   activationService.handleHostEvent(event);
   if (event.type === 'state' && event.state.status === 'running' && hostSession.current) {
     reconcileStartupBuffers();
+    updateHostTheme();
     // Also applies to manual restarts and recovery from process death.
     void activationService.fire({ kind: 'startupFinished' });
     void fireWorkspaceContainsActivation();
