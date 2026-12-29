@@ -1,3 +1,4 @@
+import { contextKeys } from './contextKeys';
 import { create } from 'zustand';
 import type { UiAction, UiReply, UiState } from '../../electron/extensions/domain/workbench-ui';
 import { useStore } from '../store';
@@ -30,6 +31,7 @@ export async function submit(action: UiAction): Promise<UiReply> {
 function accept(state: UiState) {
   const previous = useExtensionUi.getState();
   if (state.version !== 1 || state.revision <= previous.revision) return;
+  if (previous.context || state.context) contextKeys.replaceExtensions(state.context ?? []);
   let { selected, lastReveal } = previous;
   const { reveal, channels } = state;
   if (reveal && reveal.revision > lastReveal) {
@@ -46,7 +48,7 @@ function accept(state: UiState) {
     }
   }
   if (!channels.some(channel => channel.key === selected)) selected = channels[0]?.key;
-  useExtensionUi.setState({ ...state, selected, lastReveal });
+  useExtensionUi.setState({ ...state, context: state.context, selected, lastReveal });
 }
 
 export function watchExtensionUi() {

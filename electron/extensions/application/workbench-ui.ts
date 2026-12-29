@@ -1,3 +1,4 @@
+import { ExtensionContextKeys } from '../domain/extension-context-keys';
 import { RpcError } from '../domain/rpc-protocol';
 import { decodeUiOperation } from '../domain/ui-validation';
 import {
@@ -25,6 +26,7 @@ const denied: UiReply = { ok: false };
 const ok: UiReply = { ok: true };
 
 export class WorkbenchUi {
+  private readonly context = new ExtensionContextKeys();
   private readonly resources = new Map<number, Entry>();
   private readonly owners = new Set<string>();
   private next = 1;
@@ -39,6 +41,7 @@ export class WorkbenchUi {
   }
 
   reset(owner?: string) {
+    if (this.context.release(owner)) this.update();
     for (const [key, entry] of this.resources) {
       if (!owner || entry.view.owner === owner) this.release(key);
     }
@@ -57,6 +60,8 @@ export class WorkbenchUi {
       else if ('itemId' in view) state.status.push(view);
       else state.progress.push(view);
     }
+    const items = this.context.list();
+    if (items.length) state.context = items;
     state.status.sort((a, b) => b.priority - a.priority || a.key - b.key);
     return state;
   }
@@ -82,6 +87,10 @@ export class WorkbenchUi {
     if (!this.owners.has(owner)) throw new RpcError('INVALID_PAYLOAD', 'Extensión fuera de la generación activa.');
     const body = decodeUiOperation(payload);
     if (body.op === 'reset') { this.reset(owner); return; }
+    if (body.op === 'context') {
+      if (this.context.set(owner, body.key, body.value)) this.update();
+      return;
+    }
     const { id } = body;
     const owned = [...this.resources.values()].filter(item => item.view.owner === owner);
     const entry = owned.find(e => e.id === id);

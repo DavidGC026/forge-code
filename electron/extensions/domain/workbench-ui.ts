@@ -33,6 +33,7 @@ export interface UiState {
   revision: number;
   channels: UiChannel[];
   status: UiStatus[];
+  context?: import('./extension-context-keys').ContextItems;
   prompts: UiPrompt[];
   progress: UiProgress[];
   reveal?: { key: number; show: boolean; preserveFocus: boolean; revision: number };
@@ -60,6 +61,7 @@ export type UiOperation =
   | { op: 'question'; id: number; question: PickRequest | InputRequest }
   | { op: 'clipboard'; id: number; operation: 'read' | 'write'; text?: string }
   | { op: 'dispose'; id: number }
+  | { op: 'context'; key: string; value: import('./extension-context-keys').ContextValue | null }
   | { op: 'reset' };
 
 export type UiHostEvent =

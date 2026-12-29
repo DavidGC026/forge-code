@@ -1,3 +1,4 @@
+import { contextPair } from './extension-context-keys';
 import { RpcError } from './rpc-protocol';
 import {
   UI_INPUT_LIMIT, UI_PICK_LIMIT, UI_TEXT_LIMIT,
@@ -45,6 +46,10 @@ export function decodeUiOperation(value: unknown): UiOperation {
   const v = value as UiOperation;
   if (!v) fail();
   if (v.op === 'reset') return { op: 'reset' };
+  if (v.op === 'context') {
+    const [key, value] = contextPair(v.key, v.value);
+    return { op: 'context', key, value };
+  }
   const { id, op } = v;
   if (!Number.isSafeInteger(id) || id < 1) fail();
   switch (op) {

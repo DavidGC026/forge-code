@@ -375,6 +375,13 @@ export default function App() {
     const publish = (state: ReturnType<typeof useStore.getState>) => {
       const activeTab = state.openTabs.find((tab) => tab.id === state.activeTabId);
       contextKeys.set('workspaceOpen', Boolean(state.workspacePath));
+      contextKeys.set('workspaceFolderCount', state.workspacePath ? 1 : 0);
+      contextKeys.set('isWorkspaceTrusted', state.workspaceTrust?.state === 'trusted');
+      contextKeys.set('isLinux', /Linux/i.test(navigator.platform));
+      contextKeys.set('isMac', /Mac/i.test(navigator.platform));
+      contextKeys.set('isWindows', /Win/i.test(navigator.platform));
+      contextKeys.set('isWeb', false);
+      contextKeys.set('sideBarVisible', state.sidebarVisible);
       contextKeys.set('editorIsOpen', Boolean(activeTab));
       contextKeys.set('editorLangId', activeTab?.language);
       contextKeys.set('sidebarVisible', state.sidebarVisible);

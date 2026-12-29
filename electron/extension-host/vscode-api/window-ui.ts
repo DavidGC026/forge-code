@@ -1,3 +1,4 @@
+import { contextPair } from '../../extensions/domain/extension-context-keys';
 import { CancellationError, CancellationTokenSource, type CancellationToken } from './primitives';
 import { HostStatusBar, type StatusPorts } from './status-bar';
 import { makeOutputChannel } from './output-channel';
@@ -55,6 +56,13 @@ export class HostWindowUi {
     }, message => this.send(message), status ?? {
       owner: '', execute: async () => { throw new Error('No hay comandos disponibles.'); },
     });
+  }
+
+  async setContext(name: unknown, raw: unknown) {
+    if (!this.active) throw new CancellationError();
+    const [key, value] = contextPair(name, raw);
+    this.used = true;
+    await this.request({ op: 'context', key, value });
   }
 
   resume() { this.active = true; }

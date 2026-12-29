@@ -2,7 +2,7 @@
 //
 // Parses the subset of VS Code's `when`-clause grammar that declarative
 // contributions need: bare context keys, `!`, `&&`, `||`, `==`, `!=` and
-// parentheses, with string/number/boolean literals. Operator precedence
+// numeric comparisons, membership and literal values. Operator precedence
 // matches VS Code: `!` > `==`/`!=` > `&&` > `||`.
 //
 // Pure and dependency-free: the caller supplies the key lookup, so the
@@ -17,6 +17,8 @@ type WhenNode =
   | { kind: 'literal'; value: string | number | boolean }
   | { kind: 'not'; operand: WhenNode }
   | { kind: 'equals'; negated: boolean; left: WhenNode; right: WhenNode }
+  | { kind: 'member'; negated: boolean; left: WhenNode; collection: string }
+  | { kind: 'compare'; op: string; left: WhenNode; threshold: number }
   | { kind: 'and'; operands: WhenNode[] }
   | { kind: 'or'; operands: WhenNode[] };
 
@@ -25,7 +27,7 @@ interface Token {
   text: string;
 }
 
-const OPERATORS = ['(', ')', '&&', '||', '==', '!=', '!'];
+const OPERATORS = ['(', ')', '&&', '||', '===', '!==', '==', '!=', '!', '>=', '<=', '>', '<'];
 
 class WhenClauseSyntaxError extends Error {}
 
@@ -90,10 +92,33 @@ class Parser {
 
   private parseEquality(): WhenNode {
     const left = this.parseUnary();
-    const negated = this.peekOp('!=');
-    if (!negated && !this.peekOp('==')) return left;
-    this.index += 1;
-    return { kind: 'equals', negated, left, right: this.parseUnary() };
+    const operator = this.tokens[this.index];
+    if (!operator) return left;
+    const op = operator.text;
+    if (operator.kind === 'atom' && (op === 'not' || op === 'in')) {
+      if (op === 'not') this.index++;
+      const keyword = this.tokens[this.index++];
+      const key = this.tokens[this.index++];
+      if (keyword?.kind !== 'atom' || keyword.text !== 'in' || key?.kind !== 'atom') {
+        throw new WhenClauseSyntaxError('missing collection key');
+      }
+      return { kind: 'member', left, negated: op === 'not', collection: key.text };
+    }
+    if (operator.kind !== 'op') return left;
+    if (['<', '>', '<=', '>='].includes(op)) {
+      this.index++;
+      const right = this.parsePrimary();
+      if (right.kind !== 'literal' || typeof right.value !== 'number' || !Number.isFinite(right.value)) {
+        throw new WhenClauseSyntaxError('missing numeric threshold');
+      }
+      return { kind: 'compare', left, op, threshold: right.value };
+    }
+    if (!['==', '!=', '===', '!=='].includes(op)) return left;
+    this.index++;
+    const operand = this.parsePrimary();
+    // The right side of equality is literal, even without quotation marks.
+    const right: WhenNode = operand.kind === 'key' ? { kind: 'literal', value: operand.name } : operand;
+    return { kind: 'equals', negated: op.startsWith('!'), left, right };
   }
 
   private parseUnary(): WhenNode {
@@ -152,7 +177,7 @@ function valueOf(node: WhenNode, lookup: WhenContextLookup): unknown {
 function looseEquals(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a === undefined || a === null || b === undefined || b === null) return false;
-  return String(a) === String(b);
+  return typeof a !== 'object' && typeof b !== 'object' && String(a) === String(b);
 }
 
 function evaluateNode(node: WhenNode, lookup: WhenContextLookup): boolean {
@@ -163,6 +188,24 @@ function evaluateNode(node: WhenNode, lookup: WhenContextLookup): boolean {
     case 'equals': {
       const equal = looseEquals(valueOf(node.left, lookup), valueOf(node.right, lookup));
       return node.negated ? !equal : equal;
+    }
+    case 'member': {
+      const collection = lookup(node.collection);
+      const value = valueOf(node.left, lookup);
+      const found = Array.isArray(collection) ? collection.includes(value)
+        : typeof value === 'string' && collection !== null && typeof collection === 'object'
+          && Object.prototype.hasOwnProperty.call(collection, value);
+      return node.negated ? !found : found;
+    }
+    case 'compare': {
+      const value = valueOf(node.left, lookup);
+      if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return false;
+      const number = Number(value);
+      if (!Number.isFinite(number)) return false;
+      if (node.op === '>') return number > node.threshold;
+      if (node.op === '>=') return number >= node.threshold;
+      if (node.op === '<') return number < node.threshold;
+      return number <= node.threshold;
     }
     case 'and': return node.operands.every((operand) => evaluateNode(operand, lookup));
     case 'or': return node.operands.some((operand) => evaluateNode(operand, lookup));
@@ -178,7 +221,9 @@ export interface WhenClause {
  *  caller can decide the failure policy (warn + never match). */
 export function parseWhenClause(expression: string): WhenClause | null {
   try {
+    if (expression.length > 4096) return null;
     const tokens = tokenize(expression);
+    if (tokens.length > 512) return null;
     if (tokens.length === 0) return null;
     const root = new Parser(tokens).parse();
     return { evaluate: (lookup) => evaluateNode(root, lookup) };

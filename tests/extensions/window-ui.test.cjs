@@ -258,3 +258,25 @@ test('status actions reject stale clicks, hidden items and spoofed fields', asyn
   item.hide();
   assert.equal((await ui.act({ ...invalid, stamp: next.stamp })).ok, false);
 });
+
+test('setContext releases owned keys on disposal and protects Forge and other extensions', async t => {
+  const { ui, a, b } = wire(t);
+  await a.setContext('a.items', ['file', 'folder']);
+  await a.setContext('a.map', { file: true });
+  await b.setContext('b.ready', true);
+  assert.deepEqual(ui.snapshot().context, [
+    ['a.items', ['file', 'folder']], ['a.map', { file: true }], ['b.ready', true],
+  ]);
+  for (const key of ['a.items', 'isWorkspaceTrusted', 'resourceScheme', 'editorLangId', 'config.enabled', '__proto__']) {
+    await assert.rejects(b.setContext(key, null), { code: 'INVALID_PAYLOAD' });
+  }
+  for (const value of [NaN, { deep: {} }, Array(257).fill('a'), 'x'.repeat(4097)]) {
+    await assert.rejects(ui.handle('a.test', { op: 'context', key: 'a.key', value }), { code: 'INVALID_PAYLOAD' });
+  }
+  await a.setContext('a.map', undefined);
+  await a.dispose();
+  assert.deepEqual(ui.snapshot().context, [['b.ready', true]]);
+  ui.begin(['a.test']);
+  assert.equal(ui.snapshot().context, undefined);
+  await assert.rejects(b.setContext('b.ready', false), { code: 'INVALID_PAYLOAD' });
+});

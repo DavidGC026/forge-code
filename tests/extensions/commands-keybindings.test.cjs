@@ -402,3 +402,37 @@ test('several bindings for one command are all reported', () => {
 
   assert.deepEqual(summary.keybindings.map((b) => b.label), ['Ctrl+F5', null]);
 });
+
+test('when equality treats unquoted identifiers as literals, including view and item IDs', () => {
+  assert.equal(evaluate('view == forge.checks && viewItem === task', { view: 'forge.checks', viewItem: 'task' }), true);
+  assert.equal(evaluate('resourceLangId == javascript', {}), false);
+  assert.equal(evaluate('id !== disabled', { id: 'disabled', disabled: 'other' }), false);
+  assert.equal(evaluate('a == b', { a: 'same', b: 'same' }), false);
+});
+
+test('when evaluates numerical comparisons and membership on array or map keys', () => {
+  const ctx = { count: '2', ext: '.js', names: ['.js', '.css'], object: { '.js': false } };
+  assert.equal(evaluate('count >= 2 && count < 3 && count > 0 && count <= 2', ctx), true);
+  assert.equal(evaluate('ext in names && ext in object', ctx), true);
+  assert.equal(evaluate('ext not in names || count > 8', ctx), false);
+  assert.equal(evaluate('ext in object', { ...ctx, ext: 'toString' }), false);
+  assert.equal(evaluate("a == 'unsafe'", { a: { toString: false } }), false);
+  for (const expr of ['n <= true', 'a not key', 'key in', '!'.repeat(600) + 'x']) {
+    assert.equal(parseWhenClause(expr), null);
+  }
+});
+
+test('context snapshots remove old keys and cannot shadow built-in or transient values', () => {
+  const context = new ContextKeyService();
+  let changes = 0;
+  context.onDidChange(() => changes++);
+  context.set('workspaceOpen', false);
+  context.replaceExtensions([['workspaceOpen', true], ['task.active', true], ['view', 'other']]);
+  assert.equal(context.match('workspaceOpen'), false);
+  assert.equal(context.match('task.active && view == app', { view: 'app' }), true);
+  context.replaceExtensions([['workspaceOpen', true], ['task.active', true], ['view', 'other']]);
+  assert.equal(changes, 2);
+  context.replaceExtensions([]);
+  assert.equal(context.match('task.active'), false);
+  assert.equal(changes, 3);
+});

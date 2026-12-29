@@ -571,7 +571,9 @@ test('executeCommand reaches the host own commands and refuses workbench ones', 
     'fixture.explode',
     'fixture.greet',
     'fixture.leaked',
+    'setContext',
   ]);
+  assert.throws(() => api.commands.registerCommand('setContext', () => null), /reservado/);
 
   await assert.rejects(api.commands.executeCommand('workbench.action.files.save'), (err) => {
     assert.equal(err.code, 'COMMAND_NOT_FOUND');

@@ -44,7 +44,7 @@ El motor declarativo cerró en el Milestone 2.
 | Commands | `partial` | `registerCommand`/`executeCommand`/`getCommands` ejecutan en el host desde la paleta, el menú del editor y keybindings; los comandos del propio workbench aún no son invocables desde una extensión |
 | Keybindings | `declarative` | Chords single-stroke por plataforma, gated por `when`, tras los atajos nativos |
 | Menus | `declarative` | `explorer/context` y `editor/context` con `when` y grupos de VS Code |
-| Context keys / `when` | `declarative` | Parser propio con la precedencia de VS Code y keys publicadas por el workbench |
+| Context keys / `when` | `partial` | `setContext` con propiedad por extensión, comparaciones, `in` y `not in`. Sin expresiones regulares |
 | Extension `main` | `partial` | Se carga y se ejecuta en el host: entrypoint contenido por realpath, `require('vscode')` por dueño y `activate`/`deactivate` con aislamiento de fallos |
 | Extension `browser` | `metadata` | No existe Web Extension Host |
 | Activation events | `partial` | `*`, `onStartupFinished`, `onCommand`, `onLanguage`, `onView` y `workspaceContains`. Las vistas, los comandos y los lenguajes contribuidos por extensiones con `main` permiten activación implícita. Forge reevalúa el arranque después de cambiar la instalación o la carpeta |

@@ -447,6 +447,7 @@ export class ExtensionRuntime {
       ) => this.commands.register(extensionId, commandId, handler, thisArg),
 
       executeCommand: async (commandId: string, ...args: unknown[]) => {
+        if (commandId === 'setContext') return this.uiFor(extensionId).setContext(args[0], args[1]);
         if (this.commands.has(commandId)) return this.commands.execute(commandId, args);
         // Workbench commands (`workbench.action.*`, `editor.action.*`) live
         // in the renderer and reaching them from here needs the reverse
@@ -464,7 +465,7 @@ export class ExtensionRuntime {
       // VS Code returns every command it knows; Forge can only speak for the
       // host's own, and saying which ones those are is more useful than
       // refusing the call outright.
-      getCommands: async () => this.commands.ids(),
+      getCommands: async () => ['setContext', ...this.commands.ids()],
     };
   }
 

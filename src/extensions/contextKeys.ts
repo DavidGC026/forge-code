@@ -13,6 +13,8 @@
 import { parseWhenClause, type WhenClause } from './whenClause.ts';
 
 export class ContextKeyService {
+  private extensions = new Map<string, unknown>();
+  private stamp = 0;
   private readonly values = new Map<string, unknown>();
   private readonly listeners = new Set<() => void>();
   /** Parse cache; `null` marks clauses already reported as malformed. */
@@ -31,6 +33,22 @@ export class ContextKeyService {
       if (this.values.has(key) && this.values.get(key) === value) return;
       this.values.set(key, value);
     }
+    this.changed();
+  }
+
+  replaceExtensions(items: [string, unknown][]) {
+    const next = new Map(items);
+    if (next.size === this.extensions.size &&
+        items.every(([key, value]) => this.extensions.has(key) &&
+          JSON.stringify(this.extensions.get(key)) === JSON.stringify(value))) return;
+    this.extensions = next;
+    this.changed();
+  }
+
+  version = () => this.stamp;
+  subscribe = (listener: () => void) => this.onDidChange(listener);
+  private changed() {
+    this.stamp++;
     for (const listener of [...this.listeners]) {
       try {
         listener();
@@ -41,7 +59,7 @@ export class ContextKeyService {
   }
 
   get(key: string): unknown {
-    return this.values.get(key);
+    return this.values.has(key) ? this.values.get(key) : this.extensions.get(key);
   }
 
   /** Notifies after any key changes. Returns the unsubscribe function. */
@@ -63,7 +81,7 @@ export class ContextKeyService {
       if (clause === null) this.warn(`malformed when-clause ignored: "${expression}"`);
     }
     return clause !== null && clause.evaluate((key) => (
-      extras !== undefined && key in extras ? extras[key] : this.values.get(key)
+      extras !== undefined && Object.prototype.hasOwnProperty.call(extras, key) ? extras[key] : this.get(key)
     ));
   }
 }

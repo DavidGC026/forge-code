@@ -73,3 +73,19 @@ inactivo. Abrir **Calidad** solicitó la raíz, sin pedir los hijos de
 **Formato** y ejecutar **Tipos**. Se verificó la persistencia tras
 **Contraer todo** y **Actualizar**, la segunda vista en el Explorador y
 la retirada de ambas al desactivar la extensión.
+
+## 6.2 — Visibilidad de las contribuciones
+
+El comando `setContext` publica valores simples, listas y mapas de un nivel.
+La extensión que define una clave puede retirarla con `null` o `undefined`.
+Los valores desaparecen al descargarla. Forge reserva las claves de
+plataforma, recursos, editor, confianza y estado de los paneles. Una
+extensión tampoco puede modificar una clave ya asignada por otra.
+
+El evaluador de [condiciones de VS Code](https://code.visualstudio.com/api/references/when-clause-contexts)
+interpreta la derecha de una igualdad como un valor incluso sin comillas.
+Por ejemplo, `view == forge.checks && viewItem == task` identifica una fila
+con el contexto `task`. También entiende comparaciones numéricas, `in` y
+`not in`. Para pertenencia, la derecha identifica una clave con una lista
+o mapa. Los mapas solo consultan sus propiedades propias. Quedan fuera
+las expresiones regulares y los objetos anidados.
