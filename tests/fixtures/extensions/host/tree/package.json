@@ -7,6 +7,7 @@
   "engines": { "vscode": "^1.85.0" },
   "contributes": {
     "commands": [
+      { "command": "fixture.tree.reveal", "title": "Mostrar verificación de tipos" },
       { "command": "fixture.tree.toggle", "title": "Alternar inspección", "icon": "$(eye)" },
       { "command": "fixture.tree.inspect", "title": "Inspeccionar paso", "enablement": "checks.inspect", "icon": "$(info)" },
       { "command": "fixture.tree.file", "title": "Comprobar archivo" }

@@ -1,3 +1,4 @@
+import type { TreeReveal } from '../domain/trees';
 import { ipcMain, type WebContents } from 'electron';
 
 type Pending = { window: WebContents; channel: string; finish: (ok: boolean) => void };
@@ -13,7 +14,7 @@ export class EditorRequests {
   constructor(private readonly focused: () => WebContents | undefined) {}
 
   register() {
-    for (const channel of ['shown', 'editsApplied', 'saved']) {
+    for (const channel of ['shown', 'editsApplied', 'saved', 'treeShown']) {
       ipcMain.on('ext:editor:' + channel, (event, id: number, ok: boolean) => {
         const entry = this.pending.get(id);
         if (entry?.window === event.sender && entry.channel === channel && event.senderFrame === event.sender.mainFrame) {
@@ -51,6 +52,9 @@ export class EditorRequests {
   cancel() {
     for (const entry of this.pending.values()) entry.finish(false);
   }
+
+  revealTree = (tree: TreeReveal) =>
+    this.send('', 'revealTree', 'treeShown', { tree }, this.focused());
 
   show = (uri: string, options: { preserveFocus: boolean }) =>
     this.send(uri, 'show', 'shown', options, this.focused());

@@ -72,3 +72,39 @@ test('selection can include multiple rows and a failed checkbox action leaves it
   assert.deepEqual(model.snapshot().selected, [2]);
   model.dispose();
 });
+
+test('reveal loads closed branches, selects the requested row and never runs its command', async () => {
+  const calls = [];
+  const target = { key: 2, revision: 1, path: [1, 2], focus: true, expand: 0, select: true };
+  const model = new TreeRows(target, async (_view, action) => {
+    calls.push(action.action);
+    if (action.action === 'children') return { nodes: [action.parent ? { ...leaf, checked: false } : root] };
+    return true;
+  }, new Map());
+  model.start();
+  const signal = new AbortController().signal;
+  assert.equal(await model.reveal(target, signal), true);
+  assert.equal(model.snapshot().active.label, 'Tipo');
+  assert.deepEqual(model.snapshot().selected, [2]);
+  assert.deepEqual(calls, ['children', 'expand', 'children', 'select']);
+  model.collapseAll();
+  model.syncChecks([[2, true]]);
+  assert.equal(await model.reveal({ ...target, select: false }, signal), true);
+  assert.equal(model.snapshot().active.checked, true);
+  assert.equal(await model.reveal({ ...target, revision: 2 }, signal), false);
+  assert.equal(await model.reveal({ ...target, path: [2] }, signal), false);
+  model.dispose();
+});
+
+test('cancelling the request or disposing the tree releases a queued reveal', async () => {
+  for (const abort of [true, false]) {
+    const target = { key: 2, revision: 3, path: [1] };
+    const model = new TreeRows(target, () => new Promise(() => {}), new Map());
+    model.start();
+    const controller = new AbortController();
+    const pending = model.reveal(target, controller.signal);
+    if (abort) controller.abort(); else model.dispose();
+    assert.equal(await pending, false);
+    model.dispose();
+  }
+});

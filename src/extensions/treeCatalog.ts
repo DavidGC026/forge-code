@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { TreeAction, TreeSnapshot, TreeViewInfo } from '../../electron/extensions/domain/trees';
+import type { TreeAction, TreeSnapshot, TreeViewInfo, TreeReveal } from '../../electron/extensions/domain/trees';
 import type { SidebarPanel } from '../types';
 import { contextKeys } from './contextKeys';
 
@@ -7,7 +7,8 @@ type Container = { id: SidebarPanel; title: string; views: TreeViewInfo[]; custo
 const builtin = new Map<string, SidebarPanel>([
   ['explorer', 'explorer'], ['scm', 'git'], ['debug', 'debug'], ['extensions', 'extensions'],
 ]);
-export const useTrees = create<{ containers: Container[] }>(() => ({ containers: [] }));
+type Reveal = { target: TreeReveal; controller: AbortController; finish(result: boolean): void };
+export const useTrees = create<{ containers: Container[]; reveal?: Reveal }>(() => ({ containers: [] }));
 
 function rebuild(snapshot: TreeSnapshot) {
   const groups = new Map<SidebarPanel, Container>();
@@ -26,7 +27,7 @@ function rebuild(snapshot: TreeSnapshot) {
   useTrees.setState({ containers });
 }
 
-export function watchTrees() {
+export function watchTrees(show: (panel: SidebarPanel) => void) {
   const api = window.electronAPI?.ext?.trees;
   if (!api) return;
   let current: TreeSnapshot = { revision: -1, views: [] };
@@ -37,9 +38,36 @@ export function watchTrees() {
     rebuild(current);
   };
   const stopKeys = contextKeys.onDidChange(() => { if (current.views.length) rebuild(current); });
+  const reveal = api.onReveal(async ({ id, tree }) => {
+    useTrees.getState().reveal?.finish(false);
+    const controller = new AbortController();
+    const timer = setTimeout(() => finish(false), 8500);
+    function finish(ok: boolean) {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      clearTimeout(timer);
+      if (useTrees.getState().reveal?.controller === controller) useTrees.setState({ reveal: undefined });
+      api.respond(id, ok);
+    }
+    useTrees.setState({ reveal: { target: tree, controller, finish } });
+    try {
+      accept(await api.snapshot());
+      if (!active || controller.signal.aborted) { finish(false); return; }
+      const group = useTrees.getState().containers.find(entry => entry.views.some(view =>
+        view.key === tree.key && view.ready && view.revision === tree.revision));
+      if (!group) { finish(false); return; }
+      show(group.id);
+    } catch { finish(false); }
+  });
   const subscription = api.onChange(accept);
   void api.snapshot().then(accept).catch(() => undefined);
-  return () => { active = false; stopKeys(); subscription.dispose(); };
+  return () => {
+    active = false;
+    stopKeys();
+    useTrees.getState().reveal?.finish(false);
+    subscription.dispose();
+    reveal.dispose();
+  };
 }
 
 export async function treeRequest({ key, revision }: TreeViewInfo, action: TreeAction) {

@@ -1,5 +1,5 @@
 import {
-  readOptions, type HostTreeRequest, type TreeChange, type TreeOptions, type TreeResponse,
+  readOptions, type HostTreeReveal, type HostTreeRequest, type TreeChange, type TreeOptions, type TreeResponse,
 } from '../extensions/domain/trees';
 import { asExtension } from './owner';
 import { TreeData } from './tree-data';
@@ -7,6 +7,7 @@ import { Disposable, EventEmitter } from './vscode-api/primitives';
 import type { TreeDataProvider, TreeViewOptions } from './vscode-api/tree-item';
 
 type Ports = {
+  reveal?(owner: string, request: HostTreeReveal): Promise<unknown>;
   send(owner: string, change: TreeChange): Promise<unknown>;
   execute(command: string, args: unknown[]): Promise<unknown>;
   owns(owner: string, command: string): boolean;
@@ -31,7 +32,7 @@ class HostView {
 
   constructor(readonly owner: string, readonly id: string, readonly provider: number,
     private options: TreeViewOptions, private ports: Ports, private remove: () => void) {
-    this.data = new TreeData(options.treeDataProvider);
+    this.data = new TreeData(options.treeDataProvider, options.manageCheckboxStateManually);
     this.state = { multi: !!options.canSelectMany, collapseAll: !!options.showCollapseAll };
   }
 
@@ -45,6 +46,8 @@ class HostView {
       onDidExpandElement: this.expansion.event,
       onDidCollapseElement: this.collapse.event,
       onDidChangeCheckboxState: this.checked.event,
+      reveal: (element: unknown, options?: { focus?: boolean; select?: boolean; expand?: boolean | number }) =>
+        this.reveal(element, options),
       get selection() { return view.selection.slice(); },
       get visible() { return view.visible; },
       get title() { return view.state.title; },
@@ -59,7 +62,20 @@ class HostView {
     };
   }
 
-  private notify(kind: TreeChange['kind']) {
+  private async reveal(element: unknown, options?: { focus?: boolean; select?: boolean; expand?: boolean | number }) {
+    const data = this.data;
+    const path = await data.pathFor(element);
+    if (!path || this.disposed || this.data !== data) throw new Error('No se pudo localizar el elemento en la vista.');
+    const count = Number(options?.expand ?? 0);
+    const ok = await this.ports.reveal?.(this.owner, {
+      id: this.id, revision: this.revision, provider: this.provider, path,
+      select: options?.select !== false, focus: options?.focus === true,
+      expand: Number.isFinite(count) ? Math.max(0, Math.min(3, Math.trunc(count))) : 0,
+    });
+    if (!ok || this.disposed || this.data !== data) throw new Error('La vista ya no está disponible.');
+  }
+
+  private notify(kind: Exclude<TreeChange['kind'], 'checks'>) {
     const change: TreeChange = {
       kind, id: this.id, provider: this.provider, revision: this.revision, options: readOptions(this.state),
     };
@@ -83,7 +99,7 @@ class HostView {
     this.pendingRefresh = true;
     this.revision++;
     this.data.dispose();
-    this.data = new TreeData(this.options.treeDataProvider);
+    this.data = new TreeData(this.options.treeDataProvider, this.options.manageCheckboxStateManually);
     this.selection = [];
     queueMicrotask(() => {
       this.pendingRefresh = false;
@@ -119,10 +135,15 @@ class HostView {
         return true;
       }
       case 'check': {
-        const entry = data.entries.get(event.handle);
-        if (!entry || entry.node.checked === undefined) return false;
-        entry.node.checked = event.checked;
-        this.checked.fire({ items: [[entry.element, event.checked ? 1 : 0]] });
+        const changes = data.check(event.handle, event.checked);
+        if (!changes) return false;
+        if (changes.size) {
+          void this.ports.send(this.owner, {
+            kind: 'checks', id: this.id, provider: this.provider, revision: this.revision,
+            changes: Array.from(changes, ([entry, value]) => [entry.node.handle, value]),
+          }).catch(() => undefined);
+          this.checked.fire({ items: Array.from(changes, ([entry, value]) => [entry.element, value ? 1 : 0]) });
+        }
         return true;
       }
       case 'menu': {

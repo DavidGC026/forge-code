@@ -43,7 +43,7 @@ test('views normalize safely, persist and activate implicitly only under the mat
 
 function setup(t, provider, options) {
   const event = new EventEmitter();
-  const activations = [], runs = [], visibility = [];
+  const activations = [], runs = [], visibility = [], reveals = [];
   const service = new TreeService({
     activate: async view => activations.push(view),
     changed() {},
@@ -51,6 +51,11 @@ function setup(t, provider, options) {
   });
   const trees = new HostTrees({
     send: async (who, change) => service.update(who, change),
+    reveal: async (who, event) => {
+      const target = service.reveal(who, event);
+      reveals.push({ event, target });
+      return !!target;
+    },
     execute: async (command, args) => { runs.push([command, args]); },
     owns: (who, command) => who === owner && command === 'inspect',
     warn: assert.fail,
@@ -66,7 +71,7 @@ function setup(t, provider, options) {
   const show = (window = 2) => request({ action: 'visible', visible: true }, window);
   const children = (parent, window) => request({ action: 'children', parent }, window);
   t.after(() => trees.release());
-  return { trees, service, event, view, activations, runs, visibility, snapshot, request, show, children };
+  return { trees, service, event, view, activations, runs, visibility, snapshot, request, show, children, reveals };
 }
 
 test('lazy tree branches preserve element identity, commands and visibility across two windows', async t => {
@@ -191,3 +196,70 @@ test('large trees bound loading, suppress cycles and reject forged branch payloa
   assert.equal(readBranch({ nodes: [{ ...item, state: 6 }] }), null);
   assert.equal(readBranch({ nodes: [{ ...item, command: { name: 'x' } }] }).nodes[0].command, false);
 });
+
+test('reveal follows stable IDs before the view opens and never crosses owners or revisions', async t => {
+  const paths = [];
+  const app = setup(t, {
+    getParent(element) { return element.name === 'leaf' ? { name: 'branch' } : undefined; },
+    getChildren(parent) {
+      paths.push(parent?.name);
+      return parent ? [{ name: 'leaf' }] : [{ name: 'branch' }, { name: 'skip' }];
+    },
+    getTreeItem: item => Object.assign(new TreeItem(item.name, item.name === 'leaf' ? 0 : 1), { id: item.name }),
+  });
+  await app.view.reveal({ name: 'leaf' }, { select: false, expand: 99, focus: true });
+  const { event, target } = app.reveals[0];
+  assert.equal(target.key, app.snapshot().key);
+  assert.equal(target.expand, 3);
+  assert.equal(target.select, false);
+  assert.equal(target.focus, true);
+  assert.equal(app.service.reveal('other', event), null);
+  await app.show();
+  const branch = (await app.children()).nodes[0];
+  const leaf = (await app.children(branch.handle)).nodes[0];
+  assert.deepEqual(target.path, [branch.handle, leaf.handle]);
+  assert.deepEqual(paths, [undefined, 'branch']);
+  app.event.fire();
+  await turn();
+  assert.equal(app.service.reveal(owner, event), null);
+});
+
+test('a missing parent API, cycles and view disposal stop reveal without a renderer request', async t => {
+  const item = new TreeItem('item');
+  const base = { getChildren: () => [item], getTreeItem: i => i };
+  await assert.rejects(setup(t, base).view.reveal(item));
+  const app = setup(t, { ...base, getParent: i => i });
+  await assert.rejects(app.view.reveal(item));
+  app.view.dispose();
+  await assert.rejects(app.view.reveal(item));
+  assert.equal(app.reveals.length, 0);
+});
+
+for (const manual of [false, true]) {
+  test('loaded and lazy checkbox propagation respects manual=' + manual, async t => {
+    const app = setup(t, {
+      getChildren: item => !item ? ['root'] : ['one', 'two'],
+      getTreeItem: item => Object.assign(new TreeItem(item, item === 'root' ? 1 : 0), { checkboxState: 0 }),
+    }, { manageCheckboxStateManually: manual });
+    const changes = [];
+    app.view.onDidChangeCheckboxState(event => changes.push(event.items));
+    await app.show();
+    const root = (await app.children()).nodes[0];
+    const check = (entry, checked) => app.request({ action: 'check', handle: entry.handle, checked });
+    await check(root, true);
+    const [a, b] = (await app.children(root.handle)).nodes;
+    assert.equal(a.checked, !manual);
+    assert.equal(b.checked, !manual);
+    await check(root, false);
+    assert.deepEqual(changes.at(-1), manual ? [['root', 0]] : [['root', 0], ['one', 0], ['two', 0]]);
+    await check(a, true);
+    await check(b, true);
+    assert.equal((await app.children()).nodes[0].checked, !manual);
+    const checks = new Map(app.snapshot().checks);
+    assert.equal(checks.get(root.handle), !manual);
+    assert.equal(checks.get(b.handle), true);
+    app.event.fire();
+    await turn();
+    assert.equal(app.snapshot().checks, undefined);
+  });
+}

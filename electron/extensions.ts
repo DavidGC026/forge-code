@@ -7,7 +7,7 @@ import type { ProviderChange } from './extensions/domain/providers';
 import { EditorOverlays } from './extensions/ipc/editor-overlays';
 import { DesktopFeatures } from './extensions/ipc/desktop-features';
 import { TreeBridge } from './extensions/ipc/trees';
-import type { TreeChange } from './extensions/domain/trees';
+import type { TreeChange, HostTreeReveal } from './extensions/domain/trees';
 import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
 import { UI_TIMEOUT } from './extensions/domain/workbench-ui';
 import { app, dialog, net, BrowserWindow, safeStorage } from 'electron';
@@ -783,6 +783,10 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     if (envelope.method.startsWith('features.')) {
       return desktopFeatures.handle(envelope.extensionId ?? '', envelope.method, envelope.payload);
     }
+    if (envelope.method === 'window.revealTree') {
+      const tree = treeBridge.service.reveal(envelope.extensionId ?? '', envelope.payload as HostTreeReveal);
+      return tree && editorRequests ? editorRequests.revealTree(tree) : false;
+    }
     if (envelope.method === 'window.tree') {
       return treeBridge.service.update(envelope.extensionId ?? '', envelope.payload as TreeChange);
     }
@@ -944,7 +948,7 @@ export function syncExtensionEditors(raw: unknown): void {
   });
 }
 
-let editorRequests: Pick<EditorRequests, 'show' | 'save' | 'apply' | 'cancel'> | undefined;
+let editorRequests: Pick<EditorRequests, 'revealTree' | 'show' | 'save' | 'apply' | 'cancel'> | undefined;
 type SaveWorkspaceFile = (file: string, text: string, expected: string) => Promise<{ saved: boolean }>;
 let saveWorkspaceFile: SaveWorkspaceFile | undefined;
 

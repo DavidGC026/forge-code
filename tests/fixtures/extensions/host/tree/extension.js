@@ -12,6 +12,7 @@ exports.activate = context => {
     showCollapseAll: true,
     treeDataProvider: {
       onDidChangeTreeData: change.event,
+      getParent: item => item === root ? undefined : root,
       getChildren(element) {
         if (!element) { stats.roots++; return [root]; }
         stats.branches++;
@@ -22,6 +23,7 @@ exports.activate = context => {
         item.id = element.label;
         item.description = element === root ? '3 pasos' : element.ready ? 'Correcto' : 'Pendiente';
         item.iconPath = new vscode.ThemeIcon(element === root ? 'folder' : element.ready ? 'pass' : 'circle-outline');
+        if (element === root) item.checkboxState = element.ready ? 1 : 0;
         if (element !== root) {
           item.contextValue = 'task';
           item.checkboxState = element.ready ? 1 : 0;
@@ -57,6 +59,10 @@ exports.activate = context => {
     vscode.commands.registerCommand('fixture.tree.file', uri => {
       if (!(uri instanceof vscode.Uri)) throw new Error('Falta el recurso');
       stats.file = uri.fsPath;
+    }),
+    vscode.commands.registerCommand('fixture.tree.reveal', async () => {
+      await view.reveal(checks[1], { focus: true, select: true });
+      return view.selection[0]?.label;
     }),
     vscode.commands.registerCommand('fixture.tree.stats', () => stats),
     vscode.commands.registerCommand('fixture.tree.check', element => {

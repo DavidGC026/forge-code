@@ -745,6 +745,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     trees: {
       ...extensionFeed<import('./extensions/domain/trees').TreeSnapshot>('ext:trees'),
       request: query => ipcRenderer.invoke('ext:trees:request', query),
+      onReveal: listener => {
+        const handler = (_e: unknown, request: import('./extensions/domain/trees').RevealRequest) => listener(request);
+        ipcRenderer.on('ext:editor:revealTree', handler);
+        return { dispose: () => { ipcRenderer.removeListener('ext:editor:revealTree', handler); } };
+      },
+      respond: (id, ok) => ipcRenderer.send('ext:editor:treeShown', id, ok),
     },
     providers: {
       ...extensionFeed<import('./extensions/domain/providers').ProviderSnapshot>('ext:providers'),

@@ -64,8 +64,8 @@ Las flechas recorren y despliegan las ramas. Enter ejecuta la acción,
 Espacio alterna una casilla y Ctrl+clic permite selección múltiple si
 la extensión la habilita. La identidad de la fila conserva el foco y las
 ramas abiertas durante una actualización. Se admiten hasta ocho lecturas
-simultáneas por vista. Las casillas se actualizan individualmente. Por
-ahora el proveedor debe gestionar la propagación entre padre e hijos.
+simultáneas por vista. Las casillas se propagan a hijos y padres
+salvo que el proveedor gestione el estado manualmente.
 
 En Linux el VSIX local de `tests/fixtures/extensions/host/tree` comenzó
 inactivo. Abrir **Calidad** solicitó la raíz, sin pedir los hijos de
@@ -282,3 +282,23 @@ mostró la raíz SVG y el icono alternativo en la pestaña de `tareas.txt`
 aunque faltaba la imagen asignada a `txt`. Pasar de **Forge Dark**
 a **Papel de prueba** cambió tanto el glifo como su color. Al desactivar
 el paquete se recuperaron los iconos integrados y se liberó la fuente.
+
+## 6.11 — Mostrar elementos y propagar casillas
+
+`TreeView.reveal` usa `getParent` y carga las ramas necesarias para abrir la
+vista y llegar a la fila. Puede seleccionar, enfocar y desplegar hasta tres
+niveles adicionales. El proveedor puede reconstruir objetos si asigna un
+`TreeItem.id` estable. La interfaz confirma que apareció la fila en la
+ventana solicitada. Una ruta cíclica, una revisión antigua o un cambio de
+ventana no pueden confirmar la solicitud de otra vista.
+
+Al marcar un grupo se actualizan sus descendientes cargados. Si se abren
+ramas después, sus casillas heredan la marca del padre. Al desmarcar
+un hijo se actualizan los padres. `manageCheckboxStateManually` conserva
+el control individual de los elementos.
+
+Se probó **Mostrar verificación de tipos** desde el Explorador con el VSIX
+`tree` inactivo, desde una rama cerrada y desde una vista plegada. Se
+confirmó la selección de **Tipos** sin ejecutar la acción de la fila.
+Al marcar el grupo se notificaron cuatro cambios. Desmarcar **Tipos**
+actualizó el hijo y el grupo, conservando marcadas las otras dos filas.

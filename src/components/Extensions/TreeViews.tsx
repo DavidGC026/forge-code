@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronsDownUp, RefreshCw } from 'lucide-react';
 import type { TreeViewInfo } from '../../../electron/extensions/domain/trees';
-import { treeRequest } from '../../extensions/treeCatalog';
+import { treeRequest, useTrees } from '../../extensions/treeCatalog';
 import { TreeRows } from '../../extensions/treeRows';
 import { ToolbarActions, useMenuEntries, matchingMenu } from './ActionsMenu';
 import { TreeList } from './TreeList';
 
 function TreeSection({ view }: { view: TreeViewInfo }) {
+  const reveal = useTrees(state => state.reveal?.target.key === view.key ? state.reveal : undefined);
   const [opened, setOpened] = useState(!view.visibility);
   const [unavailable, setUnavailable] = useState(false);
   const [model, setModel] = useState<TreeRows>();
@@ -40,6 +41,32 @@ function TreeSection({ view }: { view: TreeViewInfo }) {
       rows.dispose();
     };
   }, [opened, view.ready, view.key, view.revision, view.multi]);
+
+  useEffect(() => { model?.syncChecks(view.checks); }, [view.checks, model]);
+
+  useEffect(() => {
+    if (!reveal) return;
+    const { target, controller, finish } = reveal;
+    if (!view.ready || target.revision !== view.revision) return finish(false);
+    if (!opened) { setOpened(true); return; }
+    if (!model?.matches(target)) return;
+    let active = true;
+    const abort = new AbortController();
+    const stop = () => abort.abort();
+    controller.signal.addEventListener('abort', stop);
+    void model.reveal(target, abort.signal).then(ok => {
+      if (!active || abort.signal.aborted) return;
+      if (!ok) { finish(false); return; }
+      requestAnimationFrame(() => {
+        if (!active || abort.signal.aborted) return;
+        const row = document.getElementById('ext-tree-' + view.key + '-' + target.path[target.path.length - 1]);
+        if (target.focus) row?.closest<HTMLElement>('[role="tree"]')?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: 'nearest' });
+        finish(!!row);
+      });
+    }).catch(() => { if (active) finish(false); });
+    return () => { active = false; controller.signal.removeEventListener('abort', stop); stop(); };
+  }, [reveal, opened, model, view.key, view.ready, view.revision]);
 
   return (
     <section className="[container-type:inline-size] border-t border-forge-border/60 text-[12px] text-forge-text">

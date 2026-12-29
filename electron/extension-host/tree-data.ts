@@ -15,7 +15,7 @@ export class TreeData {
   readonly entries = new Map<number, Entry>();
   private readonly token = new CancellationTokenSource();
 
-  constructor(private provider: TreeDataProvider) {}
+  constructor(private provider: TreeDataProvider, private manual = false) {}
 
   dispose() {
     this.token.cancel();
@@ -70,10 +70,72 @@ export class TreeData {
     }
     for (const entry of staged) {
       if (this.entries.size >= TREE_LIMITS.nodes) break;
+      if (!this.manual && parent?.node.checked && entry.node.checked === false) entry.node.checked = true;
       this.entries.set(entry.node.handle, entry);
       nodes.push(entry.node);
     }
     return { nodes, limited: result.length !== nodes.length };
+  }
+
+  /** Walk the parent chain, then load just the corresponding branches.
+   * Stable ids permit providers that reconstruct their elements per call. */
+  async pathFor(element: unknown): Promise<number[] | undefined> {
+    if (!this.provider.getParent || element == null) return;
+    const ancestors = new Set<unknown>();
+    for (let item: unknown = element; item != null; item = await this.provider.getParent(item)) {
+      if (this.token.token.isCancellationRequested || ancestors.size >= TREE_LIMITS.depth || ancestors.has(item)) return;
+      ancestors.add(item);
+    }
+    const path: number[] = [];
+    let parent: number | undefined;
+    for (const item of [...ancestors].reverse()) {
+      const branch = await this.children(parent);
+      if (!branch) return;
+      let node = branch.nodes.find(n => this.entries.get(n.handle)?.element === item);
+      if (!node) {
+        const id = (await this.provider.getTreeItem(item))?.id;
+        if (!id) return;
+        const same = branch.nodes.filter(n => n.id === id);
+        if (same.length !== 1) return;
+        node = same[0];
+      }
+      if (this.token.token.isCancellationRequested) return;
+      path.push(node.handle);
+      parent = node.handle;
+    }
+    return path;
+  }
+
+  check(handle: number, checked: boolean) {
+    const target = this.entries.get(handle);
+    if (target?.node.checked === undefined) return;
+    const changes = new Map<Entry, boolean>();
+    const set = (entry: Entry, value: boolean) => {
+      if (entry.node.checked === undefined || entry.node.checked === value) return;
+      entry.node.checked = value;
+      changes.set(entry, value);
+    };
+    set(target, checked);
+    if (!this.manual) {
+      const children = new Map<Entry, Entry[]>();
+      for (const entry of this.entries.values()) if (entry.parent) {
+        const group = children.get(entry.parent) ?? [];
+        group.push(entry);
+        children.set(entry.parent, group);
+      }
+      const visit = (entry: Entry) => {
+        for (const child of children.get(entry) ?? []) {
+          set(child, checked);
+          visit(child);
+        }
+      };
+      visit(target);
+      for (let parent = target.parent; parent; parent = parent.parent) {
+        const siblings = children.get(parent)?.filter(child => child.node.checked !== undefined);
+        if (siblings?.length) set(parent, siblings.every(child => child.node.checked));
+      }
+    }
+    return changes;
   }
 
   async command(handle: number) {

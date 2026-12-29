@@ -1,4 +1,4 @@
-import type { TreeAction, TreeNode, TreeResponse, TreeViewInfo } from '../../electron/extensions/domain/trees';
+import type { TreeAction, TreeNode, TreeResponse, TreeReveal, TreeViewInfo } from '../../electron/extensions/domain/trees';
 
 export type Row = TreeNode & {
   parent?: Row; path: string; depth: number; expanded: boolean; children?: Row[];
@@ -20,6 +20,7 @@ export class TreeRows {
   private running = 0;
   private disposed = false;
   private restore?: string;
+  private checks = new Map<number, boolean>();
   private listeners = new Set<() => void>();
   private state: State = { rows: [], selected: [], busy: false, limited: false, failed: false };
   private view: TreeViewInfo;
@@ -75,6 +76,7 @@ export class TreeRows {
 
   dispose() {
     this.disposed = true;
+    for (const listener of this.listeners) listener();
     this.queue = [];
     this.listeners.clear();
   }
@@ -102,6 +104,7 @@ export class TreeRows {
       const path = node.id ? 'id:' + node.id : (parent?.path ?? '') + '/' + JSON.stringify([node.label, count]);
       const expanded = !!node.state && (this.choices.get(path) ?? node.state === 2);
       const row: Row = { ...node, depth: (parent?.depth ?? 0) + 1, parent, path, expanded, busy: expanded };
+      if (this.checks.has(node.handle)) row.checked = this.checks.get(node.handle);
       if (expanded) this.queue.push(row);
       return row;
     });
@@ -109,6 +112,66 @@ export class TreeRows {
     if (parent) Object.assign(parent, result, { children: ok ? children : undefined });
     else { this.root = children; this.state = { ...this.state, ...result }; }
     this.flatten();
+  }
+
+  matches(view: Pick<TreeViewInfo, 'key' | 'revision'>) {
+    return !this.disposed && this.view.key === view.key && this.view.revision === view.revision;
+  }
+
+  syncChecks(values: [number, boolean][] = []) {
+    if (!values.length || this.disposed) return;
+    this.checks = new Map(values);
+    const visit = (rows: Row[]) => {
+      for (const row of rows) {
+        if (this.checks.has(row.handle)) row.checked = this.checks.get(row.handle);
+        if (row.children) visit(row.children);
+      }
+    };
+    visit(this.root);
+    this.publish();
+  }
+
+  private async loaded(row: Row | undefined, signal: AbortSignal) {
+    const busy = () => !this.disposed && !signal.aborted && (row ? row.busy : this.state.busy);
+    if (busy()) await new Promise<void>(resolve => {
+      const finish = () => {
+        if (busy()) return;
+        signal.removeEventListener('abort', finish);
+        this.listeners.delete(finish);
+        resolve();
+      };
+      this.listeners.add(finish);
+      signal.addEventListener('abort', finish);
+    });
+    return !this.disposed && !signal.aborted && (row ? !row.failed : !this.state.failed);
+  }
+
+  async reveal(target: TreeReveal, signal: AbortSignal) {
+    if (!this.matches(target) || !await this.loaded(undefined, signal)) return false;
+    let row: Row | undefined;
+    for (const handle of target.path) {
+      if (row) {
+        if (!row.state) return false;
+        this.toggle(row, true);
+        if (!await this.loaded(row, signal)) return false;
+      }
+      const children: Row[] = row?.children ?? this.root;
+      row = children.find(item => item.handle === handle);
+      if (!row) return false;
+    }
+    if (!row || signal.aborted || !this.state.rows.includes(row)) return false;
+    let level: Row[] = [row];
+    for (let i = 0; i < target.expand && level.length; i++) {
+      const branches = level.filter(item => !!item.state);
+      for (const item of branches) this.toggle(item, true);
+      const loaded = await Promise.all(branches.map(item => this.loaded(item, signal)));
+      if (loaded.includes(false)) return false;
+      level = branches.flatMap(item => item.children ?? []);
+    }
+    if (signal.aborted || this.disposed || !this.state.rows.includes(row)) return false;
+    if (target.select) return !!await this.select(row);
+    if (target.focus) this.focus(row);
+    return true;
   }
 
   focus(row: Row) {
@@ -123,7 +186,7 @@ export class TreeRows {
       : [row.handle];
     this.restore = undefined;
     this.publish({ active: row, selected: selection, commandError: undefined });
-    void this.request(this.view, { action: 'select', selection });
+    return this.request(this.view, { action: 'select', selection });
   }
 
   toggle(row: Row, expanded = !row.expanded) {

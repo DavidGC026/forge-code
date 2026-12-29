@@ -353,7 +353,9 @@ export default function App() {
   // through main, which is the sole broker of the host (design §1.2).
   useEffect(() => editorMarks.watch(window.electronAPI?.ext?.decorations), []);
   useEffect(() => editorMarks.theme(activeExtensions, colorTheme), [activeExtensions, colorTheme]);
-  useEffect(watchTrees, []);
+  useEffect(() => watchTrees(panel => {
+    useStore.setState({ activeSidebarPanel: panel, sidebarVisible: true });
+  }), []);
   useEffect(() => useStore.getState().watchExtensionHost(), []);
 
   // Extension settings can change from the main process (workspace switch,

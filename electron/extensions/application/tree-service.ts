@@ -1,5 +1,5 @@
 import {
-  readBranch, readOptions, ticket, TREE_LIMITS, type HostTreeRequest, type TreeAction,
+  readBranch, readOptions, ticket, TREE_LIMITS, type HostTreeRequest, type HostTreeReveal, type TreeReveal, type TreeAction,
   type TreeBranch, type TreeChange, type TreeNode, type TreeRequest, type TreeResponse,
   type TreeSnapshot, type TreeViewInfo, type TreeOptions,
 } from '../domain/trees';
@@ -60,6 +60,16 @@ export class TreeService {
     if (view.provider) void this.notify(view, { action: 'visible', visible }).catch(() => undefined);
   }
 
+  reveal(owner: string, event: HostTreeReveal): TreeReveal | null {
+    const view = this.byId.get(event?.id);
+    if (!view || !view.info.ready || view.info.owner !== owner || view.provider !== event.provider ||
+        view.revision !== event.revision || !Array.isArray(event.path) || !event.path.length ||
+        event.path.length > TREE_LIMITS.depth || !event.path.every(ticket) ||
+        !Number.isInteger(event.expand) || event.expand < 0 || event.expand > 3) return null;
+    return { key: view.info.key, revision: view.info.revision, path: event.path,
+      expand: event.expand, select: event.select === true, focus: event.focus === true };
+  }
+
   update(owner: string, change: TreeChange): boolean {
     const view = this.byId.get(change?.id);
     if (!view || view.info.owner !== owner || !ticket(change.provider) || !ticket(change.revision)) return false;
@@ -78,6 +88,19 @@ export class TreeService {
           view.info.ready = false;
           view.options = {};
           break;
+        case 'checks': {
+          if (change.revision !== view.revision || !Array.isArray(change.changes) ||
+              change.changes.length > TREE_LIMITS.nodes) return false;
+          const checks = new Map(view.info.checks);
+          for (const pair of change.changes) {
+            if (!Array.isArray(pair) || !ticket(pair[0]) || typeof pair[1] !== 'boolean') return false;
+            checks.set(pair[0], pair[1]);
+          }
+          if (checks.size > TREE_LIMITS.nodes) return false;
+          view.info.checks = [...checks];
+          this.changed();
+          return true;
+        }
         case 'update':
           if (view.revision !== change.revision) return false;
           view.options = readOptions(change.options);
@@ -91,6 +114,7 @@ export class TreeService {
         default: return false;
       }
     }
+    delete view.info.checks;
     view.info.revision++;
     for (const window of view.windows.values()) window.handles.clear();
     this.changed();

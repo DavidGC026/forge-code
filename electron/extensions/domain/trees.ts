@@ -7,6 +7,7 @@ export type TreeOptions = {
   multi?: boolean; collapseAll?: boolean;
 };
 export type TreeViewInfo = ViewManifest & TreeOptions & {
+  checks?: [number, boolean][];
   key: number; owner: string; containerName?: string; ready: boolean; revision: number;
 };
 export type TreeSnapshot = { revision: number; views: TreeViewInfo[] };
@@ -16,7 +17,12 @@ export type TreeNode = {
 };
 export type TreeBranch = { nodes: TreeNode[]; limited: boolean };
 type Ref = { id: string; provider: number; revision: number };
+export type RevealOptions = { select: boolean; focus: boolean; expand: number };
+export type HostTreeReveal = Ref & RevealOptions & { path: number[] };
+export type TreeReveal = RevealOptions & { path: number[]; key: number; revision: number };
+export type RevealRequest = { id: number; tree: TreeReveal };
 export type TreeChange = Ref & (
+  | { kind: 'checks'; changes: [number, boolean][] }
   | { kind: 'register' | 'update'; options: TreeOptions }
   | { kind: 'refresh' | 'remove'; options?: TreeOptions }
 );
@@ -35,6 +41,8 @@ export type TreeResponse = TreeBranch | boolean | null;
 export type TreesApi = {
   snapshot(): Promise<TreeSnapshot>;
   onChange(listener: (snapshot: TreeSnapshot) => void): { dispose(): void };
+  onReveal(listener: (request: RevealRequest) => void): { dispose(): void };
+  respond(id: number, ok: boolean): void;
   request(query: TreeRequest): Promise<TreeResponse>;
 };
 
