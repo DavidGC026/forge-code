@@ -47,6 +47,8 @@ export class VirtualDocuments {
     for (const entry of this.entries.values()) if (entry.provider === provider) this.drop(entry, true);
   }
 
+  has(scheme: string) { return [...this.providers].some(provider => provider.scheme === scheme); }
+
   update(owner: string, data: VirtualUpdate) {
     if (!this.owners.has(owner) || !Number.isSafeInteger(data?.id) || data.id < 1) return false;
     const provider = [...this.providers].find(item => item.owner === owner && item.id === data.id);

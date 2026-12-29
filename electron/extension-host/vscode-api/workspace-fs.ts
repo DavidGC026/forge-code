@@ -88,7 +88,7 @@ export interface FileSystemRequest {
 }
 
 /** The `workspace.fs` object handed to one extension. */
-export function createFileSystemApi(request: FileSystemRequest): Record<string, unknown> {
+export function createFileSystemApi(request: FileSystemRequest, writable?: (scheme: string) => boolean | undefined) {
   const call = async (operation: string, payload: Record<string, unknown>): Promise<unknown> => {
     try {
       return await request(operation, payload);
@@ -146,7 +146,7 @@ export function createFileSystemApi(request: FileSystemRequest): Record<string, 
     },
     isWritableFileSystem(scheme: string) {
       if (scheme === 'file' || scheme === 'ssh') return true;
-      return undefined;
+      return writable?.(scheme);
     },
   };
 }

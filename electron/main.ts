@@ -83,7 +83,7 @@ import {
   syncExtensionEditors,
   configureExtensionEditors,
   extensionUiBridge,
-  desktopFeatures,
+  mountBridge, desktopFeatures,
   treeBridge,
   editorOverlays,
   languageBridge,
@@ -1776,6 +1776,7 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 registerProfiles(profileCatalog, activeProfile);
 updateBridge.register();
 extensionUiBridge.register();
+mountBridge.register();
 desktopFeatures.register();
 treeBridge.register();
 editorOverlays.register();

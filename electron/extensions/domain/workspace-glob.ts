@@ -1,4 +1,5 @@
 import path from 'path';
+import { customResource } from './virtual-documents';
 import { RpcError } from './rpc-protocol';
 
 export interface WorkspaceGlob { base?: string; pattern: string }
@@ -21,6 +22,7 @@ export function parseWorkspaceGlob(value: unknown): WorkspaceGlob {
   if (value && typeof value === 'object') {
     const body = value as Partial<WorkspaceGlob>;
     if (typeof body.pattern === 'string' && typeof body.base === 'string') {
+      if (customResource(body.base)) throw new RpcError('INVALID_PAYLOAD', 'Una URI virtual necesita un proveedor de archivos.');
       return { pattern: body.pattern, base: normalizeResource(body.base) };
     }
   }

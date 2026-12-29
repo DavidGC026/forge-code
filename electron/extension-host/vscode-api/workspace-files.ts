@@ -1,3 +1,5 @@
+import { findVirtualFiles, virtualBase, virtualMatcher, type VirtualSearch, type VirtualGlob } from '../virtual-fs/queries';
+import { inMount, type MountChange } from '../../extensions/domain/virtual-files';
 import { CancellationError, Disposable, EventEmitter, Uri } from './primitives';
 import type { CancellationToken } from './primitives';
 import { toFileSystemError } from './workspace-fs';
@@ -18,11 +20,12 @@ export class RelativePattern {
 
 export type GlobPattern = string | RelativePattern;
 interface WorkspaceFilesBridge {
+  virtual?: VirtualSearch;
   request: (operation: string, payload: Record<string, unknown>) => Promise<unknown>;
   warn: (message: string) => void;
 }
 
-function serializeGlob(glob: GlobPattern): unknown {
+function serializeGlob(glob: GlobPattern): VirtualGlob {
   if (typeof glob === 'string') return glob;
   if (!glob?.baseUri || typeof glob.pattern !== 'string') throw new TypeError('GlobPattern inválido.');
   return { base: resourcePath(glob.baseUri), pattern: glob.pattern };
@@ -63,6 +66,7 @@ export class HostWorkspaceFiles {
   private sequence = 0;
   private touched = false;
   private disposed = false;
+  private readonly virtual = new Map<string, ReturnType<typeof virtualMatcher>>();
   private readonly watchers = new Map<string, HostFileSystemWatcher>();
   private readonly searches = new Map<string, () => void>();
   constructor(private readonly bridge: WorkspaceFilesBridge) {}
@@ -71,14 +75,19 @@ export class HostWorkspaceFiles {
     ignoreChangeEvents = false, ignoreDeleteEvents = false): HostFileSystemWatcher => {
     if (this.disposed) throw new CancellationError();
     const serialized = serializeGlob(glob);
+    const native = !virtualBase(serialized);
+    if (this.watchers.size >= 64) throw new Error('Se admiten hasta 64 observadores por extensión.');
     this.touched = true;
     const id = `watch-${++this.sequence}`;
     const watcher = new HostFileSystemWatcher(id,
       [ignoreCreateEvents, ignoreChangeEvents, ignoreDeleteEvents], () => {
         this.watchers.delete(id);
-        void this.bridge.request('unwatch', { id }).catch((err) => this.bridge.warn(String(err)));
+        this.virtual.delete(id);
+        if (native) void this.bridge.request('unwatch', { id }).catch((err) => this.bridge.warn(String(err)));
       });
+    if (this.bridge.virtual && (!native || typeof serialized === 'string')) this.virtual.set(id, virtualMatcher(serialized));
     this.watchers.set(id, watcher);
+    if (!native) return watcher;
     // The public API is synchronous. Registration failures are reported and
     // the unusable watcher is disposed; no floating rejected promise escapes.
     void this.bridge.request('watch', { id, glob: serialized,
@@ -92,21 +101,35 @@ export class HostWorkspaceFiles {
     if (this.disposed || token?.isCancellationRequested) throw new CancellationError();
     this.touched = true;
     const id = `find-${++this.sequence}`;
-    const body = { id, include: serializeGlob(include),
-      ...(exclude === undefined ? {} : { exclude: exclude === null ? null : serializeGlob(exclude) }),
+    const pattern = serializeGlob(include);
+    const omitted = exclude == null ? exclude : serializeGlob(exclude);
+    const native = !virtualBase(pattern);
+    const body = { id, include: pattern,
+      ...(omitted === undefined || virtualBase(omitted) ? {} : { exclude: omitted }),
       ...(maxResults === undefined ? {} : { maxResults }) };
+    let stopped = false;
+    const search = async () => {
+      const reply = native ? await this.bridge.request('find', body) as { uris?: string[] } : undefined;
+      const uris = reply?.uris ?? [];
+      if (!stopped && this.bridge.virtual && (typeof pattern === 'string' || !native)) {
+        const limit = maxResults === undefined ? 10000 : Math.max(0, maxResults - uris.length);
+        uris.push(...await findVirtualFiles(this.bridge.virtual, pattern, omitted, limit, () => stopped));
+      }
+      return { uris };
+    };
     let cancel: () => void = () => undefined;
     let subscription: Disposable | undefined;
     const cancelled = new Promise<never>((_, reject) => {
       cancel = () => {
+        stopped = true;
         reject(new CancellationError());
-        void this.bridge.request('cancel', { id }).catch((err) => this.bridge.warn(String(err)));
+        if (native) void this.bridge.request('cancel', { id }).catch((err) => this.bridge.warn(String(err)));
       };
     });
     this.searches.set(id, cancel);
     try {
       // Send the search first so a synchronous cancellation cannot overtake it.
-      const request = this.bridge.request('find', body);
+      const request = search();
       subscription = token?.onCancellationRequested(cancel);
       if (token?.isCancellationRequested) cancel();
       const answer = await Promise.race([request, cancelled]) as { uris?: string[] } | null;
@@ -120,6 +143,17 @@ export class HostWorkspaceFiles {
       throw err;
     } finally { subscription?.dispose(); this.searches.delete(id); }
   };
+
+  virtualChanges(events: MountChange[]) {
+    const roots = this.bridge.virtual?.folders() ?? [];
+    for (const { uri, type } of events) {
+      const root = roots.find(item => inMount(item.uri, uri));
+      if (!root) continue;
+      for (const [id, matches] of this.virtual) if (matches(uri, root.uri)) {
+        this.accept({ id, uri, kind: type === 2 ? 'create' : type === 3 ? 'delete' : 'change' });
+      }
+    }
+  }
 
   accept(event: WorkspaceFileEvent): void { this.watchers.get(event.id)?.accept(event); }
 

@@ -157,6 +157,7 @@ export function methodFamily(method: string): string {
  * has no business knowing about themes or menus.
  */
 export interface ExtensionHostDescriptor {
+  virtualFiles?: boolean;
   target?: import('./host-placement').HostTarget;
   /** Initial snapshot for a host that cannot access local disk directly. */
   mementos?: Record<'global' | 'workspace', Record<string, unknown>>;

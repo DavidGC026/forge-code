@@ -34,7 +34,7 @@ const allowed = new Set([
   'window.ui', 'window.tree', 'window.revealTree', 'window.showMessage',
   'storage.secrets', 'documents.open', 'documents.save', 'editors.show', 'editors.decorations',
   'workspace.applyEdit', 'languages.register', 'languages.diagnostics', 'languages.ids', 'configuration.write',
-  'features.virtual', 'features.notebooks', 'features.tests', 'features.scm', 'features.uri', 'features.openExternal',
+  'features.mounts', 'features.virtual', 'features.notebooks', 'features.tests', 'features.scm', 'features.uri', 'features.openExternal',
   'features.auth.register', 'features.auth.resolve', 'features.auth.choose',
   ...['stat', 'readFile', 'readDirectory', 'writeFile', 'createDirectory', 'delete', 'rename', 'copy']
     .map(name => 'workspace.fs.' + name),

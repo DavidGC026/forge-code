@@ -9,7 +9,7 @@ const areas = {
   'Vistas y acciones': 'commands-keybindings contribution-readers contribution-registry decorations editor-menu file-icons menus product-icons scm trees window-ui',
   'Terminal, tareas, pruebas y depuración': 'dap-session debug-api project-tasks task-problems tasks terminals testing',
   'Vistas web, editores y cuadernos': 'custom-editors notebook-registry notebooks webview-history webviews',
-  'Worker y documentos virtuales': 'browser-host host-placement routed-host virtual-documents',
+  'Worker y documentos virtuales': 'browser-host host-placement routed-host virtual-documents virtual-files',
   'SSH': 'remote-file-system-observer remote-permissions ssh-adapter ssh-host',
   'Entradas generadas': 'generated-inputs',
 };

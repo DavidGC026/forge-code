@@ -22,6 +22,7 @@ export type ActivationEvent =
   | { kind: 'customEditor'; type: string }
   | { kind: 'webviewPanel'; type: string }
   | { kind: 'task'; type: string }
+  | { kind: 'fileSystem'; scheme: string }
   | { kind: 'authentication'; provider: string }
   | { kind: 'startupFinished' }
   | { kind: 'command'; command: string }
@@ -51,6 +52,7 @@ export function parseActivationEvent(raw: string): ActivationEvent {
     case 'onNotebook': return { kind: 'notebook', type: argument };
     case 'onCustomEditor': return { kind: 'customEditor', type: argument };
     case 'onWebviewPanel': return { kind: 'webviewPanel', type: argument };
+    case 'onFileSystem': return { kind: 'fileSystem', scheme: argument };
     case 'onTaskType': return { kind: 'task', type: argument };
     case 'onAuthenticationRequest': return { kind: 'authentication', provider: argument };
     case 'onCommand':

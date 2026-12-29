@@ -1,0 +1,16 @@
+{
+  "name": "memory-files",
+  "displayName": "Forge · Archivos de prueba en memoria",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "browser": "./bundle.js",
+  "activationEvents": ["onFileSystem:memlab"],
+  "contributes": {
+    "commands": [
+      { "command": "fixture.memory.external", "title": "Cambio externo en memoria" },
+      { "command": "fixture.memory.state", "title": "Estado de la carpeta en memoria" },
+      { "command": "fixture.memory.dispose", "title": "Desconectar proveedor en memoria" }
+    ]
+  }
+}

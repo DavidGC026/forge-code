@@ -935,6 +935,7 @@ export interface ElectronAPI {
     jsonSchemas: () => Promise<import('../electron/extensions/domain/json-schema').JsonResource[]>;
     health: import('../electron/extensions/domain/extension-health').HealthApi;
     updates: import('../electron/extensions/domain/extension-updates').UpdateApi;
+    mounts: import('../electron/extensions/domain/virtual-files').MountApi;
     auth: import('../electron/extensions/domain/authentication').AuthApi;
     scm: import('../electron/extensions/domain/scm').ScmApi;
     trees: import('../electron/extensions/domain/trees').TreesApi;

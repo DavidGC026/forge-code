@@ -1,3 +1,5 @@
+import { inMount } from '../../extensions/domain/virtual-files';
+import { VirtualFolders, type HostVirtualFiles } from '../virtual-fs/folders';
 import { submitEdit } from '../submit-edit';
 import type { ExtensionRuntimeOptions } from '../extension-runtime';
 import type { OwnedEvents } from './owned-events';
@@ -14,8 +16,23 @@ import { WorkspaceEdit } from './workspace-edit';
 import { HostConfiguration } from './configuration';
 
 export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: DocumentRegistry, extensionId: string,
-  notebooks: NotebookRegistry, events: OwnedEvents) {
+  notebooks: NotebookRegistry, events: OwnedEvents, mounts?: HostVirtualFiles) {
+  const fs = createFileSystemApi((operation, payload) => {
+    if (!options.request) {
+      options.reportUnsupportedApi(`workspace.fs.${operation}`, extensionId);
+      throw new RpcError(
+        'UNSUPPORTED_API',
+        'El host no puede acceder al sistema de archivos sin conexión con Forge.',
+      );
+    }
+    return options.request(`workspace.fs.${operation}`, payload, extensionId);
+  }, scheme => mounts?.writable(extensionId, scheme));
+  const virtual = new VirtualFolders();
   const files = new HostWorkspaceFiles({
+    virtual: mounts && {
+      folders: () => mounts.folders(extensionId),
+      list: uri => fs.readDirectory(uri),
+    },
     request: (operation, payload) => {
       if (!options.request) return Promise.reject(new RpcError('HOST_UNAVAILABLE', 'El host no tiene conexión con Forge.'));
       return options.request(`workspace.files.${operation}`, payload, extensionId);
@@ -30,6 +47,21 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
   const folders = folderUri
     ? [{ uri: folderUri, name: basenameOf(workspacePath as string), index: 0 }]
     : undefined;
+
+  const bind = () => mounts?.bind(extensionId, notice => {
+    const diff = virtual.change(notice.folders);
+    if (diff.removed.length || notice.changes?.length) {
+      for (const doc of registry.textDocuments) {
+        const path = resourcePath(doc.uri);
+        if (diff.removed.some(folder => inMount(resourcePath(folder.uri), path)) ||
+            registry.openVersion(path) === null && notice.changes?.some(change => inMount(change.uri, path)))
+          registry.close(path);
+      }
+    }
+    if (diff.added.length || diff.removed.length) folderChanges.fire(diff);
+    if (notice.changes) files.virtualChanges(notice.changes);
+  });
+  bind();
 
   const api = {
     ...notebooks.api(extensionId),
@@ -114,28 +146,16 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
       return answer?.applied === true;
     },
 
-    fs: createFileSystemApi((operation, payload) => {
-      if (!options.request) {
-        options.reportUnsupportedApi(`workspace.fs.${operation}`, extensionId);
-        throw new RpcError(
-          'UNSUPPORTED_API',
-          'El host no puede acceder al sistema de archivos sin conexión con Forge.',
-        );
-      }
-      return options.request(`workspace.fs.${operation}`, payload, extensionId);
-    }),
-
-    // A single folder: Forge opens one at a time. Reporting an array of
-    // one (instead of pretending multi-root works) is what keeps an
-    // extension iterating over folders correct today and correct later.
-    workspaceFolders: folders,
+    fs,
+    get workspaceFolders() { return folders && [...folders, ...virtual.list]; },
     name: workspacePath ? basenameOf(workspacePath) : undefined,
     workspaceFile: undefined,
 
     getWorkspaceFolder: (uri: { fsPath?: string } | string) => {
       if (!folders || !folderUri) return undefined;
       const target = typeof uri === 'string' ? uri : uri instanceof Uri ? resourcePath(uri) : uri?.fsPath ?? '';
-      return target && isInsidePath(workspacePath as string, target) ? folders[0] : undefined;
+      return virtual.find(target)?.folder ??
+        (target && isInsidePath(workspacePath as string, target) ? folders[0] : undefined);
     },
 
     asRelativePath: (
@@ -143,10 +163,12 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
       includeWorkspaceFolder?: boolean,
     ) => {
       const target = typeof pathOrUri === 'string' ? pathOrUri : pathOrUri instanceof Uri ? resourcePath(pathOrUri) : pathOrUri?.fsPath ?? '';
+      const found = virtual.find(target);
+      if (found) return includeWorkspaceFolder === false ? found.relative : found.folder.name + '/' + found.relative;
       if (!workspacePath || !isInsidePath(workspacePath, target)) return target;
       let relative = target.slice(workspacePath.length).replace(/^[\\/]+/, '');
       if (workspacePath.startsWith('ssh://')) relative = decodeURI(relative);
-      return includeWorkspaceFolder
+      return (includeWorkspaceFolder ?? virtual.list.length > 0)
         ? `${basenameOf(workspacePath)}/${relative}`
         : relative;
     },
@@ -156,6 +178,7 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
     files,
     settings,
     resume() {
+      bind();
       settings.resume();
       files.resume();
     },

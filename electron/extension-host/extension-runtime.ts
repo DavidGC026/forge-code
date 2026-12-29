@@ -336,6 +336,7 @@ export class ExtensionRuntime {
       this.windows.get(descriptor.id)?.resume();
       this.workspaces.get(descriptor.id)?.resume();
 
+      if (descriptor.virtualFiles) await this.features.mounts.listen(descriptor.id);
       const module = this.options.loadModule(resolution.entryPoint) as LoadedExtension['module'];
       entry.module = module ?? null;
 
@@ -629,8 +630,9 @@ export class ExtensionRuntime {
   }
 
   private workspaceApiFor(extensionId: string) {
-    const workspace = createWorkspaceApi(this.options, this.documents, extensionId, this.notebooks, this.events);
-    Object.assign(workspace.api, this.features.books!.workspace(extensionId), this.features.virtual.workspace(extensionId));
+    const workspace = createWorkspaceApi(this.options, this.documents, extensionId, this.notebooks, this.events, this.features.mounts);
+    Object.assign(workspace.api, this.features.books!.workspace(extensionId), this.features.virtual.workspace(extensionId),
+      this.features.mounts.workspace(extensionId));
     this.workspaces.set(extensionId, workspace);
     return workspace.api;
   }

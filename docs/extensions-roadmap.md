@@ -360,7 +360,7 @@ Trabajo:
 - [Proceso remoto temporal por OpenSSH](./extensions-phase9-progress.md) para paquetes Node autorizados.
 - [Selección de ubicación](./extensions-phase9-progress.md) por entradas y preferencias, con motivo en la ficha.
 - [Recuperación ante cierres y bloqueos](./extensions-phase9-progress.md) por extensión web o remota.
-- `virtualWorkspaces` y [documentos virtuales](./extensions-phase9-progress.md) para otros esquemas. Falta montar carpetas virtuales completas.
+- [Documentos y carpetas virtuales](./extensions-phase9-progress.md) con `virtualWorkspaces`, `onFileSystem` y proveedores de Node y navegador. La raíz inicial sigue siendo local para añadir carpetas virtuales.
 - Sincronización selectiva de extensiones/perfiles con remoto.
 
 Criterios de salida:

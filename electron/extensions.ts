@@ -1,4 +1,6 @@
 import { loadConfig, saveConfig, profileConfig } from './config';
+import { bindMounts } from './extensions/ipc/virtual-files';
+import { inMount, type VirtualFileUpdate } from './extensions/domain/virtual-files';
 import { virtualDocuments } from './extensions/ipc/virtual-documents';
 import { customResource, type VirtualUpdate } from './extensions/domain/virtual-documents';
 // Composition root for installation, contributions and isolated extension hosts.
@@ -618,9 +620,18 @@ function toHostDescriptor(entry: InstalledExtensionRecord): ExtensionHostDescrip
 const virtual = virtualDocuments(() => extensionHost,
   () => hostSession.current && getWorkspaceTrustStatus().state === 'trusted', () => editorRequests);
 
+export const mountBridge: ReturnType<typeof bindMounts> = bindMounts(() => extensionHost, {
+  trusted: () => hostSession.current && !!localWorkspaceDir() && !safeModeService.active &&
+    getWorkspaceTrustStatus().state === 'trusted',
+  occupied: scheme => virtual.has(scheme),
+  activate: (owner, reason) => activationService.activate(owner, reason),
+}, (uri, dirty) => documentMirror.snapshot().some(doc => inMount(uri, doc.uri) && (!dirty || doc.isDirty)));
+const mounts = mountBridge.service;
+
 export const editorOverlays: EditorOverlays = new EditorOverlays(
   uri => documentMirror.get(uri)?.version,
-  (owner, uri) => virtual.visible(uri) ? Promise.resolve(uri) : extensionFileSystem.authorise(owner, uri, 'read'),
+  (owner, uri) => virtual.visible(uri) ? Promise.resolve(uri) :
+    customResource(uri) ? mounts.authorise(owner, uri) : extensionFileSystem.authorise(owner, uri, 'read'),
 );
 
 const extensionSecrets = new ExtensionSecrets(
@@ -667,7 +678,8 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
     const extensions = records.map(entry => {
       const placement = placementFor(entry, trust);
       if (!executable(placement)) throw new RpcError('HOST_UNAVAILABLE', placement.reason);
-      return { ...toHostDescriptor(entry), target: placement.target, main: placement.entry };
+      return { ...toHostDescriptor(entry), target: placement.target, main: placement.entry,
+        virtualFiles: placement.target !== 'ssh' && entry.capabilities.virtualWorkspaces.supported !== 'unsupported' };
     });
     const renderers = safeModeService.active || !localWorkspaceDir() || getWorkspaceTrustStatus().state !== 'trusted'
       ? [] : extensionRegistry.list().filter(entry => entry.enabled && !!entry.notebookRenderer?.length);
@@ -676,6 +688,7 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
     const portable = records.filter(entry => targets.get(entry.id) !== 'ssh');
     const desktop = portable.filter(entry => targets.get(entry.id) === 'node');
     virtual.begin(portable.map(entry => entry.id));
+    mounts.begin(portable);
     desktopFeatures.begin(portable, renderers, desktop);
     treeBridge.service.begin(records.map(entry => targets.get(entry.id) === 'node' ? entry : {
       ...entry, views: entry.views?.filter(view => view.type === 'tree'),
@@ -706,8 +719,15 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
     if (envelope.method === 'storage.secrets') {
       return extensionSecrets.handle(envelope.extensionId ?? '', envelope.payload);
     }
+    if (envelope.method === 'features.mounts') {
+      return mounts.update(envelope.extensionId ?? '', envelope.payload as VirtualFileUpdate);
+    }
     if (envelope.method === 'features.virtual') {
-      return virtual.update(envelope.extensionId ?? '', envelope.payload as VirtualUpdate);
+      const data = envelope.payload as VirtualUpdate;
+      if (data?.action === 'register' && mounts.has(data.scheme)) return false;
+      const result = virtual.update(envelope.extensionId ?? '', data);
+      if (result && data.action !== 'change') mounts.changed(false);
+      return result;
     }
     if (envelope.method.startsWith('features.')) {
       return desktopFeatures.handle(envelope.extensionId ?? '', envelope.method, envelope.payload);
@@ -755,6 +775,10 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
       if (!editorRequests) {
         throw new RpcError('HOST_UNAVAILABLE', 'No hay ventana donde mostrar el documento.');
       }
+      if (customResource(uri) && mounts.root(uri)) {
+        await mounts.authorise(envelope.extensionId ?? '', uri);
+        return { shown: await editorRequests.show(uri, { preserveFocus: body?.preserveFocus === true }) };
+      }
       if (customResource(uri)) {
         return { shown: await virtual.show(envelope.extensionId ?? '', uri, body?.preserveFocus === true) };
       }
@@ -777,7 +801,8 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
       }
       if (getWorkspaceTrustStatus().state !== 'trusted') return { saved: false };
       const generation = extensionHost.state.generation;
-      await extensionFileSystem.authorise(owner, body.uri, 'write');
+      if (customResource(body.uri)) await mounts.authorise(owner, body.uri, true);
+      else await extensionFileSystem.authorise(owner, body.uri, 'write');
       const document = documentMirror.get(body.uri);
       if (!hostSession.current || generation !== extensionHost.state.generation ||
         !document || document.version !== body.version || !editorRequests) return { saved: false };
@@ -788,7 +813,8 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
         throw new RpcError('INVALID_PAYLOAD', 'La operación de archivo no declara su extensión.');
       }
       try {
-        return await extensionFileSystem.handle(
+        const service = mounts.handles(envelope.payload) ? mounts : extensionFileSystem;
+        return await service.handle(
           envelope.extensionId,
           ExtensionFileSystem.operationOf(envelope.method),
           envelope.payload,
@@ -897,14 +923,14 @@ export function syncExtensionDocument(raw: unknown): void {
   if (event.kind === 'close') virtual.closed(event.uri);
   else {
     const uri = event.kind === 'open' ? event.document.uri : event.uri;
-    if (customResource(uri) && !virtual.visible(uri)) return;
+    if (customResource(uri) && !virtual.visible(uri) && !mounts.root(uri)) return;
   }
   documentMirror.apply(event);
 }
 
 /** Open buffers, for the handshake. */
 function openDocumentsSnapshot(): ReturnType<DocumentMirror['snapshot']> {
-  return documentMirror.snapshot().filter(doc => !customResource(doc.uri) || virtual.visible(doc.uri));
+  return documentMirror.snapshot().filter(doc => !customResource(doc.uri) || virtual.visible(doc.uri) || mounts.root(doc.uri));
 }
 
 // ── workspace.fs ────────────────────────────────────────────────────────
@@ -975,7 +1001,11 @@ async function openDocumentForExtension(
     throw new RpcError('INVALID_PAYLOAD', '"documents.open" requiere una uri.');
   }
 
-  if (customResource(uri)) return virtual.read(extensionId, uri);
+  if (customResource(uri)) {
+    if (!mounts.root(uri)) return virtual.read(extensionId, uri);
+    await mounts.authorise(extensionId, uri);
+    return documentMirror.get(uri) ?? mounts.document(extensionId, uri);
+  }
   const mirrored = documentMirror.get(uri);
   if (mirrored) return mirrored;
 
@@ -1020,7 +1050,8 @@ const workspaceEditService = new WorkspaceEditService({
     // The same policy as `workspace.fs`, and for the same reason: editing
     // must not be the way around what the filesystem refuses.
     if (!extensionId || !hostSession.current) throw new RpcError('CANCELLED', 'Generación inactiva.');
-    await extensionFileSystem.authorise(extensionId, uri, 'write');
+    if (customResource(uri) && documentMirror.get(uri)) await mounts.authorise(extensionId, uri, true);
+    else await extensionFileSystem.authorise(extensionId, uri, 'write');
   },
   readFile: (uri, extensionId) => readFileForExtension(uri, extensionId),
   writeFile: async (uri, content, extensionId, expected) => {
@@ -1157,6 +1188,7 @@ function reconcileStartupBuffers() {
 function releaseHostResources() {
   editorRequests?.cancel();
   virtual.begin([]);
+  mounts.begin([]);
   changedDuringStartup.clear();
   workspaceFilesService.dispose();
   extensionUiBridge.service.reset();
@@ -1181,6 +1213,7 @@ extensionHost.onEvent((event) => {
   if (event.type === 'separate-error' && event.generation === extensionHost.state.generation && hostSession.current) {
     const owner = event.extensionId;
     virtual.release(owner);
+    mounts.release(owner);
     workspaceFilesService.disposeOwner(owner);
     extensionUiBridge.service.releaseOwner(owner);
     extensionSecrets.release(owner);

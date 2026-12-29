@@ -332,6 +332,7 @@ export interface ElectronAPI {
     jsonSchemas: () => Promise<import('./extensions/domain/json-schema').JsonResource[]>;
     health: import('./extensions/domain/extension-health').HealthApi;
     updates: import('./extensions/domain/extension-updates').UpdateApi;
+    mounts: import('./extensions/domain/virtual-files').MountApi;
     auth: import('./extensions/domain/authentication').AuthApi;
     scm: import('./extensions/domain/scm').ScmApi;
     trees: import('./extensions/domain/trees').TreesApi;
@@ -809,6 +810,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     updates: {
       ...extensionFeed<import('./extensions/domain/extension-updates').UpdateSnapshot>('ext:updates'),
       request: query => ipcRenderer.invoke('ext:updates:request', query),
+    },
+    mounts: {
+      ...extensionFeed<import('./extensions/domain/virtual-files').MountSnapshot>('ext:mounts'),
+      request: query => ipcRenderer.invoke('ext:mounts:request', query),
     },
     auth: {
       ...extensionFeed<import('./extensions/domain/authentication').AuthSnapshot>('ext:auth'),

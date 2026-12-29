@@ -76,6 +76,8 @@ export const EndOfLine = Object.freeze({
   CRLF: 2,
 } as const);
 
+export const FileChangeType = Object.freeze({ Changed: 1, Created: 2, Deleted: 3 } as const);
+export const FilePermission = Object.freeze({ Readonly: 1 } as const);
 export const FileType = Object.freeze({
   Unknown: 0,
   File: 1,
@@ -102,7 +104,7 @@ export const VSCODE_ENUMS = Object.freeze({
   LogLevel,
   UIKind,
   EndOfLine,
-  FileType,
+  FileChangeType, FilePermission, FileType,
 });
 
 export type ExtensionModeValue = (typeof ExtensionMode)[keyof typeof ExtensionMode];

@@ -1,0 +1,17 @@
+{
+  "name": "mount-reader",
+  "displayName": "Forge · Lector de carpetas virtuales",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./index.js",
+  "contributes": {
+    "commands": [
+      { "command": "fixture.mount.inspect", "title": "Consultar carpetas del proyecto" },
+      { "command": "fixture.mount.read", "title": "Leer carpeta virtual" },
+      { "command": "fixture.mount.open", "title": "Abrir texto virtual" },
+      { "command": "fixture.mount.edit", "title": "Editar texto virtual" },
+      { "command": "fixture.mount.write", "title": "Escribir archivo en memoria" }
+    ]
+  }
+}

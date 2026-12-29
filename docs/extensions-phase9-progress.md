@@ -205,3 +205,40 @@ cuotas, concurrencia y selección de proveedores.
 
 El alcance de este incremento es la [API de documentos virtuales](https://code.visualstudio.com/api/extension-guides/virtual-documents).
 No monta carpetas virtuales como raíz del proyecto.
+
+## M9.9 · Sistemas de archivos de extensiones
+
+Una extensión de Node o de navegador puede registrar un
+[`FileSystemProvider`](https://code.visualstudio.com/api/references/vscode-api#FileSystemProvider)
+en un proyecto local de confianza. Forge considera los proveedores activos
+y las declaraciones [`onFileSystem`](https://code.visualstudio.com/api/references/activation-events#onFileSystem).
+La apertura de una carpeta activa a su propietario, comprueba su tipo y
+listado, y solicita un observador recursivo. Cada raíz vive en memoria
+durante la sesión y empieza en modo de solo lectura salvo petición expresa.
+
+- La carpeta local sigue en la posición cero. Las raíces añadidas aparecen
+  en `workspaceFolders`, `getWorkspaceFolder`, `asRelativePath` y
+  `onDidChangeWorkspaceFolders`. Se respetan las extensiones que declaran
+  `capabilities.virtualWorkspaces` incompatible al repartir estas raíces.
+- `workspace.fs` admite consulta, listado, bytes, creación, copia, cambio
+  de nombre y borrado. La extensión proveedora puede trabajar con su propio
+  esquema antes del montaje. Al abrir carpetas, todas las llamadas de Forge
+  quedan sujetas a las raíces elegidas. Cada movimiento requiere un mismo
+  proveedor, autoridad y montaje en ambos extremos. Se rechazan enlaces,
+  esquemas privilegiados, nombres ambiguos, raíces solapadas y cambios a
+  recursos de solo lectura. El proveedor es responsable de sus propios
+  efectos externos, incluidos los que realice fuera de la API de Forge.
+- `findFiles` admite búsquedas por raíz y patrones comunes, con límites
+  de 256 lecturas de directorio, 20 000 entradas y 10 000 resultados
+  virtuales. `createFileSystemWatcher` recibe altas, cambios y bajas
+  agrupados. Se admiten 16 raíces, 4096 entradas por directorio y 4 MiB
+  por archivo. No se monta una raíz inicial virtual ni se ejecutan Git,
+  terminal o tareas nativas sobre esos recursos.
+- La escritura se ordena por proveedor y se vuelve a comprobar el contenido
+  al guardar. Una desconexión invalida las operaciones en espera. La API del
+  proveedor no garantiza una transacción frente a otros clientes externos.
+
+`tests/extensions/virtual-files.test.cjs` cubre permisos, recursos no válidos,
+revocación con operaciones en curso, conflictos, notificaciones y límites.
+Los VSIX de prueba `memory-files` y `mount-reader` permiten comprobar el
+intercambio de archivos entre un Worker y Node en la aplicación empaquetada.

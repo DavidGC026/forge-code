@@ -1,3 +1,5 @@
+import { HostVirtualFiles } from './virtual-fs/folders';
+import type { VirtualFileEvent } from '../extensions/domain/virtual-files';
 import { HostVirtualDocuments } from './virtual-documents';
 import type { VirtualEvent } from '../extensions/domain/virtual-documents';
 import { HostNotebooks } from './notebooks/host';
@@ -18,11 +20,13 @@ import { HostScm } from './scm';
 export class PortableFeatures {
   private auth: HostAuthentication;
   private scm: HostScm;
+  readonly mounts: HostVirtualFiles;
   readonly virtual: HostVirtualDocuments;
   readonly books?: HostNotebooks;
   readonly uris: HostUriHandlers;
   private testing: HostTesting;
   constructor(ports: FeaturePorts, trusted: boolean, workspace: string | null = null, _context?: unknown, registry?: NotebookRegistry) {
+    this.mounts = new HostVirtualFiles(ports, trusted && !!workspace && !workspace.startsWith('ssh://'));
     this.virtual = new HostVirtualDocuments(ports);
     if (registry) this.books = new HostNotebooks(ports, registry);
     this.testing = new HostTesting(ports, trusted && !!workspace);
@@ -42,6 +46,7 @@ export class PortableFeatures {
   }
 
   accept(owner: string, event: { name: string; payload: unknown }): unknown {
+    if (event?.name === 'mounts') return this.mounts.accept(owner, event.payload as VirtualFileEvent);
     if (event?.name === 'virtual') return this.virtual.accept(owner, event.payload as VirtualEvent);
     if (event?.name === 'notebooks') return this.books?.accept(owner, event.payload as BookEvent) ?? false;
     if (event?.name === 'tests') return this.testing.accept(owner, event.payload as TestRequest);
@@ -52,6 +57,7 @@ export class PortableFeatures {
   }
 
   release(owner?: string) {
+    this.mounts.release(owner);
     this.virtual.release(owner);
     this.books?.release(owner);
     this.testing.release(owner);
