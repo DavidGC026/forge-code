@@ -1,3 +1,4 @@
+import { CONTRIBUTION_SCHEMA, type InstalledContributions } from './installed-contributions';
 import { readViews, readContainers } from '../domain/view-manifest';
 import { readSemanticScopes } from '../domain/semantic-tokens';
 import type { ExtensionRegistry } from '../application/ports/extension-registry';
@@ -22,6 +23,7 @@ export type ExtensionConfig = Record<string, unknown>;
 type UnknownRecord = Record<string, unknown>;
 
 export interface JsonExtensionRegistryOptions {
+  contributions?: InstalledContributions;
   readConfig: () => ExtensionConfig;
   writeConfig: (config: ExtensionConfig) => void;
 }
@@ -262,7 +264,9 @@ export class JsonExtensionRegistry implements ExtensionRegistry {
     const registry = asRecord(this.options.readConfig().extensions) ?? {};
     return Object.entries(registry).flatMap(([key, value]) => {
       const decoded = decodeInstalledExtensionRecord(key, value);
-      return decoded ? [decoded] : [];
+      if (!decoded) return [];
+      if (asRecord(value)?.contributionSchema === CONTRIBUTION_SCHEMA || !this.options.contributions) return [decoded];
+      return [this.options.contributions.extend(decoded)];
     });
   }
 
@@ -278,7 +282,8 @@ export class JsonExtensionRegistry implements ExtensionRegistry {
     const nextRegistry = { ...registry };
     const legacyKey = Object.keys(nextRegistry).find((key) => key.toLowerCase() === normalizedId);
     if (legacyKey) delete nextRegistry[legacyKey];
-    nextRegistry[normalizedId] = extension;
+    nextRegistry[normalizedId] = this.options.contributions
+      ? { ...extension, contributionSchema: CONTRIBUTION_SCHEMA } : extension;
     config.extensions = nextRegistry;
     this.options.writeConfig(config);
   }

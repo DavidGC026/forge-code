@@ -109,6 +109,7 @@ import { OpenVsxCatalog } from './extensions/infrastructure/open-vsx-catalog';
 import { VsixPackageStore } from './extensions/infrastructure/vsix-package-store';
 import { FileGrammarContributionReader } from './extensions/infrastructure/grammar-contribution-reader';
 import { FileIconThemeContributionReader } from './extensions/infrastructure/icon-theme-contribution-reader';
+import { InstalledContributions } from './extensions/infrastructure/installed-contributions';
 import { JsonExtensionRegistry } from './extensions/infrastructure/json-extension-registry';
 import { FileLanguageContributionReader } from './extensions/infrastructure/language-contribution-reader';
 import { FileSnippetContributionReader } from './extensions/infrastructure/snippet-contribution-reader';
@@ -154,6 +155,7 @@ function saveConfig(config: Record<string, unknown>): void {
 const extensionRegistry: ExtensionRegistry = new JsonExtensionRegistry({
   readConfig: loadConfig,
   writeConfig: saveConfig,
+  contributions: new InstalledContributions(getExtensionsRoot, manifestReader),
 });
 
 function getExtensionsRoot(): string {

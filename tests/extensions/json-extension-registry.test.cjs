@@ -126,3 +126,73 @@ test('normalizes legacy mixed-case keys on update and removal', () => {
   assert.ok(harness.registry.remove('FORGE-TESTS.FIXTURE'));
   assert.deepEqual(harness.config().extensions, {});
 });
+
+function installation(t, alter = {}) {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const { InstalledContributions } = require('../../dist-electron/extensions/infrastructure/installed-contributions.js');
+  const { VscodeManifestReader } = require('../../dist-electron/extensions/infrastructure/vscode-manifest-reader.js');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-catalog-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const record = installedRecord({
+    enabled: false, main: './old.js', contributes: ['views', 'viewsContainers', 'commands', 'languages'],
+    commands: [{ command: 'hello', title: 'Mi comando' }], languages: [{ id: 'xyz' }],
+  });
+  record.dir = path.join(root, record.id, record.version);
+  fs.mkdirSync(record.dir, { recursive: true });
+  const file = path.join(record.dir, 'package.json');
+  fs.writeFileSync(file, JSON.stringify({
+    publisher: record.publisher, name: record.name, version: record.version, main: './changed.js',
+    contributes: {
+      viewsContainers: { activitybar: [{ id: 'test', title: 'Test' }] },
+      views: { test: [{ id: 'test.all', name: 'All' }] },
+      commands: [{ command: 'hello', title: 'Changed', icon: '$(pass)' }, { command: 'new' }],
+      languages: [{ id: 'xyz', filenamePatterns: ['*.xyz.*'] }],
+    },
+    ...alter,
+  }));
+  let reads = 0;
+  const reader = new VscodeManifestReader();
+  const contributions = new InstalledContributions(() => root, {
+    read: value => { reads++; return reader.read(value); },
+  });
+  let config = { custom: 17, extensions: { [record.id]: record } };
+  const registry = new JsonExtensionRegistry({ contributions,
+    readConfig: () => structuredClone(config), writeConfig: value => { config = value; } });
+  return { record, registry, file, root, reads: () => reads, config: () => config };
+}
+
+test('existing installations recover display data without reinstallation, activation or preference writes', t => {
+  const { record, registry, reads, config } = installation(t);
+  const current = registry.get(record.id);
+  assert.equal(current.enabled, false);
+  assert.equal(current.main, './old.js');
+  assert.equal(current.commands.length, 1);
+  assert.equal(current.commands[0].title, 'Mi comando');
+  assert.equal(current.commands[0].icon, 'pass');
+  assert.equal(current.views[0].id, 'test.all');
+  assert.equal(current.viewsContainers[0].title, 'Test');
+  assert.deepEqual(current.languages[0].filenamePatterns, ['*.xyz.*']);
+  assert.equal(config().extensions[record.id].views, undefined);
+  registry.get(record.id);
+  assert.equal(reads(), 1);
+  registry.upsert(current);
+  assert.equal(config().custom, 17);
+  assert.equal(config().extensions[record.id].views.length, 1);
+  assert.equal(registry.get(record.id).views[0].name, 'All');
+});
+
+test('ignore missing, linked, mismatched and out-of-store manifests during contribution recovery', t => {
+  const fs = require('node:fs'), path = require('node:path');
+  for (const mode of ['missing', 'mismatch', 'link', 'outside']) {
+    const { registry, record, file, root } = installation(t, mode === 'mismatch' ? { version: '2.0.0' } : {});
+    if (mode === 'missing') fs.unlinkSync(file);
+    if (mode === 'link') {
+      fs.renameSync(file, path.join(root, 'other'));
+      fs.symlinkSync(path.join(root, 'other'), file);
+    }
+    if (mode === 'outside') record.dir = root;
+    const current = registry.get(record.id);
+    assert.equal(current.views, undefined);
+    assert.equal(current.main, './old.js');
+  }
+});

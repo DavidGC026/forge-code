@@ -1,0 +1,60 @@
+import fs from 'fs';
+import path from 'path';
+import type { ManifestReader } from '../application/ports/manifest-reader';
+import type { InstalledExtensionRecord, NormalizedExtensionManifest } from '../domain/extension-manifest';
+import { EXTENSION_IDENTIFIER_PATTERN } from '../domain/extension-manifest';
+
+export const CONTRIBUTION_SCHEMA = 1;
+
+/** Installed versions are immutable. Fill in metadata added after a VSIX
+ * was installed without rewriting preferences, re-installing the package,
+ * or accepting changes to entrypoints, activation events or trust. */
+export class InstalledContributions {
+  private cache = new Map<string, NormalizedExtensionManifest | null>();
+
+  constructor(private root: () => string, private reader: ManifestReader) {}
+
+  private read(entry: InstalledExtensionRecord) {
+    const { id, dir, version } = entry;
+    if (!EXTENSION_IDENTIFIER_PATTERN.test(id) || !/^[\w.-]+$/.test(version) || /^\.+$/.test(version)) return null;
+    try {
+      const root = path.resolve(this.root());
+      if (path.resolve(dir) !== path.join(root, id, version)) return null;
+      const file = path.join(dir, 'package.json');
+      const expected = path.join(fs.realpathSync(root), id, version, 'package.json');
+      if (fs.realpathSync(file) !== expected) return null;
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile() || stat.size > 2 * 1024 * 1024) return null;
+      const manifest = this.reader.read(fs.readFileSync(file, 'utf-8'));
+      return manifest.id === id && manifest.version === version ? manifest : null;
+    } catch { return null; }
+  }
+
+  extend(entry: InstalledExtensionRecord): InstalledExtensionRecord {
+    const parts = new Set(entry.contributes);
+    if (!['views', 'viewsContainers', 'commands', 'languages', 'semanticTokenScopes'].some(k => parts.has(k))) return entry;
+    const key = JSON.stringify([entry.dir, entry.id, entry.version, entry.sha256]);
+    if (!this.cache.has(key)) {
+      if (this.cache.size >= 512) this.cache.delete(this.cache.keys().next().value!);
+      this.cache.set(key, this.read(entry));
+    }
+    const source = this.cache.get(key);
+    if (!source) return entry;
+    const icons = new Map(source.commands.map(cmd => [cmd.command, cmd.icon]));
+    const patterns = new Map(source.languages.map(language => [language.id, language.filenamePatterns]));
+    return {
+      ...entry,
+      ...(parts.has('commands') && { commands: entry.commands.map(item => {
+        const icon = icons.get(item.command);
+        return !item.icon && icon ? { ...item, icon } : item;
+      }) }),
+      ...(parts.has('languages') && { languages: entry.languages.map(item => {
+        const filenamePatterns = patterns.get(item.id);
+        return !item.filenamePatterns && filenamePatterns ? { ...item, filenamePatterns } : item;
+      }) }),
+      ...(!entry.views && parts.has('views') && { views: source.views }),
+      ...(!entry.viewsContainers && parts.has('viewsContainers') && { viewsContainers: source.viewsContainers }),
+      ...(!entry.semanticTokenScopes && parts.has('semanticTokenScopes') && { semanticTokenScopes: source.semanticTokenScopes }),
+    };
+  }
+}

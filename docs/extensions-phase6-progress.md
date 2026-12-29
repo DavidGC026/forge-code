@@ -110,3 +110,18 @@ Ctrl+clic. **Inspeccionar paso** recibió los dos elementos. El botón del
 encabezado ocultó y restauró la acción con `setContext`. El menú del
 editor ofreció **Comprobar archivo** en un archivo de texto de confianza,
 entregó su ruta al comando y desapareció al seleccionar TypeScript.
+
+### Actualizar una instalación anterior
+
+Los registros previos a la primera versión del esquema de contribuciones
+pueden omitir las vistas, los iconos de comandos, los patrones de nombres y
+las asociaciones de resaltado semántico. Forge completa en memoria solo
+estos campos con el manifiesto almacenado bajo la carpeta de la extensión.
+Comprueba la ruta física, el identificador, la versión y el tamaño del
+archivo. El código de entrada, los permisos, el estado habilitado y las
+preferencias proceden del registro. Consultarlo no escribe la configuración.
+
+En Linux se abrió un perfil aislado en el que faltaban los campos de
+vistas e iconos de `tree`. El menú de la fila y los dos encabezados
+funcionaron. Al cerrar se verificó que esos campos seguían ausentes en el
+registro en disco.

@@ -229,7 +229,7 @@ export class VsixPackageStore implements ExtensionPackageStore {
       );
     }
     // The version becomes a path segment; refuse separators outright.
-    if (!/^[\w.-]+$/.test(version)) {
+    if (!/^[\w.-]+$/.test(version) || /^\.+$/.test(version)) {
       throw new ExtensionInstallError(
         'unsafe-path',
         `La versión "${version}" no puede usarse como directorio.`,
