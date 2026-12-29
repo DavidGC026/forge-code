@@ -56,7 +56,7 @@ de cada función, con los límites conocidos.
 | Keybindings | `declarative` | Chords single-stroke por plataforma, gated por `when`, tras los atajos nativos |
 | Menús | `partial` | `explorer/context`, `editor/context`, `editor/title`, `view/title` y `view/item/context` con condiciones, grupos e iconos de producto. Sin submenús |
 | Context keys / `when` | `partial` | `setContext` con propiedad por extensión, comparaciones, `in` y `not in`. Sin expresiones regulares |
-| Extension `main` | `partial` | CommonJS y [entradas ESM empaquetadas](./extensions-phase10-progress.md) en el proceso Node local. Ruta real dentro de la extensión, API por propietario, activación y desactivación. Sin soporte general para dependencias ESM |
+| Extension `main` | `partial` | CommonJS y [grafos de módulos ES](./extensions-phase10-progress.md) en Node local. Dependencias internas, importaciones dinámicas, reexportaciones, espera de nivel superior y API por propietario. Límites de tamaño y resolución |
 | Inventario en ejecución | `partial` | `extensions.getExtension`, `all`, `onDidChange` y `context.extension` por proceso. Identidad, manifiesto, activación y exportaciones. Se detectan ciclos de activación y las consultas opcionales devuelven `undefined` |
 | Fallo de un proceso aislado | `compatible` | Retira sus comandos, proveedores y vistas. Los demás procesos siguen disponibles. Los cuadernos abiertos conservan las celdas confirmadas en memoria hasta reiniciar las extensiones |
 | Extensión `browser` | `partial` | [Web Worker](./extensions-phase9-progress.md) por extensión para un bundle CommonJS. Comandos, documentos, proveedores, archivos por RPC y estado persistente. Sin Node, red directa ni módulos adicionales |

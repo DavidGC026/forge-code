@@ -2,9 +2,9 @@ import fs from 'node:fs';
 
 const areas = {
   'Tienda y paquetes': 'extension-updates json-extension-registry malicious-packages manifest-reader open-vsx package-store recommendations zip-reader',
-  'Proceso y comunicación': 'activation buffered-startup-event command-dispatcher extension-health extension-host extension-runtime host-session host-status rpc-broker utility-launcher vscode-api',
+  'Proceso y comunicación': 'activation buffered-startup-event command-dispatcher extension-health extension-host extension-runtime local-modules host-session host-status rpc-broker utility-launcher vscode-api',
   'Confianza y permisos': 'authentication extension-links safe-mode secrets workspace-trust',
-  'Configuración y documentos': 'configuration documents document-features editor-sync host-configuration workspace-edit workspace-files workspace-fs',
+  'Configuración y documentos': 'configuration claude-defaults java-defaults documents document-features editor-sync host-configuration workspace-edit workspace-files workspace-fs',
   'Lenguajes y diagnósticos': 'diagnostics grammars json-schemas language-actions language-providers navigation semantic-tokens',
   'Vistas y acciones': 'commands-keybindings contribution-readers contribution-registry decorations editor-menu file-icons menus product-icons scm trees window-ui',
   'Terminal, tareas, pruebas y depuración': 'dap-session debug-api project-tasks task-problems tasks terminals testing',

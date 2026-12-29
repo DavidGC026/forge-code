@@ -38,7 +38,7 @@ async function run({ evaluate, wait }, workspace) {
   await wait('el rechazo capturado', ext + 'health.snapshot().then(s=>s.logs.some(l=>l.message.includes("promesa rechazada")))');
   assert.ok(!JSON.stringify(await evaluate(ext + 'health.snapshot()')).includes('PRIVATE-TEST-REJECTION'));
   await variable(evaluate, wait, 'uno');
-  console.log('Módulo ESM, consulta opcional, exportaciones y rechazo asíncrono aislado OK');
+  console.log('Grafo ESM con await, reexportaciones, consulta opcional, exportaciones y rechazo asíncrono aislado OK');
   const file = '[...document.querySelectorAll("aside *")].reverse().find(n=>n.textContent==="prueba.txt")';
   await wait('el archivo', '!!' + file);
   await evaluate(file + '.click()');

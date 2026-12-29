@@ -75,7 +75,7 @@ export interface ExtensionRuntimeOptions {
   workspacePath: string | null;
   moduleSystem: ModuleSystemLike;
   /** `require`, injected: tests load fixtures without touching the real one. */
-  loadModule: (entryPoint: string) => unknown;
+  loadModule: (entryPoint: string, directory: string) => unknown;
   readPackage?: ReadPackage;
   entryPointDeps: EntryPointResolverDeps;
   mementoStore: MementoStore;
@@ -357,7 +357,8 @@ export class ExtensionRuntime {
       this.workspaces.get(descriptor.id)?.resume();
 
       if (descriptor.virtualFiles) await this.features.mounts.listen(descriptor.id);
-      const module = this.options.loadModule(resolution.entryPoint) as LoadedExtension['module'];
+      const loaded = this.options.loadModule(resolution.entryPoint, descriptor.dir);
+      const module = (loaded instanceof Promise ? await loaded : loaded) as LoadedExtension['module'];
       entry.module = module ?? null;
 
       if (module && typeof module.activate === 'function') {

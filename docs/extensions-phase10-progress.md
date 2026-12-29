@@ -331,11 +331,29 @@ local registra las promesas rechazadas que puede atribuir a una extensión
 sin incluir el texto del error. Los fallos internos sin propietario siguen
 llegando al supervisor.
 
-El cargador de Node local admite entradas ESM empaquetadas de hasta 8 MiB.
-Convierte las importaciones estáticas en memoria y conserva `import.meta.url`
-y las importaciones dinámicas. Las dependencias estáticas deben ser compatibles
-con `require`. El cargador no resuelve grafos arbitrarios de módulos ES ni
-admite `await` de nivel superior.
+El proceso Node local reconoce archivos `.mjs` y `.js` bajo
+`"type": "module"`. El compilador de TypeScript incluido en Forge genera
+declaraciones System en memoria. Un grafo independiente por activación
+enlaza los módulos antes de ejecutarlos y conserva enlaces vivos, ciclos
+sencillos, reexportaciones, `import.meta`, importaciones dinámicas y
+`await` de nivel superior. El módulo `vscode` se identifica por la ruta
+del importador, también desde dependencias. CommonJS usa su cargador normal.
+
+Los módulos locales y los paquetes del grafo se resuelven dentro de la
+ruta real de la extensión. Se permiten 8 MiB por fuente, 32 MiB en total,
+768 entradas y 96 niveles de dependencias estáticas. Una importación
+dinámica explícita mediante ruta absoluta o URL de archivo puede usar el
+cargador nativo para código de la carpeta local de confianza. Así funcionan
+los formateadores que eligen su versión desde el proyecto. Este mecanismo
+no aísla Node. No se promete equivalencia con todas las condiciones de
+resolución de Node, ciclos asíncronos complejos ni cargadores personalizados.
+El host web y SSH usan sus propios cargadores.
+
+Las pruebas de `tests/extensions/local-modules.test.cjs` cubren dos
+propietarios, una dependencia con exportaciones condicionales, enlaces,
+rutas fuera de la carpeta, reintentos, ciclos y actualizaciones de variables.
+La aplicación empaquetada activó un paquete de tres archivos con una
+espera de nivel superior y volvió a formatear y deshacer con Prettier 12.4.0.
 
 El lector admite los directorios antiguos por identificador y los actuales
 por versión. Comprueba la ruta real, el identificador y la versión. Si

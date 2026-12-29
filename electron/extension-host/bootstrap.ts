@@ -19,7 +19,9 @@ export function createNodeRuntime(input: RuntimeFactoryInput, mementoStore = cre
     workspacePath: input.workspacePath,
     moduleSystem: Module as unknown as ModuleSystemLike,
     readPackage,
-    loadModule: process.parentPort ? loadLocalModule : entryPoint => require(entryPoint),
+    loadModule: process.parentPort
+      ? (entry, dir) => loadLocalModule(entry, dir, input.trusted ? input.workspacePath ?? undefined : undefined)
+      : entryPoint => require(entryPoint),
     entryPointDeps: {
       realpath: (target) => {
         try {
