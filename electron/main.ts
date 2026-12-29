@@ -15,9 +15,8 @@ import * as os from 'os';
 import * as http from 'http';
 import { spawn } from 'child_process';
 import { TerminalBridge } from './terminal/ipc';
-// chokidar is CommonJS (v3.x) so plain require/import works in our CJS build.
-import chokidar, { FSWatcher } from 'chokidar';
-import { LspManager } from './lsp-manager';
+import { WorkspaceWatchers } from './workspaces/watchers';
+import { registerLanguageServers } from './lsp/ipc';
 import {
   PROVIDERS,
   ProviderId,
@@ -135,7 +134,7 @@ protocol.registerSchemesAsPrivileged([{
 let mainWindow: BrowserWindow | null = null;
 let currentWorkspacePath: string | null = null;
 const windowWorkspaces = new WeakMap<Electron.WebContents, string>();
-const lspManager = new LspManager();
+const languageServers = registerLanguageServers(windowWorkspaces);
 /** Active AI streaming handles, keyed by stream id. */
 const aiStreams = new Map<string, StreamHandle>();
 
@@ -176,100 +175,7 @@ function setLastWorkspaceInStore(workspacePath: string): void {
   catch { console.warn('[forge] No se pudo recordar el último proyecto.'); }
 }
 
-// ── File system watcher (workspace) ────────────────────────────────────
-// We keep at most one watcher alive. When a new workspace is opened (or the
-// renderer asks us to switch), the previous watcher is torn down first.
-let workspaceWatcher: FSWatcher | null = null;
-let workspaceWatcherPath: string | null = null;
-let fsChangedDebounceTimer: NodeJS.Timeout | null = null;
-
-function notifyFsChanged(reason: string, changedPath: string) {
-  // Debounce: chokidar can fire many events back-to-back (e.g. when a folder
-  // tree is dropped). One refresh per burst is enough.
-  if (fsChangedDebounceTimer) clearTimeout(fsChangedDebounceTimer);
-  fsChangedDebounceTimer = setTimeout(() => {
-    fsChangedDebounceTimer = null;
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('fs:changed', { reason, path: changedPath });
-    }
-  }, 120);
-}
-
-function closeWorkspaceWatcher() {
-  if (fsChangedDebounceTimer) {
-    clearTimeout(fsChangedDebounceTimer);
-    fsChangedDebounceTimer = null;
-  }
-  if (workspaceWatcher) {
-    try {
-      workspaceWatcher.close();
-    } catch {
-      /* noop */
-    }
-    workspaceWatcher = null;
-    workspaceWatcherPath = null;
-  }
-}
-
-function startWorkspaceWatcher(rootPath: string) {
-  // Same path already being watched? Nothing to do.
-  if (workspaceWatcherPath === rootPath && workspaceWatcher) return;
-
-  closeWorkspaceWatcher();
-
-  if (!rootPath) return;
-  try {
-    if (!fs.existsSync(rootPath) || !fs.statSync(rootPath).isDirectory()) {
-      return;
-    }
-  } catch {
-    return;
-  }
-
-  // Ignore noisy / heavy directories. Patterns are matched against full paths
-  // and basenames using anymatch under the hood.
-  const ignored = [
-    /(^|[/\\])\.git([/\\]|$)/,
-    /(^|[/\\])node_modules([/\\]|$)/,
-    /(^|[/\\])dist([/\\]|$)/,
-    /(^|[/\\])dist-electron([/\\]|$)/,
-    /(^|[/\\])\.DS_Store$/,
-  ];
-
-  try {
-    const watcher = chokidar.watch(rootPath, {
-      ignored,
-      ignoreInitial: true,
-      persistent: true,
-      awaitWriteFinish: {
-        stabilityThreshold: 80,
-        pollInterval: 30,
-      },
-      // Be polite on macOS/Windows network mounts.
-      ignorePermissionErrors: true,
-      depth: 20,
-    });
-
-    const onEvent = (event: string) => (changedPath: string) => {
-      notifyFsChanged(event, changedPath);
-    };
-
-    watcher
-      .on('add', onEvent('add'))
-      .on('unlink', onEvent('unlink'))
-      .on('addDir', onEvent('addDir'))
-      .on('unlinkDir', onEvent('unlinkDir'))
-      .on('change', onEvent('change'))
-      .on('error', (err) => {
-        console.warn('[forge] workspace watcher error:', (err as Error).message);
-      });
-
-    workspaceWatcher = watcher;
-    workspaceWatcherPath = rootPath;
-  } catch (err) {
-    console.warn('[forge] failed to start workspace watcher:', (err as Error).message);
-  }
-}
+const workspaceWatchers = new WorkspaceWatchers();
 
 const isDev = !app.isPackaged;
 
@@ -591,28 +497,20 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
     void startExtensionHost().then(() => deepLinks.ready());
   });
 
-  // The LSP manager forwards notifications (publishDiagnostics, etc.) to
-  // the current renderer window. Make sure it always knows which window to
-  // target.
-  lspManager.setWindow(window);
+  const contents = window.webContents;
+  languageServers.add(contents);
+  contents.once('destroyed', () => workspaceWatchers.stop(contents));
 
   window.on('focus', () => {
     mainWindow = window;
-    lspManager.setWindow(window);
   });
 
   window.on('closed', () => {
-    closeWorkspaceWatcher();
-    // Best-effort: stop the LSP. We can't await here, but stop() handles
-    // killed children gracefully.
-    void lspManager.stop().catch(() => undefined);
     // Tear down the live server as well — sockets won't stay alive past the
     // process anyway, but doing it explicitly keeps shutdown clean.
     void stopLiveServer().catch(() => undefined);
-    lspManager.setWindow(null);
     if (mainWindow === window) {
       mainWindow = BrowserWindow.getAllWindows()[0] || null;
-      lspManager.setWindow(mainWindow);
     }
   });
 }
@@ -901,36 +799,34 @@ ipcMain.handle('fs:renameItem', async (_event, oldPath: string, newPath: string)
 ipcMain.handle('fs:watch', async (event, dirPath: string) => {
   if (event.senderFrame !== event.sender.mainFrame ||
     BrowserWindow.fromWebContents(event.sender)?.webContents !== event.sender) return false;
-  if (dirPath) {
-    const changed = currentWorkspacePath !== dirPath;
-    currentWorkspacePath = dirPath;
-    const pending = changed && changeExtensionWorkspace();
-    setLastWorkspaceInStore(dirPath);
-    // Workspace-scope settings follow the open workspace: let renderers
-    // re-resolve their configuration against the new .forge/settings.json.
-    broadcastExtensionConfigChange('*');
-    // Trust is per workspace too, and the new one starts restricted unless
-    // it was decided before: push the state without waiting for a poll.
-    broadcastWorkspaceTrust(getWorkspaceTrustStatus());
-    if (pending) await pending;
-    if (currentWorkspacePath !== dirPath || event.sender.isDestroyed()) return false;
-    windowWorkspaces.set(event.sender, dirPath);
-    desktopFeatures.workspaceReady(event.sender, dirPath);
+  if (typeof dirPath !== 'string' || !dirPath) return false;
+  if (windowWorkspaces.get(event.sender) !== dirPath) {
+    workspaceWatchers.stop(event.sender);
+    void languageServers.reset(event.sender);
   }
-  if (isRemoteWorkspacePath(dirPath)) {
-    closeWorkspaceWatcher();
-    return true;
-  }
-  startWorkspaceWatcher(dirPath);
+  windowWorkspaces.set(event.sender, dirPath);
+  workspaceWatchers.watch(event.sender, dirPath);
+  const changed = currentWorkspacePath !== dirPath;
+  currentWorkspacePath = dirPath;
+  const pending = changed && changeExtensionWorkspace();
+  setLastWorkspaceInStore(dirPath);
+  broadcastExtensionConfigChange('*');
+  broadcastWorkspaceTrust(getWorkspaceTrustStatus());
+  if (pending) await pending;
+  if (event.sender.isDestroyed() || windowWorkspaces.get(event.sender) !== dirPath) return false;
+  desktopFeatures.workspaceReady(event.sender, dirPath);
   return true;
 });
 
 ipcMain.handle('fs:unwatch', async (event) => {
   if (event.senderFrame !== event.sender.mainFrame ||
     BrowserWindow.fromWebContents(event.sender)?.webContents !== event.sender) return false;
+  const previous = windowWorkspaces.get(event.sender);
   windowWorkspaces.delete(event.sender);
+  void languageServers.reset(event.sender);
   desktopFeatures.workspaceReady(event.sender, null);
-  closeWorkspaceWatcher();
+  workspaceWatchers.stop(event.sender);
+  if (previous !== currentWorkspacePath) return true;
   currentWorkspacePath = null;
   const pending = changeExtensionWorkspace();
   setLastWorkspaceInStore('');
@@ -1397,34 +1293,6 @@ ipcMain.handle('liveServer:stop', async () => {
 
 ipcMain.handle('liveServer:status', async () => {
   return liveServerStatusPayload();
-});
-
-// ── LSP (typescript-language-server) ─────────────────────────────────────
-ipcMain.handle('lsp:start', async (_event, workspacePath: string) => {
-  if (typeof workspacePath !== 'string' || !workspacePath) {
-    throw new Error('lsp:start requires a workspacePath');
-  }
-  if (isRemoteWorkspacePath(workspacePath)) {
-    await lspManager.stop();
-    return false;
-  }
-  await lspManager.start(workspacePath);
-  return lspManager.isRunning();
-});
-
-ipcMain.handle('lsp:stop', async () => {
-  await lspManager.stop();
-  return true;
-});
-
-ipcMain.handle('lsp:request', async (_event, method: string, params: any) => {
-  if (typeof method !== 'string') throw new Error('lsp:request: method is required');
-  return lspManager.request(method, params);
-});
-
-ipcMain.on('lsp:notification', (_event, method: string, params: any) => {
-  if (typeof method !== 'string') return;
-  lspManager.notification(method, params);
 });
 
 // ── AI providers / Agent ─────────────────────────────────────────────────
@@ -2199,9 +2067,7 @@ else app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   // Clean up running terminals & file system watcher
   terminalBridge.sessions.closeAll();
-  closeWorkspaceWatcher();
-  // Best-effort: shut down the language server.
-  void lspManager.stop().catch(() => undefined);
+  workspaceWatchers.closeAll();
   // Stop the live server — important: it runs in-process so without this
   // an EADDRINUSE leak could survive the next start. (window-all-closed
   // fires before quit on every platform; we await synchronously enough.)

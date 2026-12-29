@@ -16,8 +16,17 @@ pueden convivir con él en Monaco, Símbolos y Problemas.
 | Outline | `ExplorerPanel` | Símbolos del documento activo |
 | Problems | `BottomPanel` + status bar | `publishDiagnostics` → markers y panel |
 
-Cambiar de workspace mata el server y lo vuelve a levantar con el
-nuevo cwd.
+Cada ventana tiene un proceso y una cola independientes. Cambiar de carpeta,
+recargar el renderer o cerrar su ventana cancela las consultas pendientes.
+Una respuesta tardía del servidor anterior no puede cerrar el nuevo.
+La conexión espera `shutdown` antes de enviar `exit` y limita la espera en
+caso de bloqueo.
+
+`electron/lsp/connection.ts` y el adaptador de depuración comparten el lector
+por longitud en bytes de `electron/protocol/content-length.ts`. El límite
+por mensaje es de 32 MiB para LSP y 8 MiB para DAP. Cada servidor de lenguaje
+admite 256 solicitudes en curso, con 20 segundos de espera por consulta.
+Solo se envían los métodos de edición que usa Forge.
 
 ## Alcance
 
@@ -50,7 +59,10 @@ El esquema admite símbolos anidados y listas de ubicaciones del archivo actual.
 `tests/smoke/typescript.cjs` abre un proyecto temporal con la aplicación
 empaquetada, acepta la importación de un módulo vecino, consulta su ayuda y
 deshace la inserción. También verifica que los diagnósticos se actualicen sin
-escribir en disco. El escenario forma parte de `pnpm test:desktop`.
+escribir en disco. Otra ventana abre su propio proyecto mientras la primera
+edita y recibe avisos de disco en segundo plano. Tras cerrar la segunda,
+se vuelve a comprobar el diagnóstico y el árbol de la primera.
+El escenario forma parte de `pnpm test:desktop`.
 
 ## Remoto
 

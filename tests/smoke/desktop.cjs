@@ -53,14 +53,14 @@ function seed(dir, workspace, profile, fixtures) {
   } finally { modules._load = load; }
 }
 
-async function connect(profile, child) {
+async function connect(profile, child, exclude) {
   const target = await until('la ventana de Forge', async () => {
     if (child.exitCode !== null || child.signalCode) throw new Error('El editor se cerró al iniciar.');
     try {
       const port = Number(fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
       if (!Number.isInteger(port) || port < 1 || port > 65535) return;
       const reply = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(1000) });
-      return (await reply.json()).find(item => item.type === 'page' && item.url.startsWith('file:'))?.webSocketDebuggerUrl;
+      return (await reply.json()).find(item => item.type === 'page' && item.webSocketDebuggerUrl !== exclude && item.url.startsWith('file:'))?.webSocketDebuggerUrl;
     } catch { return undefined; }
   }, 20000);
   const socket = new WebSocket(target);
@@ -114,7 +114,13 @@ async function connect(profile, child) {
     });
   };
   const insertText = text => send('Input.insertText', { text });
-  return { evaluate, wait, click, key, insertText, reload, close: () => socket.close() };
+  const secondWindow = async () => {
+    await evaluate('electronAPI.newWindow(); void 0');
+    const second = await connect(profile, child, target);
+    await second.wait('la segunda ventana', '!!window.electronAPI?.lsp && !!document.querySelector("aside")');
+    return second;
+  };
+  return { evaluate, wait, click, key, insertText, reload, secondWindow, close: () => socket.close() };
 }
 
 async function desktop({ fixtures, setup, run, executable = process.argv[2] || 'release/linux-unpacked/forge-code' }) {

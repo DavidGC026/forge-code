@@ -7,7 +7,7 @@ const { desktop } = require('./desktop.cjs');
 const name = 'Prueba á #1.ts';
 const source = 'const nombre: string = 42;\nfunction iniciarEditor() {\n  return saludarEnFor\n}\n';
 
-async function run({ evaluate, wait, key }, workspace) {
+async function run({ evaluate, wait, key, secondWindow }, workspace) {
   const entry = '[...document.querySelectorAll("aside *")].reverse().find(n => n.textContent === ' + JSON.stringify(name) + ')';
   await wait('la entrada del archivo', '!!' + entry);
   await evaluate(entry + '.click()');
@@ -31,11 +31,47 @@ async function run({ evaluate, wait, key }, workspace) {
   await wait('el regreso del diagnóstico tras deshacer', markers + '.some(m => m.code === "2304")');
   assert.equal(fs.readFileSync(path.join(workspace, name), 'utf8'), source);
   console.log('Sugerencia, importación automática, ayuda, deshacer y diagnóstico actualizado OK');
+
+  const second = await secondWindow();
+  const path2 = JSON.stringify(path.resolve(workspace, '../ventana2'));
+  const uri2 = JSON.stringify(require('node:url').pathToFileURL(path.resolve(workspace, '../ventana2/dos.ts')).href);
+  try {
+    assert.equal(await second.evaluate('electronAPI.lsp.start(' + path2 + ')'), false);
+    await second.evaluate('electronAPI.watchWorkspace(' + path2 + ')');
+    assert.equal(await second.evaluate('electronAPI.lsp.start(' + path2 + ')'), true);
+    await second.evaluate('window.diagnostics=[];electronAPI.lsp.onDiagnostics(d=>diagnostics.push(d));' +
+      'electronAPI.lsp.notification("textDocument/didOpen",{textDocument:{uri:' + uri2 +
+      ',languageId:"typescript",version:1,text:"const dos: number = false;"}});void 0');
+    await second.wait('el error de la segunda ventana',
+      'diagnostics.some(d=>d.uri===' + uri2 + ' && d.diagnostics.some(m=>m.code===2322))');
+    const track = 'window.fileEvents=[];electronAPI.onFsChanged(event=>fileEvents.push(event.path));void 0';
+    await Promise.all([evaluate(track),second.evaluate(track)]);
+    fs.writeFileSync(path.join(workspace, 'primera.txt'), '1');
+    fs.writeFileSync(path.resolve(workspace, '../ventana2/segunda.txt'), '2');
+    await wait('el aviso de disco de la primera ventana', 'fileEvents.some(p=>p.endsWith("/primera.txt"))');
+    await second.wait('el aviso de disco de la segunda ventana', 'fileEvents.some(p=>p.endsWith("/segunda.txt"))');
+    assert.equal(await evaluate('fileEvents.some(p=>p.endsWith("/segunda.txt"))'),false);
+    assert.equal(await second.evaluate('fileEvents.some(p=>p.endsWith("/primera.txt"))'),false);
+    await evaluate('e.getModel().redo()');
+    assert.ok((await evaluate('e.getValue()')).includes('import { saludarEnForge }'));
+    await wait('la primera ventana en segundo plano', '!' + markers + '.some(m=>m.code==="2304") && ' + markers + '.some(m=>m.code==="2322")');
+    assert.equal(await second.evaluate('diagnostics.every(d => d.uri === ' + uri2 + ')'), true);
+  } finally {
+    await second.evaluate('electronAPI.close();void 0').catch(() => undefined);
+    second.close();
+  }
+  await evaluate('e.getModel().undo()');
+  await wait('el servidor original después de cerrar la segunda ventana', markers + '.some(m=>m.code==="2304")');
+  assert.equal(await evaluate('e.getValue()'), source);
+  fs.writeFileSync(path.join(workspace, 'tercera.txt'), '3');
+  await wait('el árbol tras cerrar la otra ventana', 'document.querySelector("aside").innerText.includes("tercera.txt")');
+  console.log('Dos procesos de lenguaje, cambios de disco en segundo plano y cierre independiente OK');
 }
 
 desktop({
   fixtures: [], run,
   setup(workspace) {
+    fs.mkdirSync(path.resolve(workspace, '../ventana2'));
     fs.writeFileSync(path.join(workspace, name), source);
     fs.writeFileSync(path.join(workspace, 'tsconfig.json'), JSON.stringify({
       compilerOptions: { strict: true, target: 'ES2020', module: 'commonjs' }, include: ['*.ts'],

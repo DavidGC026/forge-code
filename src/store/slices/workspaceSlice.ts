@@ -117,7 +117,7 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
 
     try {
       const tree = await window.electronAPI.readDirectory(workspacePath);
-      set({ fileTree: tree });
+      if (get().workspacePath === workspacePath) set({ fileTree: tree });
     } catch (err) {
       console.error('Failed to refresh file tree:', err);
     }

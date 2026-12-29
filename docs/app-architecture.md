@@ -35,7 +35,7 @@ Reglas que ya se cumplen y no hay que romper:
 
 | Dominio | Main | Renderer | Doc |
 | --- | --- | --- | --- |
-| FS, watcher, ventanas, Live Server | `electron/main.ts` | `store/slices/`, Explorer, StatusBar | este archivo |
+| FS, watcher, ventanas, Live Server | `electron/main.ts`, `electron/workspaces/watchers.ts` | `store/slices/`, Explorer, StatusBar | este archivo |
 | Workspace remoto | `main.ts` (`ssh://`) | `remoteSlice.ts` | [remote-workspaces.md](./remote-workspaces.md) |
 | Terminal / PTY | `main.ts` | `terminalSlice.ts`, `TerminalSessionManager` | [terminal-session-persistence.md](./terminal-session-persistence.md) |
 | Git + GitHub | `git.ts`, `github-auth.ts` | `gitSlice.ts`, SourceControl | [git-and-scm.md](./git-and-scm.md) |
@@ -90,6 +90,12 @@ El preload valida la estructura de los diagnósticos de TypeScript, los eventos
 del chat y las peticiones del IDE antes de invocar al renderer. Las respuestas
 JSON-RPC genéricas entran como `unknown`. Los tipos compartidos de `workbench.ts`
 incluyen los mensajes de IA, Git, archivos y la selección del editor.
+
+Los observadores del árbol y los servidores de TypeScript pertenecen al
+`webContents` de su ventana. Cada raíz local tiene su propio intervalo de
+agrupación de eventos. El observador se cancela al cambiar de carpeta o
+destruir su ventana. Las rutas SSH no se pasan a Chokidar. El proceso de
+extensiones Node mantiene un proyecto activo por perfil.
 
 ## Workbench
 
