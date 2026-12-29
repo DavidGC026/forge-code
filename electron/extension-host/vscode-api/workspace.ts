@@ -1,3 +1,4 @@
+import { submitEdit } from '../submit-edit';
 import type { ExtensionRuntimeOptions } from '../extension-runtime';
 import type { OwnedEvents } from './owned-events';
 import type { NotebookRegistry } from '../notebook-registry';
@@ -104,10 +105,9 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
       // The version travels with each file: it is what lets main refuse an
       // edit computed against text the user has since changed.
       const payload = edit.serialize(
-        (uri) => registry.get(uri)?.version ?? null,
+        (uri) => registry.openVersion(uri),
       );
-      const answer = await options.request('workspace.applyEdit', payload, extensionId) as
-        { applied?: unknown; reason?: unknown } | null;
+      const answer = await submitEdit(registry, extensionId, payload, options.request);
       if (answer?.applied !== true && typeof answer?.reason === 'string') {
         options.log('info', `edición rechazada: ${answer.reason}`, extensionId);
       }

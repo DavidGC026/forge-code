@@ -135,3 +135,33 @@ de la segunda línea. Se verificaron tres símbolos, tres referencias en dos
 archivos y la selección exacta de la palabra al navegar desde la paleta,
 el explorador y el teclado. También se comprobaron el plegado y la selección
 expandida. El caso remoto se probó con un servicio simulado.
+
+## 5.4 — Renombrar un símbolo
+
+Una extensión puede implementar `registerRenameProvider`. Si proporciona
+`prepareRename`, Forge valida el rango indicado y usa el nombre sugerido.
+En su ausencia, toma la palabra bajo el cursor. El campo de edición aparece
+con **F2**, desde la paleta o con el menú contextual. **Esc** lo descarta.
+**Intro** pide a `provideRenameEdits` un `WorkspaceEdit` de texto.
+
+Forge conserva la propuesta en el host y da al editor una referencia de un
+solo uso, con el número de archivos y cambios. Si se toca otro archivo, se
+presenta la lista con las rutas y el número de sustituciones. Tras aceptar,
+se vuelve a comprobar la revisión de los documentos, el contenido leído del
+disco y el registro de la extensión. Solo se aceptan hasta 256 archivos y
+4 MiB de datos serializados por propuesta. Una pestaña abierta queda
+modificada. Un archivo cerrado se guarda en disco. Si `openTextDocument`
+ya había leído el archivo cerrado, Forge compara la huella del texto y
+actualiza la instancia del host cuando se confirma la escritura.
+
+La validación cubre el conjunto antes del primer cambio. Un fallo de E/S
+posterior puede dejar cambios parciales. Se informa cuántos archivos ya
+cambiaron. **Ctrl+Z** revierte el cambio del editor activo. No existe una
+operación global de deshacer entre el editor y el disco.
+
+Con el VSIX `language` de la prueba anterior se verificaron **F2**, el menú,
+la paleta, rechazo de nombres con espacios y deshacer dos sustituciones de
+una vez. Al cambiar la tercera línea de `origen.txt` a `proyecto` también se
+propone editar `definición final.txt`. Se probaron cancelación, modificación
+externa durante la revisión y confirmación tras más de cinco segundos.
+La operación aceptada notificó tres cambios en dos archivos.

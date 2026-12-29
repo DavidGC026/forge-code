@@ -54,6 +54,7 @@ export function serializeProviderOutput(kind: ProviderKind, data: unknown, uri?:
   if (data == null) return null;
   switch (kind) {
     default: return navigationOutput(kind, data, uri);
+    case 'rename':
     case 'actions':
     case 'lenses': return null; // Stored in HostActions with command arguments kept in the host.
     case 'format':

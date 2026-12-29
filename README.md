@@ -14,7 +14,9 @@ En carpetas de confianza, `context.secrets` utiliza el llavero del sistema.
 Los [proveedores de lenguaje](./docs/extensions-phase5-progress.md) aportan
 diagnósticos, formato, sugerencias, ayuda al pasar el cursor y firmas.
 Usa **F12** para ir a una definición, **Mayús+F12** para buscar referencias
-y **Ctrl+Mayús+O** para elegir un símbolo del archivo.
+y **Ctrl+Mayús+O** para elegir un símbolo del archivo. **F2** permite
+renombrarlo y revisar la lista de archivos afectados si hay cambios fuera
+del documento activo.
 En Preferencias puedes elegir el **Formateador** y activar **Formato al escribir**.
 Se comprobaron [Prettier 10.4.0 y ESLint 2.4.4](./docs/extensions-public-corpus.md)
 en Linux con formato, diagnósticos y correcciones desde **Ctrl+.**

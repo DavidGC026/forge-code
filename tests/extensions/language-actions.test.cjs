@@ -159,3 +159,90 @@ test('code lenses resolve inside the host and refreshing a lens revokes its hand
   refresh.fire();
   assert.deepEqual(service.snapshot().providers, []);
 });
+
+function renameCall(service, newName) {
+  const reg = service.snapshot().providers.find(r => r.kind === 'rename');
+  const base = { key: reg.key, version: 1, uri };
+  const q = { ...base, requestId: 20, input: { position: { line: 0, character: 1 }, newName } };
+  return service.provide(7, q).then(result => ({
+    value: result?.value,
+    ticket: { ...base, handle: result?.value?.handle },
+  }));
+}
+
+test('rename prepares a range, snapshots multi-file edits and consumes its own ticket once', async t => {
+  const { api, calls, service } = bridge(t);
+  const edit = new WorkspaceEdit();
+  api.registerRenameProvider('javascript', {
+    prepareRename(doc, p) {
+      assert.equal(p.character, 1);
+      return { range, placeholder: 'identifier' };
+    },
+    provideRenameEdits(doc, p, newName, token) {
+      assert.equal(currentExtension(), 'a');
+      assert.equal(token.isCancellationRequested, false);
+      edit.replace(doc.uri, range, newName);
+      edit.replace(other, range, newName);
+      return edit;
+    },
+  });
+  const info = await renameCall(service);
+  assert.equal(info.value.placeholder, 'identifier');
+  assert.equal(info.value.range.endCharacter, 3);
+  const { value, ticket } = await renameCall(service, 'better');
+  assert.deepEqual(Object.keys(value).sort(), ['edits', 'files', 'handle', 'phase']);
+  assert.equal(calls.length, 0);
+  edit.replace('/project/late.js', range, 'late');
+  assert.equal(await service.invoke(2, ticket), false);
+  assert.equal(await service.invoke(7, ticket), true);
+  assert.equal(await service.invoke(7, ticket), false);
+  assert.deepEqual(calls[0][1].rename, { uri, provider: 1, version: 1 });
+  assert.deepEqual(calls[0][1].files.map(f => [f.uri, f.version, f.edits[0].newText]),
+    [[uri, 1, 'better'], [other, 1, 'better']]);
+});
+
+test('renaming falls back to the current word and rejects invalid user input before calling the provider', async t => {
+  const { api, calls, service } = bridge(t);
+  let called = 0;
+  api.registerRenameProvider('*', {
+    provideRenameEdits() { called++; throw new Error('No se puede cambiar el nombre.'); },
+  });
+  assert.equal((await renameCall(service)).value.placeholder, 'bad');
+  for (const name of ['', '  ', 'x\0', 'new\nname', 'a'.repeat(4100), 12]) {
+    assert.equal((await renameCall(service, name)).value, undefined);
+  }
+  assert.equal(called, 0);
+  assert.deepEqual((await renameCall(service, 'ok')).value, { phase: 'reject', message: 'No se puede cambiar el nombre.' });
+  assert.equal(called, 1);
+  assert.deepEqual(calls, []);
+});
+
+test('a changed secondary document invalidates the proposed rename even with the same source version', async t => {
+  const { api, calls, service, documents } = bridge(t);
+  api.registerRenameProvider('*', {
+    prepareRename() { return range; },
+    async provideRenameEdits(doc, p, newName) {
+      const changes = new WorkspaceEdit();
+      changes.replace(other, range, newName);
+      return changes;
+    },
+  });
+  assert.equal((await renameCall(service)).value.placeholder, 'bad');
+  const { ticket } = await renameCall(service, 'x');
+  documents.change(other, { version: 2, content: 'different' });
+  assert.equal(await service.invoke(7, ticket), false);
+  assert.equal(calls.length, 0);
+});
+
+test('rename cancellation propagates while the provider is preparing the location', async t => {
+  const { api, service } = bridge(t);
+  let token;
+  api.registerRenameProvider('*', {
+    prepareRename(doc, at, cancellation) { token = cancellation; return new Promise(() => {}); },
+    provideRenameEdits: assert.fail,
+  });
+  const pending = renameCall(service);
+  service.cancel(7, 20);
+  assert.equal((await pending).value, undefined);
+  assert.equal(token.isCancellationRequested, true);
+});

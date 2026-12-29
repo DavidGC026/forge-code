@@ -76,7 +76,7 @@ export default function ExtensionNotifications() {
           >
             <div className="flex items-start gap-2 px-3 pt-2.5">
               <Icon size={14} className={`${tint} mt-0.5 flex-shrink-0`} />
-              <p className="flex-1 text-[12px] leading-snug text-forge-text-strong break-words">
+              <p className="flex-1 text-[12px] leading-snug text-forge-text-strong break-words whitespace-pre-wrap min-w-0 max-h-[40vh] overflow-auto">
                 {message.message}
               </p>
               <button

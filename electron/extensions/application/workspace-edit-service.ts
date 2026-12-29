@@ -17,6 +17,8 @@
  * step, so the user can take it back in one go); closed files are written to
  * disk through the same filesystem port as everything else.
  */
+import { createHash } from 'node:crypto';
+import type { RenameSource } from '../domain/providers';
 import { applyTextEdits, isTextEditPayload } from '../domain/text-edits';
 import type { TextEditPayload } from '../domain/text-edits';
 import { RpcError } from '../domain/rpc-protocol';
@@ -27,6 +29,7 @@ export interface WorkspaceEditFile {
   /** Version the extension computed against; `null` means "do not check",
    *  which VS Code allows for files that were not open. */
   version: number | null;
+  expectedHash?: string;
   edits: TextEditPayload[];
 }
 
@@ -50,6 +53,8 @@ export interface WorkspaceEditServiceOptions {
   /** Applies edits to an open buffer, in one undo step. Resolves false when
    *  the renderer could not do it. */
   applyInRenderer: (uri: string, edits: TextEditPayload[], expected: string) => Promise<boolean>;
+  reviewRename?: (owner: string, files: WorkspaceEditFile[]) => Promise<boolean>;
+  registeredRename?: (owner: string, id: number) => boolean;
   log?: (message: string) => void;
 }
 
@@ -58,10 +63,17 @@ export class WorkspaceEditService {
 
   async apply(payload: unknown, extensionId: string): Promise<WorkspaceEditResult> {
     const generation = this.options.generation?.();
-    const valid = () => generation !== null && generation === this.options.generation?.();
+    const rename = (payload as { rename?: RenameSource } | null)?.rename;
+    const valid = () => generation !== null && generation === this.options.generation?.() &&
+      (!rename || this.options.registeredRename?.(extensionId, rename.provider) === true);
+    const origin = () => !rename || (Number.isSafeInteger(rename.version) &&
+      this.options.mirror.get(rename.uri)?.version === rename.version);
     const files = parseWorkspaceEdit(payload);
     if (files === null) {
       throw new RpcError('INVALID_PAYLOAD', 'La edición no tiene una forma válida.');
+    }
+    if (rename && (!valid() || !origin() || files.length > 256)) {
+      return { applied: false, files: [], reason: 'La propuesta de cambio de nombre caducó.' };
     }
     if (files.length === 0) return { applied: true, files: [] };
 
@@ -75,20 +87,24 @@ export class WorkspaceEditService {
       if (!valid()) return { applied: false, files: [], reason: 'La generación finalizó.' };
 
       const mirrored = this.options.mirror.get(file.uri);
-      if (mirrored && file.version !== null && file.version !== mirrored.version) {
+      if ((file.version !== null || rename) && file.version !== (mirrored?.version ?? null)) {
         // The user typed while the extension was thinking. Refusing is the
         // point of carrying versions at all.
         return {
           applied: false,
           files: [],
           reason: `"${file.uri}" cambió mientras se preparaba la edición `
-            + `(versión ${mirrored.version}, se esperaba ${file.version}).`,
+            + `(versión ${mirrored?.version ?? 'cerrado'}, se esperaba ${file.version}).`,
         };
       }
 
       const content = mirrored
         ? mirrored.content
         : await this.options.readFile(file.uri, extensionId);
+
+      if (file.expectedHash && (mirrored || createHash('sha256').update(content).digest('hex') !== file.expectedHash)) {
+        return { applied: false, files: [], reason: 'El archivo cambió desde que la extensión lo leyó.' };
+      }
 
       // Resolved now, against the same content that will be edited, so a
       // failure here costs nothing.
@@ -104,6 +120,21 @@ export class WorkspaceEditService {
         edits: file.edits,
       });
     }
+
+    if (rename && files.some(f => f.uri !== rename.uri)) {
+      if (!await this.options.reviewRename?.(extensionId, files)) {
+        return { applied: false, files: [], reason: 'Cambio de nombre cancelado.' };
+      }
+      // A prompt can remain open while the editor or a build changes the
+      // workspace. Preflight the saved contents again before the first edit.
+      for (const plan of plans) {
+        if (!valid() || !origin() || (plan.version === undefined &&
+            await this.options.readFile(plan.uri, extensionId) !== plan.expected)) {
+          return { applied: false, files: [], reason: 'Cambió un archivo mientras se revisaba la propuesta.' };
+        }
+      }
+    }
+    if (!origin()) return { applied: false, files: [], reason: 'Cambió el documento de origen.' };
 
     for (const plan of plans) {
       const latest = this.options.mirror.get(plan.uri);
@@ -155,12 +186,17 @@ export function parseWorkspaceEdit(value: unknown): WorkspaceEditFile[] | null {
   if (!Array.isArray(files)) return null;
 
   const parsed: WorkspaceEditFile[] = [];
+  const seen = new Set<string>();
   for (const entry of files) {
     if (entry === null || typeof entry !== 'object') return null;
     const file = entry as Record<string, unknown>;
-    if (typeof file.uri !== 'string' || !file.uri) return null;
+    if (typeof file.uri !== 'string' || !file.uri || seen.has(file.uri) || /[\0\r\n]/.test(file.uri)) return null;
+    seen.add(file.uri);
     if (!Array.isArray(file.edits) || !file.edits.every(isTextEditPayload)) return null;
+    if (file.expectedHash !== undefined &&
+        (typeof file.expectedHash !== 'string' || !/^[0-9a-f]{64}$/.test(file.expectedHash))) return null;
     parsed.push({
+      ...(file.expectedHash !== undefined && { expectedHash: file.expectedHash }),
       uri: file.uri,
       version: typeof file.version === 'number' ? file.version : null,
       edits: file.edits,

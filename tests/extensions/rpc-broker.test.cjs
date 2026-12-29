@@ -454,3 +454,25 @@ test('only an interactive request can extend its own command and the extra time 
   assert.equal(h.broker.pendingCount, 0);
   assert.equal(h.timers.pendingTimers(), 0);
 });
+
+test('a rename review extends only the language action that requested it', async () => {
+  const h = createBroker({ onRequest: async () => 'accepted' });
+  const invoke = () => h.broker.request('languages.invoke', {}, { extensionId: 'a.test' });
+  const running = invoke();
+  const other = assert.rejects(invoke(), { code: 'TIMEOUT' });
+  const idle = assert.rejects(invoke(), { code: 'TIMEOUT' });
+  const [first] = h.pipe.sent;
+  const edit = (id, owner, rename) => h.pipe.deliver({
+    v: 1, gen: 1, id: id + 100, parentId: id, extensionId: owner, kind: 'request',
+    method: 'workspace.applyEdit', payload: { rename },
+  });
+  edit(1, 'a.test', { provider: 7 });
+  edit(2, 'b.test', { provider: 7 });
+  edit(3, 'a.test', undefined);
+  await h.timers.advance(6_000);
+  await Promise.all([other, idle]);
+  assert.equal(h.broker.pendingCount, 1);
+  h.pipe.deliver(responseTo(first, true));
+  assert.equal(await running, true);
+  assert.equal(h.timers.pendingTimers(), 0);
+});

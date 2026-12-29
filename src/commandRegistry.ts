@@ -297,10 +297,10 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
         keywords: ['borrar línea'],
         action: wrap(monaco('editor.action.deleteLines')),
       }),
-      withCategory('Rename Symbol', 'Editor', {
+      withCategory('Renombrar símbolo', 'Editor', {
         id: 'editor-rename-symbol',
         shortcut: 'F2',
-        keywords: ['renombrar símbolo', 'refactor'],
+        keywords: ['rename symbol', 'refactor'],
         action: wrap(monaco('editor.action.rename')),
       }),
       withCategory('Change All Occurrences', 'Editor', {

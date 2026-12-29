@@ -128,7 +128,7 @@ test('the renderer applies edits the same way main computed them', () => {
 
 // ── Service ─────────────────────────────────────────────────────────────
 
-function createService({ open = {}, disk = {}, rendererFails = false, refuse = [] } = {}) {
+function createService({ open = {}, disk = {}, rendererFails = false, refuse = [], options = {} } = {}) {
   const mirror = new DocumentMirror({});
   for (const [uri, document] of Object.entries(open)) {
     mirror.apply({
@@ -163,6 +163,7 @@ function createService({ open = {}, disk = {}, rendererFails = false, refuse = [
       rendererEdits.push({ uri, edits });
       return !rendererFails;
     },
+    ...options,
   });
 
   return { service, mirror, files, written, rendererEdits };
@@ -376,4 +377,85 @@ test('a change while validating a second file cancels the whole plan before any 
   ] }, 'acme.demo');
   assert.equal(result.applied, false);
   assert.deepEqual(result.files, []);
+});
+
+function projectRename(review) {
+  let active = true;
+  const setup = createService({
+    open: { '/w/origen': { content: 'original', version: 3 } }, disk: { '/w/ref': 'original' },
+    options: {
+      registeredRename: (owner, id) => active && owner === 'a' && id === 7,
+      reviewRename: async (owner, files) => {
+        assert.equal(owner, 'a');
+        assert.equal(files.length, 2);
+        return review(setup, () => { active = false; });
+      },
+    },
+  });
+  const request = {
+    rename: { uri: '/w/origen', version: 3, provider: 7 },
+    files: [
+      { uri: '/w/origen', version: 3, edits: [edit(0, 0, 0, 8, 'nuevo')] },
+      { uri: '/w/ref', version: null, edits: [edit(0, 0, 0, 8, 'nuevo')] },
+    ],
+  };
+  return { ...setup, request };
+}
+
+test('a multi-file rename waits for approval and checks all revisions again before the first write', async () => {
+  for (const review of [
+    () => false,
+    state => { state.files['/w/ref'] = 'external'; return true; },
+    state => { state.mirror.apply({ kind: 'change', uri: '/w/origen', version: 4, content: 'typed' }); return true; },
+    state => { state.mirror.apply({ kind: 'close', uri: '/w/origen' }); return true; },
+    (_, disable) => { disable(); return true; },
+  ]) {
+    const s = projectRename(review);
+    const result = await s.service.apply(s.request, 'a');
+    assert.equal(result.applied, false);
+    assert.deepEqual(s.written, []);
+    assert.deepEqual(s.rendererEdits, []);
+  }
+});
+
+test('a local rename skips review and an approved project rename edits the open buffer and the closed file', async () => {
+  const local = projectRename(assert.fail);
+  local.request.files.pop();
+  assert.equal((await local.service.apply(local.request, 'a')).applied, true);
+  const s = projectRename(() => true);
+  assert.equal((await s.service.apply(s.request, 'a')).applied, true);
+  assert.equal(s.files['/w/ref'], 'nuevo');
+  assert.equal(s.rendererEdits.length, 1);
+});
+
+test('a versioned document closed during refactoring cannot become an unchecked disk write', async () => {
+  const s = createService({ disk: { '/w/ref': 'original' } });
+  const entry = { uri: '/w/ref', version: 5, edits: [edit(0, 0, 0, 8, 'new')] };
+  assert.equal((await s.service.apply({ files: [entry] }, 'a')).applied, false);
+  await assert.rejects(s.service.apply({ files: [entry, entry] }, 'a'), { code: 'INVALID_PAYLOAD' });
+  assert.equal(s.files['/w/ref'], 'original');
+});
+
+test('a disk-only TextDocument checks the content read by its extension and updates only after actual writes', async () => {
+  const { submitEdit } = require('../../dist-electron/extension-host/submit-edit.js');
+  const { DocumentRegistry } = require('../../dist-electron/extension-host/document-registry.js');
+  const uri = '/w/closed.txt';
+  const docs = new DocumentRegistry();
+  const doc = docs.adopt({ uri, languageId: 'plaintext', content: 'before', version: 1, isDirty: false });
+  const state = createService({ disk: { [uri]: 'editor' } });
+  const request = (_, payload, owner) => state.service.apply(payload, owner);
+  const change = { files: [{ uri, version: null, edits: [edit(0, 0, 0, 6, 'after')] }] };
+  const saved = [];
+  docs.onDidSaveTextDocument(d => saved.push(d.getText()));
+  assert.equal((await submitEdit(docs, 'owner', change, request)).applied, false);
+  assert.equal(state.files[uri], 'editor');
+  assert.equal(doc.getText(), 'before');
+  state.files[uri] = 'before';
+  assert.equal((await submitEdit(docs, 'owner', change, request)).applied, true);
+  assert.equal(state.files[uri], 'after');
+  assert.equal(doc.getText(), 'after');
+  assert.equal(doc.version, 2);
+  assert.equal(docs.openVersion(uri), null);
+  assert.deepEqual(saved, ['after']);
+  docs.dispose();
 });

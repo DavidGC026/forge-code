@@ -49,7 +49,7 @@ El motor declarativo cerró en el Milestone 2.
 | Extension `browser` | `metadata` | No existe Web Extension Host |
 | Activation events | `partial` | `*`, `onStartupFinished`, `onCommand`, `onLanguage` y `workspaceContains`. Los comandos y lenguajes contribuidos por extensiones con `main` permiten activación implícita. Forge reevalúa el arranque después de cambiar la instalación o la carpeta |
 | Text editors | `partial` | `activeTextEditor`, `visibleTextEditors`, selección (multi-cursor incluido) y sus eventos, `showTextDocument` con `preserveFocus` y `editor.edit()` |
-| Ediciones | `partial` | `WorkspaceEdit`/`TextEdit`/`applyEdit` con verificación de versión y todo-o-nada; abierto en un undo, cerrado en disco. Las operaciones de archivo del `WorkspaceEdit` (create/delete/rename) remiten a `workspace.fs` |
+| Ediciones | `partial` | `WorkspaceEdit`/`TextEdit`/`applyEdit` con validación previa del conjunto. Los cambios en el editor activo se pueden deshacer y los archivos cerrados se guardan en disco. Un error de escritura puede dejar cambios parciales. Las operaciones de archivo del `WorkspaceEdit` (create/delete/rename) remiten a `workspace.fs` |
 | Colecciones de diagnósticos | `partial` | `DiagnosticCollection`, `getDiagnostics` y cambios de colección. Marcas en Monaco y Problemas junto al LSP nativo, con validación de versión y limpieza al deshabilitar |
 | Formato | `partial` | Documento, selección y caracteres disparadores. **Formato al escribir** es opcional. Las respuestas caducan al cambiar la revisión |
 | Sugerencias y ayuda | `partial` | Completado con snippets, hover y firmas. Selectores por lenguaje, esquema y patrón. Sin resolución diferida de sugerencias ni comandos incrustados |
@@ -62,6 +62,7 @@ El motor declarativo cerró en el Milestone 2.
 | VS Code API | `partial` | Facade por extensión con primitivas (`Disposable`, `EventEmitter`, `Uri`, cancelación), enums, `commands`, `window.show*Message`, `workspace.getConfiguration`, `workspace.isTrusted` y `ExtensionContext`; el resto lanza `UnsupportedApiError` y se reporta para el análisis de compatibilidad |
 | Acciones y CodeLens | `partial` | Acciones rápidas con resolución diferida, ediciones, comandos y validación por revisión. CodeLens admite resolución y actualización por evento |
 | Navegación | `partial` | Definiciones, declaraciones, implementaciones, tipos y referencias con autorización del destino. Símbolos de documento, resaltado, plegado y selección. Sin búsqueda global de símbolos |
+| Renombrar símbolo | `partial` | `prepareRename` y `provideRenameEdits` desde F2, paleta y menú. Revisión entre archivos y un paso de deshacer en el editor activo. Sin renombrado físico de archivos |
 | Servidores de lenguaje | `partial` | El cliente de ESLint ejecuta su propio servidor. [Resultados en Linux](./extensions-public-corpus.md). El LSP integrado funciona en paralelo |
 | DAP/tasks/testing | `unsupported` | Falta exponer estas API a las extensiones |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |

@@ -763,7 +763,14 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
       return showExtensionMessage(envelope.payload, envelope.extensionId ?? null);
     }
     if (envelope.method === 'workspace.applyEdit') {
-      return workspaceEditService.apply(envelope.payload, envelope.extensionId ?? '');
+      const owner = envelope.extensionId ?? '';
+      const result = await workspaceEditService.apply(envelope.payload, owner);
+      if ((envelope.payload as { rename?: unknown })?.rename && !result.applied &&
+          result.reason !== 'Cambio de nombre cancelado.') {
+        const extra = result.files.length ? '\nYa se modificaron ' + result.files.length + ' archivos.' : '';
+        void showExtensionMessage({ severity: 'warn', message: (result.reason || 'Falló la edición.') + extra }, owner);
+      }
+      return result;
     }
     if (envelope.method === 'editors.show') {
       const body = envelope.payload as { uri?: unknown; preserveFocus?: unknown } | null;
@@ -1010,6 +1017,17 @@ async function readFileForExtension(uri: string, extensionId: string): Promise<s
 // versions, overlaps— before a single character is written.
 const workspaceEditService = new WorkspaceEditService({
   mirror: documentMirror,
+  registeredRename: (owner, id) => languageBridge.service.registered(owner, id, 'rename'),
+  reviewRename: async (owner, files) => {
+    const count = files.reduce((sum, file) => sum + file.edits.length, 0);
+    const list = files.map(file => file.uri + ' (' + file.edits.length + ')').join('\n');
+    const result = await showExtensionMessage({
+      severity: 'warn', items: ['Cancelar', 'Aplicar cambios'],
+      message: 'Renombrar símbolo · ' + count + ' cambios\n' + list +
+        '\nLos archivos cerrados se escribirán en disco.',
+    }, owner);
+    return result.selected === 'Aplicar cambios';
+  },
   generation: () => hostSession.current ? extensionHost.state.generation : null,
   authorise: async (uri, extensionId) => {
     // The same policy as `workspace.fs`, and for the same reason: editing

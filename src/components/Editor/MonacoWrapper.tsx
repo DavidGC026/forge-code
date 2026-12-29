@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Editor, { type OnMount, type BeforeMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
 import { useStore } from '../../store';
+import { renames } from '../../extensions/language/rename';
 import { lspClient, getLspLanguageId, pathToFileUri } from '../../lsp/client';
 import { documentSyncService, attachMonaco as attachExtensionMonaco, isThemeAvailable } from '../../extensions/registry';
 import { runEditorAIAction, type EditorAIActionKind } from '../../ai/quickActions';
@@ -86,6 +87,7 @@ export default function MonacoWrapper() {
 
   const handleMount: OnMount = useCallback((editor) => {
     editorRef.current = editor;
+    renames.attach(editor);
     if (activeTabRef.current) setMounted({ editor, file: activeTabRef.current.path });
     editor.onDidDispose(() => {
       if (editorRef.current !== editor) return;
@@ -102,7 +104,9 @@ export default function MonacoWrapper() {
 
     useStore.getState().registerRunEditorAction(async (actionId: string) => {
       editor.focus();
-      const action = editor.getAction(actionId);
+      const action = actionId === 'editor.action.rename'
+        ? editor.getAction('forge.action.rename') ?? editor.getAction(actionId)
+        : editor.getAction(actionId);
       if (action) await action.run();
       else if (['editor.action.revealDefinition', 'editor.action.goToReferences', 'editor.action.revealDeclaration',
         'editor.action.goToImplementation', 'editor.action.goToTypeDefinition'].includes(actionId)) {

@@ -183,7 +183,8 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
     method: string,
     payload: unknown,
     extensionId?: string,
-    timeoutMs = method === 'window.ui' || method === 'window.showMessage' ? UI_TIMEOUT + 5_000 : 60_000,
+    timeoutMs = method === 'window.ui' || method === 'window.showMessage' ||
+      (method === 'workspace.applyEdit' && (payload as { rename?: unknown })?.rename) ? UI_TIMEOUT + 5_000 : 60_000,
   ): Promise<unknown> => new Promise((resolve, reject) => {
     if (!options.notify) {
       reject(new RpcError('HOST_UNAVAILABLE', 'El host no tiene canal hacia main.'));
@@ -206,7 +207,8 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
       gen: generation,
       id,
       kind: 'request',
-      ...((method === 'window.ui' || method === 'window.showMessage') && parent.getStore()
+      ...((method === 'window.ui' || method === 'window.showMessage' ||
+        (method === 'workspace.applyEdit' && (payload as { rename?: unknown })?.rename)) && parent.getStore()
         ? { parentId: parent.getStore() } : {}),
       method,
       payload,
@@ -391,7 +393,8 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
         }
         case 'languages.invoke': {
           const { handle, id } = message.payload as { handle: number; id: number };
-          const result = await requireRuntime().providers.actions.invoke(message.extensionId ?? '', handle, id);
+          const result = await parent.run(message.id, () =>
+            requireRuntime().providers.actions.invoke(message.extensionId ?? '', handle, id));
           return reply(message, 'response', result);
         }
         case 'languages.cancel': {

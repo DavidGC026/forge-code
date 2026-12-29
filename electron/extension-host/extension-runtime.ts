@@ -32,6 +32,7 @@ import type { ExtensionContext, MementoStore } from './extension-context';
 import { createVscodeApi } from './vscode-api/facade';
 import { createWorkspaceApi } from './vscode-api/workspace';
 import { asExtension, currentExtension } from './owner';
+import { submitEdit } from './submit-edit';
 import { LanguageProviders } from './language-providers';
 import { HostDiagnostics } from './vscode-api/diagnostics';
 import { HostWindowUi } from './vscode-api/window-ui';
@@ -148,7 +149,7 @@ export class ExtensionRuntime {
       diagnostics: uri => this.diagnostics.forUri(uri),
       apply: async (owner, payload) => {
         if (!options.request || !this.loaded.get(owner)?.context) return false;
-        const result = await options.request('workspace.applyEdit', payload, owner) as { applied?: boolean } | null;
+        const result = await submitEdit(this.documents, owner, payload, options.request);
         return result?.applied === true;
       },
       send: async (owner, change) => {
@@ -167,9 +168,8 @@ export class ExtensionRuntime {
       applyEdit: async (edit) => {
         const owner = currentExtension();
         if (!options.request || !owner || !this.loaded.get(owner)?.context) return false;
-        const payload = edit.serialize((uri) => this.documents.get(uri)?.version ?? null);
-        const answer = await options.request('workspace.applyEdit', payload, owner) as
-          { applied?: unknown } | null;
+        const payload = edit.serialize((uri) => this.documents.openVersion(uri));
+        const answer = await submitEdit(this.documents, owner, payload, options.request);
         return answer?.applied === true;
       },
     });

@@ -9,6 +9,25 @@ module.exports = context => {
     new Range(1, 2, 1, 9));
   const local = doc => new Location(doc.uri, occurrences(doc)[0]);
   context.subscriptions.push(
+    languages.registerRenameProvider(selector, {
+      prepareRename(doc, position) {
+        const range = occurrences(doc).find(match => match.contains(position));
+        if (!range) throw new Error('Elige la palabra destino.');
+        return { range, placeholder: doc.getText(range) };
+      },
+      async provideRenameEdits(doc, position, name, token) {
+        if (!/^\w+$/.test(name)) throw new Error('Usa un identificador sin espacios.');
+        const edit = new vscode.WorkspaceEdit();
+        for (const range of occurrences(doc)) edit.replace(doc.uri, range, name);
+        if (doc.getText().includes('proyecto')) {
+          const target = definition();
+          const text = Buffer.from(await workspace.fs.readFile(target.uri)).toString();
+          if (token.isCancellationRequested || text.split('\n')[1] !== '  destino') return;
+          edit.replace(target.uri, target.range, name);
+        }
+        return edit;
+      },
+    }),
     languages.registerDefinitionProvider(selector, { provideDefinition: definition }),
     languages.registerDeclarationProvider(selector, { provideDeclaration: local }),
     languages.registerImplementationProvider(selector, { provideImplementation: doc => {

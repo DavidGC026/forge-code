@@ -82,10 +82,13 @@ export class ProviderBinding {
           this.references.get(key)?.ranges.push(selection ?? range);
         }
       }
-      if (result.kind === 'actions' || result.kind === 'lenses') {
-        for (const { handle } of result.value) {
+      const actions = result.kind === 'rename' && result.value.phase === 'edit' ? [result.value]
+        : result.kind === 'actions' || result.kind === 'lenses' ? result.value : [];
+      if (actions.length) {
+        for (const { handle } of actions) {
           if (this.commands.size >= 1024) this.commands.delete(this.commands.keys().next().value!);
           this.commands.set(handle, async () => {
+            if (kind === 'rename') this.commands.delete(handle);
             if (!this.active || model.isDisposed() || model.getVersionId() !== localVersion) return false;
             return this.api.invoke({ key: this.entry.key, uri, version, handle });
           });

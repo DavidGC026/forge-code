@@ -1,4 +1,4 @@
-import type { HostProviderQuery, ProviderOutput, ProviderOutputs } from '../extensions/domain/providers';
+import type { HostProviderQuery, ProviderOutput, ProviderOutputs, RenameSource } from '../extensions/domain/providers';
 import { asExtension } from './owner';
 import { CancellationTokenSource, Range, type CancellationToken } from './vscode-api/primitives';
 import { CodeActionKind, type CodeAction, type CodeLens, type Command } from './vscode-api/action-types';
@@ -10,13 +10,14 @@ import type { WorkspaceEdit } from './vscode-api/workspace-edit';
 
 export interface ActionPorts {
   execute?(command: string, args: unknown[], owner: string): Promise<unknown>;
-  apply?(owner: string, payload: ReturnType<WorkspaceEdit['serialize']>): Promise<boolean>;
+  apply?(owner: string, payload: ReturnType<WorkspaceEdit['serialize']> & { rename?: RenameSource }): Promise<boolean>;
   diagnostics?(uri: string): Diagnostic[];
 }
 type Source = Record<string, unknown>;
 type Call = {
   id: number; owner: string; document: TextDocument; version: number;
   invoke: (token: CancellationToken) => Promise<boolean>;
+  rename?: boolean;
   source?: CancellationTokenSource;
 };
 const name = (value: unknown) => typeof value === 'string' ? value.slice(0, 1024) : undefined;
@@ -47,6 +48,26 @@ export class HostActions {
     return handle;
   }
 
+  rename(owner: string, query: HostProviderQuery, document: TextDocument, edit: WorkspaceEdit,
+    versions: Map<string, number | null>) {
+    const payload = edit.serialize(uri => versions.get(uri) ?? null);
+    if (!payload.files.length || payload.files.length > 256 ||
+        payload.files.some(f => !f.edits.length) || JSON.stringify(payload).length > 4 * 1024 * 1024) return;
+    const { version, id, uri } = query;
+    // Snapshot the edits themselves before issuing the one-use ticket. A
+    // provider can keep mutating its WorkspaceEdit while the UI is open.
+    this.release(call => call.id === id && call.document === document && !!call.rename);
+    const handle = this.keep({ id, owner, document, version, rename: true, invoke: async token => {
+      this.calls.delete(handle);
+      for (const file of payload.files) {
+        if (this.docs.openVersion(file.uri) !== file.version) return false;
+      }
+      if (token.isCancellationRequested || !this.ports.apply) return false;
+      return this.ports.apply(owner, { ...payload, rename: { uri, version, provider: id } });
+    } });
+    return { handle, files: payload.files.length, edits: payload.files.reduce((sum, f) => sum + f.edits.length, 0) };
+  }
+
   private async execute(owner: string, command: Command) {
     if (!this.ports.execute || typeof command.command !== 'string') return false;
     await this.ports.execute(command.command, command.arguments ?? [], owner);
@@ -54,7 +75,7 @@ export class HostActions {
   }
 
   async collect(kind: 'actions' | 'lenses', owner: string, provider: Source, doc: TextDocument,
-    query: HostProviderQuery, raw: unknown, token: CancellationToken, versions: Map<string, number>): Promise<ProviderOutput | null> {
+    query: HostProviderQuery, raw: unknown, token: CancellationToken, versions: Map<string, number | null>): Promise<ProviderOutput | null> {
     if (!Array.isArray(raw)) return null;
     const call = { id: query.id, owner, document: doc, version: query.version };
     if (kind === 'lenses') {
@@ -92,7 +113,7 @@ export class HostActions {
         if (current.edit) {
           const payload = current.edit.serialize(uri => versions.get(uri) ?? null);
           for (const file of payload.files) {
-            if ((this.docs.get(file.uri)?.version ?? null) !== file.version) return false;
+            if (this.docs.openVersion(file.uri) !== file.version) return false;
           }
           if (!await this.ports.apply?.(owner, payload)) return false;
         }

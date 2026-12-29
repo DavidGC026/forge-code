@@ -39,6 +39,10 @@ export class LanguageService {
   snapshot(): ProviderSnapshot {
     return { revision: this.revision, providers: [...this.registrations.values()] };
   }
+  registered(owner: string, id: number, kind: RegisteredProvider['kind']) {
+    return [...this.registrations.values()].some(p => p.owner === owner && p.id === id && p.kind === kind);
+  }
+
   private changed() { this.revision++; this.ports.changed(); }
 
   update(owner: string, change: ProviderChange) {
@@ -122,6 +126,7 @@ export class LanguageService {
     const entry = this.actions.get(query?.handle);
     if (!entry || entry.sender !== sender || query.key !== entry.provider.key ||
         query.version !== entry.version || query.uri !== entry.uri || this.ports.version(entry.uri) !== entry.version) return false;
+    if (entry.provider.kind === 'rename') this.actions.delete(query.handle);
     try {
       return await this.ports.invoke?.(entry.provider.owner, entry.provider.id, query.handle) === true;
     } catch { return false; }
@@ -147,8 +152,12 @@ export class LanguageService {
         const filtered = await this.filterLocations(output.value as Target[], entry, version, current);
         return current() ? { kind: output.kind as LocationKind, value: filtered } : null;
       }
-      if (output?.kind === 'actions' || output?.kind === 'lenses') {
-        for (const item of output.value) {
+      if (output?.kind === 'rename' && output.value.phase !== 'reject' &&
+          (input.newName === undefined) !== (output.value.phase === 'location')) return null;
+      const actions = output?.kind === 'rename' && output.value.phase === 'edit' ? [output.value]
+        : output?.kind === 'actions' || output?.kind === 'lenses' ? output.value : [];
+      if (actions.length) {
+        for (const item of actions) {
           if (this.actions.size >= 2048) this.actions.delete(this.actions.keys().next().value!);
           this.actions.set(item.handle, { ...entry, version });
         }

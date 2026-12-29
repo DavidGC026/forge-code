@@ -1,3 +1,4 @@
+import { renameRequest } from './rename-provider';
 import { HostActions, type ActionPorts } from './host-actions';
 import { asExtension } from './owner';
 import { CancellationTokenSource, Disposable, Position, Range } from './vscode-api/primitives';
@@ -31,7 +32,7 @@ const methods: Record<ProviderKind, string> = {
   format: 'provideDocumentFormattingEdits', rangeFormat: 'provideDocumentRangeFormattingEdits',
   typeFormat: 'provideOnTypeFormattingEdits', hover: 'provideHover',
   completion: 'provideCompletionItems', signature: 'provideSignatureHelp',
-  actions: 'provideCodeActions', lenses: 'provideCodeLenses',
+  rename: 'provideRenameEdits', actions: 'provideCodeActions', lenses: 'provideCodeLenses',
   definition: 'provideDefinition', declaration: 'provideDeclaration', implementation: 'provideImplementation',
   typeDefinition: 'provideTypeDefinition', references: 'provideReferences', symbols: 'provideDocumentSymbols',
   highlights: 'provideDocumentHighlights', folding: 'provideFoldingRanges', selections: 'provideSelectionRanges',
@@ -52,6 +53,7 @@ function argumentsFor(kind: ProviderKind, doc: TextDocument, input: ProviderInpu
     case 'references': return [doc, position, { includeDeclaration: !!input.includeDeclaration }, token];
     case 'folding': return [doc, {}, token];
     case 'selections': return [doc, input.positions?.map(p => new Position(p.line, p.character)), token];
+    case 'rename': throw new Error('Renombrar requiere validar la ubicación.');
     case 'actions': throw new Error('Las acciones requieren diagnósticos.');
     case 'format': return [doc, options, token];
     case 'rangeFormat': return [doc, range && new Range(range.startLine, range.startCharacter,
@@ -93,6 +95,7 @@ export class LanguageProviders {
       registerDocumentFormattingEditProvider: register('format'),
       registerDocumentRangeFormattingEditProvider: register('rangeFormat'),
       registerOnTypeFormattingEditProvider: register('typeFormat'),
+      registerRenameProvider: register('rename'),
       registerDefinitionProvider: register('definition'),
       registerDeclarationProvider: register('declaration'),
       registerTypeDefinitionProvider: register('typeDefinition'),
@@ -163,9 +166,18 @@ export class LanguageProviders {
     try {
       const method = entry.provider[methods[entry.kind]] as (...args: unknown[]) => unknown;
       const { kind } = entry;
-      const versions = kind === 'actions'
-        ? new Map(this.options.documents.textDocuments.map(d => [d.fileName, d.version]))
-        : new Map<string, number>();
+      const versions = new Map<string, number | null>();
+      if (kind === 'actions' || (kind === 'rename' && input.newName !== undefined)) {
+        for (const doc of this.options.documents.textDocuments) {
+          versions.set(doc.fileName, this.options.documents.openVersion(doc.fileName));
+        }
+      }
+      if (kind === 'rename') {
+        const result = await Promise.race([cancelled, asExtension(owner, () => renameRequest(
+          entry.provider, query, document, source.token, edit => this.actions.rename(owner, query, document, edit, versions),
+        ))]);
+        return source.token.isCancellationRequested || document.isClosed || version !== document.version ? null : result;
+      }
       const span = input.range;
       const range = span && new Range(span.startLine, span.startCharacter, span.endLine, span.endCharacter);
       const args = kind === 'actions' && range

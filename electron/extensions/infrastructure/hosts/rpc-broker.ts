@@ -339,11 +339,14 @@ export class RpcBroker {
     const id = envelope.parentId;
     if (!id || !envelope.extensionId) return;
     const op = (envelope.payload as { op?: string } | null)?.op;
-    if (envelope.method !== 'window.showMessage' &&
+    const review = envelope.method === 'workspace.applyEdit' &&
+      !!(envelope.payload as { rename?: unknown } | null)?.rename;
+    if (!review && envelope.method !== 'window.showMessage' &&
       (envelope.method !== 'window.ui' || !['question', 'progress.start', 'clipboard'].includes(op ?? ''))) return;
     const entry = this.pending.get(id);
     if (!entry || entry.extensionId !== envelope.extensionId ||
-      !['commands.execute', 'lifecycle.activate'].includes(entry.method)) return;
+      (review ? entry.method !== 'languages.invoke' :
+        !['commands.execute', 'lifecycle.activate', 'languages.invoke'].includes(entry.method))) return;
     const now = this.timers.now();
     entry.interactionLimit ??= now + 600_000;
     const delay = Math.min(UI_TIMEOUT + 10_000, entry.interactionLimit - now);

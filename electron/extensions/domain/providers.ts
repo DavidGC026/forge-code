@@ -3,7 +3,7 @@ import type { Span } from './diagnostics';
 import type { TextEditPayload } from './text-edits';
 
 export const providerKinds = [
-  ...locationKinds, 'highlights', 'symbols', 'folding', 'selections',
+  ...locationKinds, 'highlights', 'symbols', 'folding', 'selections', 'rename',
   'format', 'rangeFormat', 'typeFormat', 'hover', 'completion', 'signature', 'actions', 'lenses',
 ] as const;
 export type ProviderKind = typeof providerKinds[number];
@@ -29,6 +29,7 @@ export interface ProviderSnapshot {
   providers: RegisteredProvider[];
 }
 export type ProviderInput = {
+  newName?: string;
   includeDeclaration?: boolean;
   positions?: { line: number; character: number }[];
   position?: { line: number; character: number };
@@ -55,7 +56,13 @@ export type Suggestion = {
 };
 export type ActionHandle = { handle: number; title: string; tooltip?: string };
 export type ActionQuery = { key: number; handle: number; uri: string; version: number };
+export type RenameSource = { uri: string; version: number; provider: number };
+export type RenameResult =
+  | { phase: 'location'; range: Span; placeholder: string }
+  | { phase: 'edit'; handle: number; files: number; edits: number }
+  | { phase: 'reject'; message: string };
 export type ProviderOutputs = NavigationOutputs & {
+  rename: RenameResult;
   actions: (ActionHandle & { kind?: string; preferred?: boolean; disabled?: string })[];
   lenses: (ActionHandle & { range: Span })[];
   format: TextEditPayload[];

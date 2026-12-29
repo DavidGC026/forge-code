@@ -5,6 +5,7 @@ import { navigation, type OpenTarget } from './navigation';
 import { nextTicket, ProviderBinding, type MonacoApi } from './binding';
 import { enabledProviders, formatterOwners } from './formatters';
 import { codeActions } from './actions';
+import { renames } from './rename';
 import { primary } from './primary';
 
 class MonacoProviders {
@@ -118,7 +119,7 @@ class MonacoProviders {
       if (this.applied.has(entry.key)) continue;
       const binding = new ProviderBinding(this.monaco, entry, this.api, this.docs);
       try {
-        const registration = primary(binding) ?? codeActions(binding) ?? navigation(binding, this.open);
+        const registration = primary(binding) ?? codeActions(binding) ?? renames.register(binding) ?? navigation(binding, this.open);
         if (!registration) { binding.dispose(); continue; }
         this.applied.set(entry.key, { dispose() {
           binding.dispose();

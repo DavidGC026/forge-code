@@ -1,0 +1,39 @@
+.forge-rename,
+.forge-rename-result {
+  background: #252830;
+  color: #d9dce3;
+  border: 1px solid #454954;
+  border-radius: 5px;
+  box-shadow: 0 5px 15px #0005;
+  font: 12px/1.5 system-ui, sans-serif;
+  padding: 7px 9px;
+}
+
+.forge-rename {
+  width: min(270px, 75vw);
+}
+
+.forge-rename input {
+  width: 100%;
+  padding: 3px 6px;
+  background: #191b20;
+  font: 13px/1.5 ui-monospace, monospace;
+  border-radius: 2px;
+  color: #f2f3f5;
+  outline: 1px solid #c5a572;
+}
+
+.forge-rename-hint {
+  padding-top: 5px;
+  color: #b9bec9;
+}
+
+.forge-rename-result {
+  position: absolute;
+  z-index: 10;
+  top: 10px;
+  right: 18px;
+  max-width: min(430px, 95%);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

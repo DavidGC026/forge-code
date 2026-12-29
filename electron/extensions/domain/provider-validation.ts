@@ -49,6 +49,9 @@ export function validInput(kind: ProviderKind, input: ProviderInput) {
     !!p && [p.line, p.character].every(n => Number.isSafeInteger(n) && n >= 0 && n < 0x7fffffff);
   if (position && !validPosition(position)) return false;
   if (input.includeDeclaration !== undefined && typeof input.includeDeclaration !== 'boolean') return false;
+  if (kind === 'rename') return !!position && (input.newName === undefined ||
+    (typeof input.newName === 'string' && !!input.newName.trim() && input.newName.length <= 4096 &&
+      !/[\0\r\n]/.test(input.newName)));
   if (kind === 'selections') return Array.isArray(input.positions) && input.positions.length > 0 &&
     input.positions.length <= 256 && input.positions.every(validPosition);
   if (kind === 'symbols' || kind === 'folding') return true;
@@ -68,6 +71,16 @@ export function validOutput(kind: ProviderKind, output: ProviderOutput | null) {
   if (!output || kind !== output.kind) return false;
   const validEdit = (item: unknown) => isTextEditPayload(item) && validSpan(item);
   switch (output.kind) {
+    case 'rename': {
+      const item = output.value;
+      if (!item) return false;
+      if (item.phase === 'location') return validSpan(item.range) && typeof item.placeholder === 'string'
+        && item.placeholder.length <= 4096;
+      if (item.phase === 'reject') return typeof item.message === 'string' && item.message.length <= 512;
+      return item.phase === 'edit' && Number.isSafeInteger(item.handle) && item.handle > 0
+        && Number.isSafeInteger(item.files) && item.files > 0 && item.files <= 256
+        && Number.isSafeInteger(item.edits) && item.edits >= item.files;
+    }
     case 'definition':
     case 'declaration':
     case 'typeDefinition':
