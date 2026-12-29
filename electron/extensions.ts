@@ -751,7 +751,9 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     hostSession.initializing();
     const records = activatableExtensions();
     const extensions = records.map(toHostDescriptor);
-    desktopFeatures.begin(records);
+    const renderers = safeModeService.active || !localWorkspaceDir() || getWorkspaceTrustStatus().state !== 'trusted'
+      ? [] : extensionRegistry.list().filter(entry => entry.enabled && !!entry.notebookRenderer?.length);
+    desktopFeatures.begin(records, renderers);
     treeBridge.service.begin(records, getWorkspaceTrustStatus().state === 'trusted' && !!localWorkspaceDir());
     const owners = extensions.map(d => d.id);
     extensionUiBridge.service.begin(owners);

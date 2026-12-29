@@ -19,7 +19,8 @@ module.exports = function register(vscode, events) {
         const output = text === 'error'
           ? vscode.NotebookCellOutputItem.error(new Error('Fallo de ensayo'))
           : vscode.NotebookCellOutputItem.text('Resultado de ' + text);
-        await task.replaceOutput(new vscode.NotebookCellOutput([output]));
+        const detail = vscode.NotebookCellOutputItem.json({ text, steps: 4 }, 'application/x.folio+json');
+        await task.replaceOutput(new vscode.NotebookCellOutput(text === 'error' ? [output] : [output, detail], { test: true }));
         task.end(text !== 'error', Date.now());
       }
     });

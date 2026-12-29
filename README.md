@@ -48,6 +48,8 @@ Si instalas una extensión con un serializador de cuadernos, puedes agregar,
 editar y mover celdas, consultar sus salidas y guardar con **Ctrl+S**.
 Elige un controlador compatible y pulsa **Ctrl+Enter** para ejecutar una
 celda de código. **Detener ejecución** cancela la solicitud.
+**Ver con** abre una vista interactiva de la salida si hay una extensión
+compatible.
 
 Con un depurador instalado, marca una línea con **F9**, elige una
 configuración en **Ejecutar** e inicia con **F5**. En pausa puedes
@@ -107,7 +109,7 @@ consultar símbolos TS/JS sin red y sin instalar dependencias en el proyecto.
 Las pruebas del editor están en `tests/editor/` y las de extensiones en
 `tests/extensions/`. Después de empaquetar, `pnpm test:desktop` verifica las
 [tareas, pruebas y depuración](./docs/extensions-phase7-progress.md)
-y el aislamiento de los [paneles web](./docs/extensions-phase8-progress.md)
+y los [paneles web, editores y cuadernos](./docs/extensions-phase8-progress.md)
 en una sesión gráfica de Linux. Se puede usar `xvfb-run -a pnpm test:desktop`
 cuando no haya una pantalla física.
 

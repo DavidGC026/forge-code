@@ -200,3 +200,29 @@ Se probaron éxito, error, interrupción, orden, salidas transitorias, selecció
 y disposición del controlador. El controlador de ensayo devuelve texto y
 no evalúa el contenido del archivo. La compatibilidad con un controlador
 específico, como Jupyter, requiere probar sus dependencias por separado.
+
+## M8.8 · Visualización de resultados
+
+`contributes.notebookRenderer` vincula un módulo ES con una o varias
+representaciones MIME de la salida. **Ver con** ofrece los proveedores
+compatibles e identifica al publicador. La selección es explícita. El módulo
+exporta `activate(context)` y recibe `renderOutputItem(data, element, signal)`
+en una página con origen propio, sandbox y el mismo bloqueo de navegación
+y red de los paneles. Sus recursos locales se restringen al directorio de la
+extensión. El HTML de la página es fijo y el proceso principal obtiene los
+datos del resultado seleccionado.
+
+El módulo recibe `data()`, `text()`, `json()`, `blob()` y metadatos. El estado
+del contexto vive en la vista actual. Se admite mensajería JSON mediante
+`notebooks.createRendererMessaging`, hasta 256 KiB por mensaje. Solo se
+ofrece `requiresMessaging: always` con host disponible. Una vista sin
+`main` puede funcionar por sí sola con `never` u `optional`. Quedan fuera
+los módulos que heredan de otro renderizador y los scripts de un kernel.
+
+Cada cuaderno muestra una vista interactiva a la vez. Se libera al cambiar
+de pestaña, al cerrar, al volver a ejecutar y al sustituir esa salida. Si el
+módulo no carga o falla al representar un resultado, se muestra la alternativa
+incorporada. La prueba de escritorio carga el módulo y una importación relativa,
+comprueba la comunicación en ambos sentidos y verifica la recuperación tras
+un error de dibujo. Las pruebas unitarias cubren rutas fuera de la extensión,
+mensajes de otra extensión, recorte de la vista y liberación del resultado.

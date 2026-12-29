@@ -11,6 +11,13 @@
       "displayName": "Cuaderno Folio",
       "selector": [{ "filenamePattern": "*.folio", "excludeFileNamePattern": "borrador*.folio" }]
     }],
+    "notebookRenderer": [{
+      "id": "forge.folio.result",
+      "displayName": "Detalle de Folio",
+      "entrypoint": "./output/render.mjs",
+      "mimeTypes": ["application/x.folio+json"],
+      "requiresMessaging": "always"
+    }],
     "commands": [
       { "command": "fixture.book.report", "title": "Inspeccionar cuadernos" },
       { "command": "fixture.book.open", "title": "Abrir cuaderno" },

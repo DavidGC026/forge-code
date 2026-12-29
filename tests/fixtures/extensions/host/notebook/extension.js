@@ -4,9 +4,14 @@ const { serializer } = require('./serializer');
 exports.activate = context => {
   const { workspace, window } = vscode;
   const events = [];
+  const channel = vscode.notebooks.createRendererMessaging('forge.folio.result');
   const command = (name, handler) => vscode.commands.registerCommand('fixture.book.' + name, handler);
   context.subscriptions.push(
     require('./controller')(vscode, events),
+    channel.onDidReceiveMessage(async ({ editor, message }) => {
+      events.push(message);
+      if (message.kind === 'ready') await channel.postMessage({ answer: editor.notebook.cellCount }, editor);
+    }),
     workspace.registerNotebookSerializer('forge.folio', serializer(vscode)),
     workspace.onDidOpenNotebookDocument(() => events.push('open')),
     workspace.onDidChangeNotebookDocument(() => events.push('change')),

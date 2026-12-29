@@ -140,13 +140,13 @@ export default function NotebookEditor({ tab, model }: Props) {
       {!model.online && <div role="status"  className="bg-forge-gold/10 px-4 py-2 text-xs text-forge-gold">
         El serializador está desconectado. Se conservan tus cambios mientras la pestaña siga abierta.
       </div>}
-      <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
+      <div ref={scroll} data-view-scroll className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
         <div className="mx-auto flex max-w-[980px] flex-col gap-4 pb-32">
           {!cells.length && <p className="py-10 text-center text-sm text-forge-text-dim">
             Agrega una celda de código o texto para empezar.
           </p>}
           {cells.map((cell, index) => (
-            <CellEditor key={cell.id} cell={cell} index={index} total={cells.length} selected={index === selected}
+            <CellEditor model={model} key={cell.id} cell={cell} index={index} total={cells.length} selected={index === selected}
               run={supported(cell) ? () => void run(index) : undefined}
               running={model.run?.running.includes(index)} pending={model.run?.cells.includes(index)}
               locked={locked} fontSize={fontSize} select={() => select(index)}

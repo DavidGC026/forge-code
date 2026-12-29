@@ -5,15 +5,16 @@ import type {
   BookChoice, BookEvent, BookModel, BookOpen, BookRequest, BookResult, BookUpdate, NotebookSnapshot,
 } from '../../domain/notebook-protocol';
 import { BookDocuments, decoded, type BookSession } from './documents';
+import { NotebookRenderers, type OutputOptions } from './renderers';
 import { NotebookRuns } from './execution';
 import { NotebookHistory } from './history';
 import { NotebookStorage, relativeFile, type BookAccess } from './storage';
 
 export type NotebookOwner = {
-  id: string; dir: string; notebooks?: readonly NotebookDeclaration[];
+  id: string; dir: string; main?: string | null; notebooks?: readonly NotebookDeclaration[];
   notebookRenderer?: readonly RendererDeclaration[]; activationEvents?: readonly string[];
 };
-export type NotebookOptions = BookAccess & {
+export type NotebookOptions = BookAccess & OutputOptions & {
   workspace(): string | null;
   trusted(): boolean;
   client(): number | undefined;
@@ -42,7 +43,11 @@ export class NotebookService {
   private storage: NotebookStorage;
   private documents: BookDocuments;
   private runs: NotebookRuns;
+  readonly outputs: NotebookRenderers;
   constructor(private options: NotebookOptions) {
+    this.outputs = new NotebookRenderers(options, {
+      current: book => this.current(book), changed: book => this.changed(book),
+    });
     this.runs = new NotebookRuns(options, {
       owners: () => this.owners.values(), books: () => this.books.values(),
       current: book => this.current(book), changed: book => this.changed(book),
@@ -52,7 +57,8 @@ export class NotebookService {
     this.documents = new BookDocuments(this.storage, (book, event) => this.send(book, event), book => this.changed(book));
   }
 
-  begin(records: NotebookOwner[]) {
+  begin(records: NotebookOwner[], renderers = records) {
+    this.outputs.begin(renderers);
     this.generation++;
     this.runs.reset();
     this.owners = new Map(records.map(record => [record.id, record]));
@@ -60,6 +66,7 @@ export class NotebookService {
     this.resumes.clear();
     for (const book of this.books.values()) {
       if (!book.shown) { this.books.delete(book.model.key); continue; }
+      book.model.renderers = [];
       book.model.online = false;
       book.conflict = undefined;
       book.queue = Promise.resolve();
@@ -86,6 +93,7 @@ export class NotebookService {
   }
 
   private changed(book: BookSession) {
+    this.outputs.reconcile(book);
     book.model.revision = ++this.revision;
     if (book.shown) this.options.changed(book.client);
   }
@@ -150,7 +158,7 @@ export class NotebookService {
       }
       const { content, cells, transientOutputs } = decoded(answer);
       const model: BookModel = {
-        key, file, type, owner, controllers: [], label: match.displayName, content, saved: content,
+        key, file, type, owner, controllers: [], renderers: this.outputs.providers(), label: match.displayName, content, saved: content,
         online: true, dirty: false, selected: 0, transientOutputs, revision: 0, reveal: 0,
       };
       const book = { root, client, model, revision, visible: false, shown: false, cells, dir: record.dir, queue: Promise.resolve() };
@@ -170,11 +178,20 @@ export class NotebookService {
 
   private close(book: BookSession, forget: boolean) {
     const { owner, key, file } = book.model;
+    this.outputs.dismiss(book);
     this.books.delete(key);
     if (book.model.online) this.notifyClose(owner, key);
     if (forget && book.shown) this.history.bind(book.root, owner, book.dir).change(file);
     this.changed(book);
     return success(key);
+  }
+
+  detach(client: number) {
+    for (const book of this.books.values()) {
+      if (book.client !== client || !book.model.view) continue;
+      this.outputs.dismiss(book);
+      this.changed(book);
+    }
   }
 
   disconnect(client: number, keepRoot?: string) {
@@ -205,6 +222,7 @@ export class NotebookService {
           });
           if (!active()) return;
           model.transientOutputs = decoded(answer).transientOutputs;
+          model.renderers = this.outputs.providers();
           model.online = true;
           this.runs.available(book);
           this.changed(book);
@@ -218,6 +236,7 @@ export class NotebookService {
 
   async update(owner: string, update: BookUpdate): Promise<BookResult> {
     if (!this.owners.has(owner)) return failure();
+    if (update?.action === 'post') return this.outputs.post(owner, update) ? success(0) : failure();
     if (update?.action === 'controllers')
       return this.runs.catalogChange(owner, update.entries) ? success(0) : failure();
     if (update?.action === 'open') {
@@ -249,6 +268,9 @@ export class NotebookService {
       if (model.run && ['edit', 'save', 'reload', 'controller', 'run'].includes(query.action))
         return failure('Espera a que termine la ejecución o detén el cuaderno.');
       switch (query.action) {
+        case 'render': case 'dismiss':
+          await this.outputs.request(book, query);
+          break;
         case 'controller': case 'interrupt':
           await this.runs.request(book, query);
           break;
@@ -259,6 +281,8 @@ export class NotebookService {
           await this.documents.edit(book, query.content);
           if (query.action === 'save') return this.documents.save(book, current, query.overwrite, fromHost);
           if (query.action === 'run') {
+            this.outputs.dismiss(book);
+            this.changed(book);
             await this.storage.check({ root: book.root, file: model.file, owner: model.owner }, book.revision.target);
             if (!current()) return failure();
             await this.runs.request(book, query);
@@ -275,7 +299,10 @@ export class NotebookService {
           this.changed(book);
           break;
         case 'select': await this.documents.select(book, query.index, book.visible); break;
-        case 'show': case 'hide': await this.documents.select(book, model.selected, query.action === 'show'); break;
+        case 'show': case 'hide':
+          if (query.action === 'hide' && model.view) { this.outputs.dismiss(book); this.changed(book); }
+          await this.documents.select(book, model.selected, query.action === 'show');
+          break;
         default: return failure();
       }
       return { ok: true, key: model.key, content: model.content };

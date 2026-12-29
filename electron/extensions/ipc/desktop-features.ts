@@ -149,10 +149,10 @@ export class DesktopFeatures {
     });
   }
 
-  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner & DebugOwner & WebOwner & NotebookOwner)[]) {
+  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner & DebugOwner & WebOwner & NotebookOwner)[], renderers?: NotebookOwner[]) {
     this.consent.reset();
     this.webviews.service.begin(records);
-    this.notebooks.service.begin(records);
+    this.notebooks.service.begin(records, renderers);
     this.terminals?.begin(records.map(record => record.id));
     this.debug.begin(records);
     this.tests.begin(records.map(record => record.id));

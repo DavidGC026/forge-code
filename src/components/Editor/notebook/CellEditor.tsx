@@ -1,16 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Braces, Check, ChevronRight, ChevronDown, Loader2, Play, Text, Trash2, X } from 'lucide-react';
+import type { BookModel } from '../../../../electron/extensions/domain/notebook-protocol';
 import type { BookCell } from '../../../../electron/extensions/domain/notebook-data';
 import CellOutput from './CellOutput';
 
 type Props = {
-  cell: BookCell; index: number; total: number; selected: boolean; locked: boolean; fontSize: number;
+  model: BookModel; cell: BookCell; index: number; total: number; selected: boolean; locked: boolean; fontSize: number;
   run?(): void; running?: boolean; pending?: boolean;
   select(): void; change(value: string): void; move(by: number): void; remove(): void;
 };
 export const icon = 'inline-flex h-6 min-w-6 items-center justify-center rounded text-forge-text-dim hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-forge-gold disabled:pointer-events-none disabled:opacity-30';
 
-export default function CellEditor({ cell, index, total, selected, locked, fontSize, select, change, move, remove, run, running, pending }: Props) {
+export default function CellEditor({ model, cell, index, total, selected, locked, fontSize, select, change, move, remove, run, running, pending }: Props) {
   const area = useRef<HTMLTextAreaElement>(null);
   const [fold, setFold] = useState(false);
   const code = cell.kind === 2;
@@ -93,7 +94,7 @@ export default function CellEditor({ cell, index, total, selected, locked, fontS
               field.setRangeText('  ', field.selectionStart, field.selectionEnd, 'end');
               change(field.value);
             }} />
-          {cell.outputs?.map((output, i) => <CellOutput key={i} output={output} />)}
+          {cell.outputs?.map((output, i) => <CellOutput key={i} output={output} model={model} index={i} cell={cell.id} />)}
         </>}
       </div>
     </section>

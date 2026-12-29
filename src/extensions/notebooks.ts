@@ -135,6 +135,13 @@ export function watchNotebooks() {
       else if (current.content !== old.content) schedule(current);
     }
   });
+  const shortcuts = api.onShortcut((key, action) => {
+    const state = useStore.getState();
+    const tab = state.openTabs.find(item => item.id === state.activeTabId);
+    if (tab?.notebook?.key !== key) return;
+    if (action === 'close') void state.closeTab(tab.id);
+    if (action === 'save') void state.saveFile(tab.id);
+  });
   publish = accept;
   const listener = api.onChange(accept);
   void api.snapshot().then(accept).catch(() => {});
@@ -145,5 +152,6 @@ export function watchNotebooks() {
     for (const key of timers.keys()) cancel(key);
     stop();
     listener.dispose();
+    shortcuts.dispose();
   };
 }

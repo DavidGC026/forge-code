@@ -777,6 +777,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     notebooks: {
       ...extensionFeed<import('./extensions/domain/notebook-protocol').NotebookSnapshot>('ext:notebooks'),
       choices: file => ipcRenderer.invoke('ext:notebooks:choices', file),
+      layout: query => ipcRenderer.invoke('ext:notebooks:layout', query),
+      onShortcut: callback => {
+        const listener = (_e: Electron.IpcRendererEvent, key: number, action: 'save' | 'close') => callback(key, action);
+        ipcRenderer.on('ext:notebooks:shortcut', listener);
+        return { dispose: () => ipcRenderer.removeListener('ext:notebooks:shortcut', listener) };
+      },
       open: query => ipcRenderer.invoke('ext:notebooks:open', query),
       request: query => ipcRenderer.invoke('ext:notebooks:request', query),
     },

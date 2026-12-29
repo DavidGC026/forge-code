@@ -7,6 +7,7 @@ import { fromNotebook, toNotebook } from '../notebook-codec';
 import { bookLimits, encodeBook, parseBook, persistentData, type Transient } from '../../extensions/domain/notebook-data';
 import type { BookEvent, BookResult, BookUpdate } from '../../extensions/domain/notebook-protocol';
 import { viewType } from '../../extensions/domain/webviews';
+import { RendererMessaging } from './messaging';
 import { HostControllers } from './controllers';
 import { NotebookEditors } from './editors';
 
@@ -23,11 +24,13 @@ export class HostNotebooks {
   private serializers = new Map<string, Registration>();
   private books = new Map<number, BookEntry>();
   private pending = new Map<number, CancellationTokenSource>();
+  readonly messaging: RendererMessaging;
   readonly controllers: HostControllers;
   readonly editors: NotebookEditors;
   constructor(private ports: FeaturePorts, private registry: NotebookRegistry) {
     this.controllers = new HostControllers(ports, registry, this.books);
     this.editors = new NotebookEditors(ports, book => [...this.books.values()].find(item => item.notebook === book));
+    this.messaging = new RendererMessaging(ports, this.editors, this.books);
     registry.load = async (owner, uri) => {
       if (!(uri instanceof Uri) || uri.scheme !== 'file' || uri.authority) throw new Error('Se requiere un cuaderno local.');
       const answer = await this.send(owner, { action: 'open', file: uri.fsPath });
@@ -116,6 +119,7 @@ export class HostNotebooks {
       if (query.action === 'load') return this.load(owner, query);
       const entry = this.books.get(query.key);
       if (!entry) return false;
+      if (query.action === 'renderer') return this.messaging.receive(owner, query.renderer, entry, query.message);
       if (query.action === 'controller' || query.action === 'run' || query.action === 'interrupt')
         return this.controllers.accept(owner, entry, query);
       if (entry.owner !== owner) return false;
@@ -140,6 +144,7 @@ export class HostNotebooks {
   }
 
   release(owner?: string) {
+    this.messaging.release(owner);
     this.controllers.release(owner);
     this.editors.release(owner);
     for (const [key, item] of this.serializers) if (!owner || JSON.parse(key)[0] === owner) item.dispose();

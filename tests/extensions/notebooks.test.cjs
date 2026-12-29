@@ -27,9 +27,18 @@ function setup(t, options = {}) {
   const root = path.join(parent, 'project'), file = path.join(root, 'sesión.folio');
   fs.mkdirSync(root);
   fs.writeFileSync(file, sample());
+  const surfaces = [];
   const active = [], log = [], stored = new Map(), state = { trusted: true };
   const documents = new DocumentRegistry(), registry = new NotebookRegistry(documents);
   const service = new NotebookService({
+    mount(options) {
+      const state = { options, posts: [], disposed: false };
+      surfaces.push(state);
+      return {
+        post: message => state.posts.push(JSON.parse(message)),
+        layout: bounds => { state.bounds = bounds; }, focus() {}, dispose() { state.disposed = true; },
+      };
+    },
     fs: {
       readFile: target => fs.promises.readFile(target), realpath: target => fs.promises.realpath(target),
       stat: async target => { const stat = await fs.promises.stat(target); return { type: stat.isFile() ? 1 : 2, size: stat.size }; },
@@ -64,7 +73,7 @@ function setup(t, options = {}) {
   };
   t.after(() => { host.release(); service.begin([]); fs.rmSync(parent, { recursive: true, force: true }); });
   return { parent, root, file, documents, registry, codec, registration, start, open, service, state,
-    active, log, stored, snapshot, request, edit, host };
+    surfaces, active, log, stored, snapshot, request, edit, host };
 }
 
 test('notebooks filtra los patrones, valida los módulos de salida y activa por tipo', () => {
@@ -349,4 +358,68 @@ test('no ejecuta al abrir, recargar, reiniciar, perder confianza o seleccionar o
   state.trusted = false;
   assert.equal((await request('run', { kernel: choice, content: snapshot().content })).ok, false);
   assert.equal(runs, 0);
+});
+
+test('solo la salida seleccionada y sus recursos llegan al módulo y los mensajes vuelven al editor propietario', async t => {
+  const { open, request, service, surfaces, host, registry, snapshot, root } = setup(t);
+  const id = 'forge.folio.result';
+  assert.deepEqual(record.notebookRenderer, manifest.notebookRenderer);
+  const channel = host.messaging.create(owner, id);
+  const received = [];
+  channel.onDidReceiveMessage(value => received.push(value));
+  await open();
+  await request('show');
+  const data = parseBook(snapshot().content);
+  const cell = data.cells[1];
+  cell.outputs = [{ items: [
+    { mime: 'text/plain', base64: 'WA==' },
+    { mime: 'application/x.folio+json', base64: 'e30=' },
+  ], metadata: { label: '<script>' } }];
+  await request('edit', { content: encodeBook(data) });
+  const choice = { owner, renderer: id, cell: cell.id, index: 0 };
+  assert.equal((await request('render', { ...choice, owner: 'other' })).ok, false);
+  assert.equal((await request('render', { ...choice, cell: 'other' })).ok, false);
+  assert.ok((await request('render', choice)).ok);
+  const surface = surfaces[0], { key, view } = snapshot();
+  const { options } = surface;
+  assert.ok(!options.html.includes('<script>'));
+  const source = JSON.parse(options.state());
+  assert.equal(source.data, 'e30=');
+  assert.equal(source.metadata.label, '<script>');
+  assert.equal((await options.resource(source.module)).type, 'text/javascript');
+  const file = path.join(root, 'local.js');
+  fs.writeFileSync(file, 'hello');
+  assert.equal(await options.resource('/resource' + require('node:url').pathToFileURL(file).pathname), undefined);
+  const bounds = { x: 20, y: 60, width: 400, height: 150 };
+  const query = { key, slot: view.slot, bounds };
+  assert.equal(service.outputs.layout(2, query, 600, 400), false);
+  assert.ok(service.outputs.layout(1, query, 600, 400));
+  assert.equal(surface.bounds, undefined);
+  options.message(JSON.stringify({ kind: 'ready', height: 80 }));
+  assert.deepEqual(surface.bounds, bounds);
+  options.message(JSON.stringify({ kind: 'message', message: { event: 3 } }));
+  await tick();
+  assert.equal(received.length, 1);
+  assert.equal(received[0].editor.notebook, registry.all[0]);
+  assert.ok(await channel.postMessage({ answer: 4 }, received[0].editor));
+  assert.equal(await host.messaging.create('other', id).postMessage('no'), false);
+  assert.deepEqual(surface.posts, [{ kind: 'message', message: { answer: 4 } }]);
+  cell.outputs = [];
+  await request('edit', { content: encodeBook(data) });
+  assert.equal(surface.disposed, true);
+  assert.equal(options.live(), false);
+  assert.equal(snapshot().view, undefined);
+  assert.equal(await channel.postMessage('late'), false);
+});
+
+test('renderizadores sin main respetan el requisito de mensajería y el modo seguro', async t => {
+  const { open, service, snapshot } = setup(t);
+  const [renderer] = manifest.notebookRenderer;
+  const local = { ...record, id: 'solo.visual', main: null,
+    notebookRenderer: [renderer, { ...renderer, id: 'opcional', requiresMessaging: 'optional' }] };
+  service.begin([record], [local]);
+  await open();
+  assert.deepEqual(snapshot().renderers.map(entry => entry.id), ['opcional']);
+  service.begin([]);
+  assert.deepEqual(snapshot().renderers, []);
 });
