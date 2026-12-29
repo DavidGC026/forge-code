@@ -35,6 +35,7 @@ import { monacoProviders } from './extensions/language';
 import { diagnosticMarkers } from './extensions/diagnosticMarkers';
 import { contextKeys } from './extensions/contextKeys';
 import { editorResourceContext } from './extensions/menus';
+import { acceptsExtensionKeys, bindKeyboardFocus } from './extensions/keyboardFocus';
 import { extensionKeybindingService } from './extensions/registry';
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -532,6 +533,8 @@ export default function App() {
     return unsubscribe;
   }, []);
 
+  useEffect(() => bindKeyboardFocus(extensionKeybindingService), []);
+
   // Global keyboard shortcuts.
   //
   // We normalize `e.key` to lowercase so the shortcuts keep working when Caps
@@ -629,9 +632,9 @@ export default function App() {
       }
 
       // Extension keybindings run after every native shortcut, so a VSIX
-      // can never shadow Forge's own keys. The event is consumed only when
-      // a command handler actually ran.
-      if (extensionKeybindingService.dispatch(e)) {
+      // can never shadow Forge's own keys. Chords start here unless Monaco
+      // handled them first through its native keybinding service.
+      if (acceptsExtensionKeys(e) && extensionKeybindingService.dispatch(e)) {
         e.preventDefault();
       }
     };

@@ -228,13 +228,13 @@ Completado (2026-07-18):
   vigente) y `execute` con fallos aislados. Los `contributes.commands`
   declarativos sólo traen metadata: sin Extension Host no hay handlers, y
   ejecutar uno es un no-op **bien reportado** (warning con el motivo).
-- **`KeybindingService`**: resuelve el chord de la plataforma
-  (mac/linux/win con fallback a `key`), parsea chords de un solo golpe
-  (`ctrl+shift+p`; los multi-golpe `ctrl+k ctrl+s` advierten y se omiten) y
-  despacha eventos de teclado: gana el binding registrado más reciente que
-  matchea y cuya cláusula `when` se cumple. **Sólo consume el evento si un
-  handler corrió de verdad** — un binding sin handler jamás se traga la
-  pulsación del usuario.
+- **`KeybindingService`** reconoce uno o dos pasos, incluidos
+  `Ctrl+K Ctrl+S` y sus variantes por plataforma. En la ventana general
+  un prefijo válido aparece en la barra de estado y caduca en tres segundos.
+  Escape, cambiar de foco y retirar la contribución cancelan la secuencia.
+  Se vuelve a comprobar `when` y la disponibilidad del comando. En Monaco
+  se usa su propio sistema de atajos para que conserve el resto de sus
+  combinaciones. Los atajos primarios de Forge tienen prioridad.
 - **Ownership**: los keybindings se registran vía un applier en un
   `ContributionRegistry` de *workbench* separado del de Monaco, que se
   sincroniza en cada `applyExtensions()` aunque no haya editor montado;
@@ -263,8 +263,9 @@ dispose.
   (no `code`): suficiente para chords con modificadores; combos que
   dependen de la disposición del teclado pueden variar, igual que en el
   resto de atajos de Forge.
-- Chords de un solo golpe por ahora; los multi-golpe requieren un estado de
-  "chord pendiente" con timeout que llegará con el keybinding editor.
+- Se admiten dos pulsaciones, con Ctrl, Meta, Alt o una tecla de función
+  al inicio. La prueba de escritorio de activación comprueba el prefijo,
+  Escape, el cambio de foco y la ejecución dentro y fuera de Monaco.
 - Los comandos sin handler se listan igualmente en la paleta (como hace VS
   Code): dan visibilidad de lo que la extensión ofrece y quedarán vivos en
   cuanto el Extension Host (Milestone 3) registre handlers reales.
@@ -476,7 +477,7 @@ Completado (2026-08-15):
 
 Pruebas añadidas (`tests/extensions/commands-keybindings.test.cjs`, 4 casos,
 105 en total): notación por plataforma incluidas teclas con nombre y
-funciones, chords multi-stroke sin label, emparejado comando↔atajo con
+funciones, secuencias de dos pasos, emparejado comando↔atajo con
 resolución por plataforma, bindings a comandos no declarados por la
 extensión (re-binding de un comando ajeno, que VS Code permite) y varios
 atajos para un mismo comando.

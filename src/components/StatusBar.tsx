@@ -1,9 +1,12 @@
+import { useSyncExternalStore } from 'react';
+import { extensionKeybindingService as keys } from '../extensions/registry';
 import LanguageStatus from './Extensions/LanguageStatus';
 import ExtensionStatus from './Extensions/ExtensionStatus';
 import { useStore } from '../store';
 import { AlertCircle, AlertTriangle, GitBranch, Globe, Save, TerminalSquare } from 'lucide-react';
 
 export default function StatusBar() {
+  const chord = useSyncExternalStore(keys.subscribe, keys.prefix);
   const cursorPosition = useStore((s) => s.cursorPosition);
   const openTabs = useStore((s) => s.openTabs);
   const activeTabId = useStore((s) => s.activeTabId);
@@ -30,6 +33,7 @@ export default function StatusBar() {
   return (
     <footer aria-label="Estado del editor" className="h-[22px] flex items-center justify-between border-t border-forge-border/70 bg-forge-statusbar text-forge-text-dim text-[10px] select-none overflow-hidden">
       <div className="flex items-center h-full min-w-0">
+        {chord && <span role="status" className="shrink-0 pl-2 text-forge-gold">{chord} · Esperando otra tecla · Esc para cancelar</span>}
         <button className={`${buttonClass} text-forge-gold`} title="Abrir terminal" aria-label="Abrir terminal" onClick={() => setBottomTab('terminal')}><TerminalSquare size={12} /></button>
         {workspacePath && gitIsRepo && <button onClick={() => setSidebarPanel('git')} title={`${gitChanges.length} ${gitChanges.length === 1 ? 'cambio' : 'cambios'} en Git`} className={`${buttonClass} max-w-[180px]`}><GitBranch size={11} /><span className="truncate">{gitBranch || 'HEAD'}</span>{gitChanges.length > 0 && <span className="text-forge-gold">*{gitChanges.length}</span>}</button>}
         <button onClick={() => setBottomTab('problems')} title={`${errorCount} errores, ${warningCount} advertencias`} aria-label={`Ver problemas: ${errorCount} errores y ${warningCount} advertencias`} className={buttonClass}><AlertCircle size={11} /><span>{errorCount}</span><AlertTriangle size={11} className="ml-1" /><span>{warningCount}</span></button>

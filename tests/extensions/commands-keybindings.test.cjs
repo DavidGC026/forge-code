@@ -14,6 +14,7 @@ const {
   ExtensionCommandService,
   KeybindingService,
   parseChord,
+  parseSequence,
   chordForPlatform,
   formatChord,
   summarizeCommands,
@@ -244,7 +245,7 @@ test('chord parsing: modifiers, named keys, unsupported shapes', () => {
   assert.deepEqual(parseChord('cmd+Up'), {
     ctrl: false, shift: false, alt: false, meta: true, key: 'arrowup',
   });
-  assert.equal(parseChord('ctrl+k ctrl+s'), null, 'multi-stroke chords unsupported');
+  assert.equal(parseChord('ctrl+k ctrl+s'), null, 'single stroke parser only');
   assert.equal(parseChord('ctrl+'), null);
   assert.equal(parseChord('ctrl+a+b'), null, 'two non-modifier parts');
 });
@@ -323,7 +324,7 @@ test('the most recently registered matching binding wins', () => {
 test('unsupported chords warn and register nothing', () => {
   const h = createKeybindingHarness();
   const registration = h.service.register({
-    command: 'demo.chord', key: 'ctrl+k ctrl+s', mac: null, linux: null, win: null, when: null,
+    command: 'demo.chord', key: 'ctrl+k ctrl+', mac: null, linux: null, win: null, when: null,
   });
   assert.equal(h.warnings.length, 1);
   registration.dispose(); // inert disposable must not throw
@@ -340,8 +341,8 @@ test('chords render with the platform’s own notation', () => {
   assert.equal(formatChord('alt+f12', 'linux'), 'Alt+F12');
   assert.equal(formatChord('ctrl+up', 'linux'), 'Ctrl+Up');
   assert.equal(formatChord('shift+space', 'linux'), 'Shift+Space');
-  // Multi-stroke chords have no label: the dispatcher cannot run them.
-  assert.equal(formatChord('ctrl+k ctrl+s', 'linux'), null);
+  assert.equal(formatChord('ctrl+k ctrl+s', 'linux'), 'Ctrl+K Ctrl+S');
+  assert.equal(formatChord('cmd+k cmd+s', 'mac'), '⌘K ⌘S');
 });
 
 test('summarizeCommands pairs commands with their platform shortcut', () => {
@@ -400,7 +401,7 @@ test('several bindings for one command are all reported', () => {
     'linux',
   );
 
-  assert.deepEqual(summary.keybindings.map((b) => b.label), ['Ctrl+F5', null]);
+  assert.deepEqual(summary.keybindings.map((b) => b.label), ['Ctrl+F5', 'Ctrl+K Ctrl+R']);
 });
 
 test('when equality treats unquoted identifiers as literals, including view and item IDs', () => {
@@ -435,4 +436,55 @@ test('context snapshots remove old keys and cannot shadow built-in or transient 
   context.replaceExtensions([]);
   assert.equal(context.match('task.active'), false);
   assert.equal(changes, 3);
+});
+
+test('two-stroke shortcuts respect available commands, when changes, cancellation and disposal', () => {
+  const executed = [];
+  let visible = true;
+  const service = new KeybindingService({
+    available: command => command !== 'missing',
+    matchWhen: value => value === null || visible,
+    execute: command => { executed.push(command); return true; }, platform: 'linux',
+  });
+  const ctrl = key => stroke(key, { ctrlKey: true });
+  const reg = (command, key, when = null) => service.register({ command, key, when });
+  assert.equal(parseSequence('a b'), null);
+  assert.equal(parseSequence('ctrl+k ctrl+r ctrl+o'), null);
+  reg('missing', 'ctrl+x ctrl+s');
+  assert.equal(service.dispatch(ctrl('x')), false);
+  reg('first', 'ctrl+k ctrl+s', 'editor');
+  reg('second', 'ctrl+k ctrl+t', 'editor');
+  const latest = reg('latest', 'ctrl+k ctrl+t', 'editor');
+  assert.ok(service.dispatch(ctrl('k')));
+  assert.equal(service.prefix(), 'Ctrl+K');
+  assert.equal(service.dispatch(stroke('Control')), false);
+  assert.equal(service.dispatch(ctrl('t')), true);
+  assert.deepEqual(executed, ['latest']);
+  assert.ok(service.dispatch(ctrl('k')));
+  latest.dispose();
+  assert.equal(service.prefix(), '');
+  assert.equal(service.dispatch(ctrl('t')), false);
+  assert.ok(service.dispatch(ctrl('k')));
+  visible = false;
+  assert.equal(service.dispatch(ctrl('s')), false);
+  assert.equal(service.dispatch(ctrl('k')), false);
+  visible = true;
+  assert.ok(service.dispatch(ctrl('k')));
+  assert.equal(service.dispatch(stroke('Escape')), true);
+  assert.equal(service.prefix(), '');
+  assert.ok(service.dispatch(ctrl('k')));
+  assert.equal(service.dispatch(stroke('j')), false);
+  assert.equal(service.dispatch({ ...ctrl('k'), isComposing: true }), false);
+  assert.deepEqual(executed, ['latest']);
+});
+
+test('the chord prompt expires and does not take the next ordinary keystroke', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const h = createKeybindingHarness();
+  h.service.register({ key: 'ctrl+k ctrl+s', command: 'demo', when: null });
+  assert.ok(h.service.dispatch(stroke('k', { ctrlKey: true })));
+  t.mock.timers.tick(3001);
+  assert.equal(h.service.prefix(), '');
+  assert.equal(h.service.dispatch(stroke('s', { ctrlKey: true })), false);
+  assert.deepEqual(h.executed, []);
 });

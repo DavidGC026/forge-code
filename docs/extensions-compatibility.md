@@ -53,7 +53,7 @@ de cada función, con los límites conocidos.
 | Grammars | `declarative` | TextMate real (vscode-textmate + oniguruma WASM) con estado multi-línea e inyecciones |
 | Configuration | `partial` | Valores de fábrica, ajustes del usuario y de la carpeta, `inspect` y `onDidChangeConfiguration`. Una extensión puede escribir sus propios ajustes declarados en carpetas de confianza. Sin ámbitos por lenguaje |
 | Commands | `partial` | `registerCommand`/`executeCommand`/`getCommands` ejecutan en el host desde la paleta, el menú del editor y keybindings; incluye `setContext` y `vscode.openWith` con restricciones. En carpetas de confianza admite 16 acciones concretas del editor y del grupo en la misma ventana, sin transportar argumentos |
-| Keybindings | `declarative` | Chords single-stroke por plataforma, gated por `when`, tras los atajos nativos |
+| Keybindings | `declarative` | Atajos de una o dos pulsaciones por plataforma, con `when`, cancelación y reglas nativas en Monaco |
 | Menús | `partial` | `explorer/context`, `editor/context`, `editor/title`, `view/title` y `view/item/context` con condiciones, grupos e iconos de producto. Sin submenús |
 | Context keys / `when` | `partial` | `setContext` con propiedad por extensión, comparaciones, `in` y `not in`. Sin expresiones regulares |
 | Extension `main` | `partial` | CommonJS y [grafos de módulos ES](./extensions-phase10-progress.md) en Node local. Dependencias internas, importaciones dinámicas, reexportaciones, espera de nivel superior y API por propietario. Límites de tamaño y resolución |

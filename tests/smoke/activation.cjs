@@ -25,7 +25,7 @@ async function variable(evaluate, wait, expected) {
   }
 }
 
-async function run({ evaluate, wait }, workspace) {
+async function run({ evaluate, wait, key }, workspace) {
   await wait('la activación', ext + 'activationReport().then(s=>s.metrics.some(m=>m.id==="forge-tests.interop"))');
   const first = await evaluate(host);
   assert.equal(first.status, 'running');
@@ -41,11 +41,32 @@ async function run({ evaluate, wait }, workspace) {
   console.log('Grafo ESM con await, reexportaciones, consulta opcional, exportaciones y rechazo asíncrono aislado OK');
   const activity = await evaluate(ext + 'health.snapshot().then(s=>s.activity.find(m=>m.id==="forge-tests.interop")?.areas)');
   assert.ok(activity.some(item => item.area === 'commands' && item.completed > 0 && item.failed === 0));
+  const chord = ext + 'executeCommand("fixture.interop.chord",[true]).then(r=>r.result)';
+  const prompt = `document.querySelector('footer[aria-label="Estado del editor"]')?.textContent.includes('Esperando otra tecla')`;
+  await evaluate('document.activeElement?.blur()');
+  await key('k', false, 2);
+  await wait('el inicio de la secuencia', prompt);
+  await key('Escape');
+  await wait('cancelar con Escape', '!'+prompt);
+  assert.equal(await evaluate(chord), 0);
+  await key('k', false, 2);
+  await wait('secuencia pendiente', prompt);
+  await evaluate('document.querySelector("footer[aria-label] button").focus()');
+  await wait('cancelar al cambiar de foco', '!'+prompt);
+  await evaluate('document.activeElement.blur()');
+  await key('k', false, 2);
+  await key('s', false, 2);
+  await wait('el atajo de la ventana', chord + '.then(v=>v===1)');
   const file = '[...document.querySelectorAll("aside *")].reverse().find(n=>n.textContent==="prueba.txt")';
   await wait('el archivo', '!!' + file);
   await evaluate(file + '.click()');
   await wait('la pestaña', report + '.then(s=>s.result.tabs.length===1)');
   await wait('Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel()');
+  await evaluate('monaco.editor.getEditors()[0].focus()');
+  await key('k', false, 2);
+  await key('s', false, 2);
+  await wait('la secuencia dentro de Monaco', chord + '.then(v=>v===2)');
+  console.log('Atajo de dos pasos en la ventana y en el editor, con cancelación OK');
   const opened = (await evaluate(report)).result;
   assert.deepEqual(opened.tabs, [['prueba.txt', false, true, true]]);
   assert.deepEqual(opened.changes, [1, 0]);

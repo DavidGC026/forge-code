@@ -7,7 +7,11 @@
   "main": "./extension.js",
   "activationEvents": ["onStartupFinished"],
   "contributes": {
+    "keybindings": [
+      { "command": "fixture.interop.chord", "key": "ctrl+k ctrl+s", "when": "workspaceOpen" }
+    ],
     "commands": [
+      { "command": "fixture.interop.chord", "title": "Probar atajo de dos pasos" },
       { "command": "fixture.interop.state", "title": "Consultar activación" },
       { "command": "fixture.interop.save", "title": "Probar edición antes de guardar" },
       { "command": "fixture.interop.close", "title": "Cerrar pestaña de prueba" }

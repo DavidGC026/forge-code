@@ -27,6 +27,7 @@ import {
   type Disposable,
 } from './contributionRegistry';
 import { contextKeys } from './contextKeys';
+import { EditorChordRules } from './chordRules';
 import { ExtensionCommandService, KeybindingService } from './commands';
 import { DocumentSyncService, EditorSyncService } from './documentSync';
 import { TextmateGrammarService } from './textmate';
@@ -361,6 +362,7 @@ let hostCommandRunner: ((command: string, args: unknown[]) => Promise<unknown>) 
 export function setHostCommands(commands: readonly { command: string }[]): void {
   hostCommands.clear();
   for (const entry of commands) hostCommands.add(entry.command);
+  editorChords.sync(monacoInstance, extensionKeybindingService);
 }
 
 /** Wires how a host command is run. Without it, host commands are inert. */
@@ -415,7 +417,10 @@ export const editorSyncService = new EditorSyncService({
 export const extensionKeybindingService = new KeybindingService({
   matchWhen: (expression) => contextKeys.match(expression),
   execute: (command) => extensionCommandService.execute(command),
+  available: command => extensionCommandService.hasHandler(command),
 });
+
+const editorChords = new EditorChordRules();
 
 const keybindingApplier: ContributionApplier<null, InstalledExtension> = {
   family: 'keybindings',
@@ -451,6 +456,7 @@ contextKeys.onDidChange(() => {
   queueMicrotask(() => {
     editorMenuRefreshQueued = false;
     editorMenuService.refresh();
+    editorChords.sync(monacoInstance, extensionKeybindingService);
   });
 });
 
@@ -470,6 +476,7 @@ export function attachMonaco(monaco: Monaco): void {
   contributionRegistry.sync(monaco, pendingExtensions);
   applyJsonSchemas(monaco, pendingExtensions);
   editorMenuService.attach(monaco.editor);
+  editorChords.sync(monacoInstance, extensionKeybindingService);
 }
 
 /** Reconciles the active extension set: themes + snippets + languages.
@@ -490,6 +497,7 @@ export function applyExtensions(extensions: InstalledExtension[]): void {
   // Keybindings work with no editor open, so their registry syncs even
   // before Monaco loads.
   workbenchRegistry.sync(null, active);
+  editorChords.sync(monacoInstance, extensionKeybindingService);
   // Derived on demand from the active set: an extension that left simply
   // stops contributing items, so its actions are retired by the diff.
   editorMenuService.sync(active);

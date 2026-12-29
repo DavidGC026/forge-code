@@ -6,6 +6,7 @@ exports.activate = async context => {
   if (optional) await optional.activate();
   const peer = api.extensions.getExtension('forge-tests.module');
   const tools = await peer.activate();
+  let chordCount = 0;
   const saved = [];
   const changes = [];
   const operations = [];
@@ -13,6 +14,7 @@ exports.activate = async context => {
   const collection = context.environmentVariableCollection;
   collection.replace('FORGE_FIXTURE', 'uno');
   context.subscriptions.push(
+    api.commands.registerCommand('fixture.interop.chord', read => read ? chordCount : ++chordCount),
     api.workspace.onWillSaveTextDocument(event => {
       if (event.reason !== api.TextDocumentSaveReason.Manual || event.document.getText() !== 'editado') return;
       saved.push('antes');
