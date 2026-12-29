@@ -7,6 +7,7 @@ import { fromNotebook, toNotebook } from '../notebook-codec';
 import { bookLimits, encodeBook, parseBook, persistentData, type Transient } from '../../extensions/domain/notebook-data';
 import type { BookEvent, BookResult, BookUpdate } from '../../extensions/domain/notebook-protocol';
 import { viewType } from '../../extensions/domain/webviews';
+import { HostControllers } from './controllers';
 import { NotebookEditors } from './editors';
 
 type Serializer = {
@@ -22,8 +23,10 @@ export class HostNotebooks {
   private serializers = new Map<string, Registration>();
   private books = new Map<number, BookEntry>();
   private pending = new Map<number, CancellationTokenSource>();
+  readonly controllers: HostControllers;
   readonly editors: NotebookEditors;
   constructor(private ports: FeaturePorts, private registry: NotebookRegistry) {
+    this.controllers = new HostControllers(ports, registry, this.books);
     this.editors = new NotebookEditors(ports, book => [...this.books.values()].find(item => item.notebook === book));
     registry.load = async (owner, uri) => {
       if (!(uri instanceof Uri) || uri.scheme !== 'file' || uri.authority) throw new Error('Se requiere un cuaderno local.');
@@ -100,6 +103,7 @@ export class HostNotebooks {
   }
 
   private close(entry: BookEntry) {
+    this.controllers.close(entry);
     this.books.delete(entry.key);
     this.pending.get(entry.key)?.cancel();
     this.editors.close(entry);
@@ -111,7 +115,10 @@ export class HostNotebooks {
       if (!Number.isSafeInteger(query?.key) || query.key < 1) return false;
       if (query.action === 'load') return this.load(owner, query);
       const entry = this.books.get(query.key);
-      if (!entry || entry.owner !== owner) return false;
+      if (!entry) return false;
+      if (query.action === 'controller' || query.action === 'run' || query.action === 'interrupt')
+        return this.controllers.accept(owner, entry, query);
+      if (entry.owner !== owner) return false;
       const { notebook, registration, key } = entry;
       switch (query.action) {
         case 'close': this.close(entry); break;
@@ -133,6 +140,7 @@ export class HostNotebooks {
   }
 
   release(owner?: string) {
+    this.controllers.release(owner);
     this.editors.release(owner);
     for (const [key, item] of this.serializers) if (!owner || JSON.parse(key)[0] === owner) item.dispose();
     if (!owner) for (const cancel of this.pending.values()) cancel.cancel();

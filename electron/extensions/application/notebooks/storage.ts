@@ -40,6 +40,10 @@ export class NotebookStorage {
     return { target, bytes };
   }
 
+  async check(source: BookPath, target: string) {
+    if (await this.locate(source, 'read') !== target) throw new Error('Cambió la ruta del cuaderno.');
+  }
+
   async save(source: BookPath, target: string, bytes: Buffer, expected: Buffer | null, current: () => boolean) {
     const file = await this.locate(source, 'write');
     if (file !== target || !current()) throw new Error('Cambió el destino o la sesión de edición.');

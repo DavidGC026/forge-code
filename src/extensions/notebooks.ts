@@ -25,9 +25,9 @@ function reconcile(book: BookModel, previous?: Tab): Tab {
 
 export async function notebookAction(request: BookRequest) {
   const { key } = request;
-  if (request.action === 'edit') request = { ...request, editId: drafts.get(key) };
+  if (request.action === 'edit' || request.action === 'run') request = { ...request, editId: drafts.get(key) };
   if (request.action === 'close') drafts.delete(key);
-  if (request.action === 'edit' || request.action === 'close') cancel(key);
+  if (request.action === 'edit' || request.action === 'run' || request.action === 'close') cancel(key);
   try {
     const result = await window.electronAPI.ext.notebooks.request(request);
     if (!result.ok) throw new Error(result.error);
@@ -49,6 +49,12 @@ function schedule(tab: Tab) {
       void notebookAction({ key, action: 'edit', content: live.content });
     } else cancel(key);
   }, 100));
+}
+
+let publish: ((snapshot: NotebookSnapshot) => void) | undefined;
+
+export async function refreshNotebooks() {
+  try { publish?.(await window.electronAPI.ext.notebooks.snapshot()); } catch { /* The feed retries on the next change. */ }
 }
 
 export function watchNotebooks() {
@@ -80,7 +86,10 @@ export function watchNotebooks() {
         activeTabId = tab.id;
       }
       const next = tab.notebook.revision === model.revision ? tab : reconcile(model, tab);
-      if (model.online && !tab.notebook.online) schedule(next);
+      if (model.online && !tab.notebook.online && next.content !== model.content) schedule(next);
+      if (model.run) state.cancelAutoSave(tab.id);
+      else if (model.online && next.isUnsaved && (tab.notebook.run || next.content !== tab.content))
+        queueMicrotask(() => useStore.getState().scheduleAutoSave(tab.id));
       openTabs.push(next);
     }
     for (const model of incoming.values()) {
@@ -126,10 +135,12 @@ export function watchNotebooks() {
       else if (current.content !== old.content) schedule(current);
     }
   });
+  publish = accept;
   const listener = api.onChange(accept);
   void api.snapshot().then(accept).catch(() => {});
   return () => {
     active = false;
+    if (publish === accept) publish = undefined;
     drafts.clear();
     for (const key of timers.keys()) cancel(key);
     stop();

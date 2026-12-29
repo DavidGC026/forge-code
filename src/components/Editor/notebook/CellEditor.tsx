@@ -1,15 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Braces, ChevronRight, ChevronDown, Text, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Braces, Check, ChevronRight, ChevronDown, Loader2, Play, Text, Trash2, X } from 'lucide-react';
 import type { BookCell } from '../../../../electron/extensions/domain/notebook-data';
 import CellOutput from './CellOutput';
 
 type Props = {
   cell: BookCell; index: number; total: number; selected: boolean; locked: boolean; fontSize: number;
+  run?(): void; running?: boolean; pending?: boolean;
   select(): void; change(value: string): void; move(by: number): void; remove(): void;
 };
 export const icon = 'inline-flex h-6 min-w-6 items-center justify-center rounded text-forge-text-dim hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-forge-gold disabled:pointer-events-none disabled:opacity-30';
 
-export default function CellEditor({ cell, index, total, selected, locked, fontSize, select, change, move, remove }: Props) {
+export default function CellEditor({ cell, index, total, selected, locked, fontSize, select, change, move, remove, run, running, pending }: Props) {
   const area = useRef<HTMLTextAreaElement>(null);
   const [fold, setFold] = useState(false);
   const code = cell.kind === 2;
@@ -44,7 +45,11 @@ export default function CellEditor({ cell, index, total, selected, locked, fontS
           aria-expanded={!fold} aria-label={(fold ? 'Expandir' : 'Contraer') + ' celda ' + number}>
           {fold ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
         </button>
-        {code && <span className="font-mono text-[11px] text-forge-text-dim">[{summary?.executionOrder ?? ' '}]</span>}
+        {code && run && <button aria-label={'Ejecutar celda ' + number} title="Ejecutar celda (Ctrl+Enter)"
+          className={icon + ' text-forge-gold'} disabled={locked} onClick={run}>
+          {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+        </button>}
+        {code && <span className="font-mono text-[11px] text-forge-text-dim">[{pending && !running ? '…' : summary?.executionOrder ?? ' '}]</span>}
       </div>
       <div className={'min-w-0 flex-1 overflow-hidden rounded-md border ' +
         (selected ? 'border-forge-text-dim/55' : 'border-forge-border')}>
@@ -53,6 +58,12 @@ export default function CellEditor({ cell, index, total, selected, locked, fontS
           <div className="flex min-w-0 items-center gap-2 truncate text-forge-text-dim">
             {code ? <Braces size={13} className="shrink-0 text-forge-gold" /> : <Text size={14} className="shrink-0" />}
             <span className="truncate font-mono">{code ? cell.languageId : 'Markdown'}</span>
+            {!pending && summary?.success !== undefined && (
+              <span className="flex items-center gap-1" aria-label={summary.success ? 'Ejecución correcta' : 'Error de ejecución'}>
+                {summary.success ? <Check size={13} className="text-[#83c797]" /> : <X size={13} className="text-forge-accent" />}
+                {summary.timing && (summary.timing.endTime - summary.timing.startTime) + ' ms'}
+              </span>
+            )}
             {fold && <span className="truncate">{cell.value.split('\n', 1)[0]}</span>}
           </div>
           <div className={'flex shrink-0 items-center gap-0.5 ' + (selected ? '' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100')}>
@@ -71,6 +82,11 @@ export default function CellEditor({ cell, index, total, selected, locked, fontS
             aria-label={'Contenido de la celda ' + number} placeholder={code ? 'Escribe código' : 'Escribe en Markdown'}
             style={{ fontSize, tabSize: 2 }} onChange={event => change(event.target.value)}
             onKeyDown={event => {
+              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && run && !locked) {
+                event.preventDefault();
+                run();
+                return;
+              }
               if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.metaKey || locked || !code) return;
               event.preventDefault();
               const field = event.currentTarget;

@@ -43,6 +43,7 @@ export class HostFeatures {
 
   api(owner: string) {
     return {
+      notebooks: this.books?.controllers.api(owner) ?? {},
       tests: this.testing.api(owner), tasks: this.tasks.api(owner), debug: this.debug.api(owner),
       scm: this.scm.api(owner), authentication: this.auth.api(owner),
     };

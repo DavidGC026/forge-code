@@ -91,6 +91,10 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
     const before = find(id);
     if (!before || !editable(before) || state.agentStreamingPaths.has(before.path)) return false;
     if (expected !== undefined && before.content !== expected) return false;
+    if (before.notebook?.run) {
+      if (!automatic) set({ saveError: 'Detén la ejecución del cuaderno para guardar.' });
+      return false;
+    }
     if (automatic && (!state.autoSave || !before.isUnsaved)) return !before.isUnsaved;
     if (!before.notebook && !before.custom && state.formatOnSave && id === state.activeTabId) {
       try { await state.formatActiveDocument?.(); } catch { /* best-effort formatting */ }

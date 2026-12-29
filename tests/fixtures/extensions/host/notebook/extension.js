@@ -6,6 +6,7 @@ exports.activate = context => {
   const events = [];
   const command = (name, handler) => vscode.commands.registerCommand('fixture.book.' + name, handler);
   context.subscriptions.push(
+    require('./controller')(vscode, events),
     workspace.registerNotebookSerializer('forge.folio', serializer(vscode)),
     workspace.onDidOpenNotebookDocument(() => events.push('open')),
     workspace.onDidChangeNotebookDocument(() => events.push('change')),

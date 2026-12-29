@@ -176,3 +176,27 @@ atrasada del host conserva los cambios más recientes del usuario.
 selección, la recarga del archivo tras un conflicto y la recuperación de dos
 pestañas. También se verificó la reapertura completa del proceso empaquetado
 con un llavero temporal en Linux.
+
+## M8.7 · Ejecución de celdas
+
+`notebooks.createNotebookController` registra un controlador, su etiqueta,
+lenguajes y preferencia por documento. Puede pertenecer a otra extensión
+que se active con `onNotebook:tipo`. La lista muestra al publicador. La
+elección se conserva durante la sesión del documento. **Ctrl+Enter** ejecuta
+la celda activa. **Ejecutar todo** se limita a las celdas de código compatibles.
+Abrir, recuperar y seleccionar un controlador no inician ejecuciones.
+
+Una solicitud habilita `createNotebookCellExecution` para las celdas indicadas
+y un solo controlador. Admite inicio, orden, tiempo, estado, reemplazo de
+salidas y anexado de elementos. Las salidas se agrupan en intervalos de
+32 ms y se validan antes de modificar el documento. Las opciones transitorias
+determinan si un resultado produce cambios sin guardar. Hay una ejecución
+por cuaderno, con cinco minutos de plazo. La edición y el guardado esperan
+a que termine. **Detener ejecución** llama a `interruptHandler`, cancela los
+tokens y descarta resultados tardíos. Una extensión que ejecuta un proceso
+externo es responsable de finalizarlo.
+
+Se probaron éxito, error, interrupción, orden, salidas transitorias, selección
+y disposición del controlador. El controlador de ensayo devuelve texto y
+no evalúa el contenido del archivo. La compatibilidad con un controlador
+específico, como Jupyter, requiere probar sus dependencias por separado.

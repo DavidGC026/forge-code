@@ -50,7 +50,7 @@ function setup(t, options = {}) {
   }, registry);
   const codec = serializer(api);
   const start = () => {
-    service.begin([record]);
+    service.begin([record, { id: 'other', dir: dir + '-other', activationEvents: [] }]);
     return host.workspace(owner).registerNotebookSerializer(type, codec, options);
   };
   const registration = start();
@@ -233,4 +233,120 @@ test('rechaza rutas ajenas, enlaces salientes, duplicados y cargas de tamaño ex
     assert.equal((await request('save', { content: snapshot().content })).ok, false);
     assert.deepEqual(fs.readFileSync(outer), sample());
   }
+});
+
+async function eventually(condition) {
+  for (let i = 0; i < 150; i++) {
+    if (condition()) return;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.fail('No llegó la respuesta del controlador.');
+}
+
+test('el controlador elegido ejecuta solo código, transmite salidas y serializa el resultado', async t => {
+  const { host, open, request, snapshot, registry, file } = setup(t);
+  let runs = 0;
+  const changes = [];
+  const controller = host.controllers.api('other').createNotebookController('otro', type, 'Intérprete',
+    async (cells, notebook, self) => {
+      runs++;
+      assert.equal(self, controller);
+      assert.equal(notebook, registry.all[0]);
+      assert.deepEqual(cells, [notebook.cellAt(1)]);
+      const task = self.createNotebookCellExecution(cells[0]);
+      assert.throws(() => self.createNotebookCellExecution(cells[0]));
+      assert.throws(() => self.createNotebookCellExecution(notebook.cellAt(0)));
+      task.executionOrder = 12;
+      task.start(11);
+      const output = new api.NotebookCellOutput([api.NotebookCellOutputItem.stdout('prueba')]);
+      await task.clearOutput();
+      await task.replaceOutput(output);
+      await task.replaceOutputItems(api.NotebookCellOutputItem.stdout('uno'), output);
+      await task.appendOutputItems(api.NotebookCellOutputItem.stdout(' dos'), output);
+      await task.appendOutput(new api.NotebookCellOutput([api.NotebookCellOutputItem.json({ n: 3 })]));
+      task.end(true, 28);
+      await assert.rejects(task.clearOutput());
+    });
+  controller.onDidChangeSelectedNotebooks(({selected}) => changes.push(selected));
+  controller.supportedLanguages = ['javascript'];
+  controller.supportsExecutionOrder = true;
+  assert.throws(() => host.controllers.api('other').createNotebookController('otro', type, 'Id repetido'));
+  registry.api(owner).onDidOpenNotebookDocument(book => controller.updateNotebookAffinity(book, api.NotebookControllerAffinity.Preferred));
+  await open();
+  await eventually(() => snapshot().controllers[0]?.preferred);
+  assert.equal(runs, 0);
+  const kernel = snapshot().controllers[0].token;
+  const content = snapshot().content;
+  assert.equal((await request('run', { index: 0, kernel, content })).ok, false);
+  assert.equal(runs, 0);
+  assert.ok((await request('run', { kernel, content })).ok);
+  await eventually(() => !snapshot().run);
+  assert.equal(snapshot().notice, undefined);
+  assert.equal(runs, 1);
+  assert.deepEqual(changes, [true]);
+  const updated = parseBook(snapshot().content);
+  assert.equal(snapshot().dirty, true);
+  const cell = updated.cells[1];
+  assert.equal(cell.outputs.length, 2);
+  assert.equal(cell.outputs[0].items.map(item => Buffer.from(item.base64, 'base64').toString()).join(''), 'uno dos');
+  assert.deepEqual(cell.executionSummary, { executionOrder: 12, success: true, timing: { startTime: 11, endTime: 28 } });
+  assert.ok((await request('save', { content: snapshot().content })).ok);
+  assert.deepEqual(decode(fs.readFileSync(file)).cells[1].executionSummary, cell.executionSummary);
+  controller.dispose();
+  await eventually(() => !snapshot().controllers.length);
+  assert.deepEqual(changes, [true, false]);
+  assert.equal((await request('run', { kernel, content })).ok, false);
+});
+
+test('interrumpir detiene el flujo, rechaza resultados viejos y mantiene salidas transitorias fuera del disco', async t => {
+  const { host, open, request, snapshot, registry, service, file } = setup(t, { transientOutputs: true });
+  let execution, stopped = 0, interrupted = 0;
+  const controller = host.controllers.api(owner).createNotebookController('demo', type, 'Ejecutor', async ([cell]) => {
+    execution = controller.createNotebookCellExecution(cell);
+    execution.token.onCancellationRequested(() => stopped++);
+    execution.start(50);
+    await execution.appendOutput(new api.NotebookCellOutput([api.NotebookCellOutputItem.text('avance')]));
+  });
+  controller.interruptHandler = notebook => { assert.equal(notebook, registry.all[0]); interrupted++; };
+  await open();
+  await eventually(() => snapshot().controllers.length === 1);
+  const kernel = snapshot().controllers[0].token;
+  const content = snapshot().content;
+  assert.ok((await request('run', { kernel, content, index: 1 })).ok);
+  await eventually(() => snapshot().run?.running.includes(1));
+  assert.equal(snapshot().dirty, false);
+  assert.equal(registry.all[0].isDirty, false);
+  assert.equal((await request('edit', { content })).ok, false);
+  assert.equal((await request('save', { content })).ok, false);
+  const forged = { key: snapshot().key, action: 'execution', run: snapshot().run.id, running: [], changes: [], finished: true };
+  assert.equal((await service.update('other', forged)).ok, false);
+  assert.ok((await request('interrupt')).ok);
+  assert.equal(stopped, 1);
+  assert.equal(interrupted, 1);
+  assert.equal(snapshot().run, undefined);
+  assert.equal((await service.update(owner, forged)).ok, false);
+  await assert.rejects(execution.clearOutput());
+  assert.deepEqual(fs.readFileSync(file), sample());
+  assert.throws(() => controller.createNotebookCellExecution(registry.all[0].cellAt(1)));
+});
+
+test('no ejecuta al abrir, recargar, reiniciar, perder confianza o seleccionar otro controlador', async t => {
+  const { open, host, request, service, state, snapshot, registry, start } = setup(t);
+  let runs = 0;
+  const kernel = () => host.controllers.api(owner).createNotebookController('user', type, 'Usuario', () => runs++);
+  kernel();
+  await open();
+  await eventually(() => snapshot().controllers.length);
+  const choice = snapshot().controllers[0].token;
+  assert.ok((await request('controller', { kernel: choice })).ok);
+  service.begin([]);
+  host.release();
+  start();
+  kernel();
+  await service.restore(1);
+  await eventually(() => snapshot().controllers.length);
+  assert.equal(registry.all.length, 1);
+  state.trusted = false;
+  assert.equal((await request('run', { kernel: choice, content: snapshot().content })).ok, false);
+  assert.equal(runs, 0);
 });

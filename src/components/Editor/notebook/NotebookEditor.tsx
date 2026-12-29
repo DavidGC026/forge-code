@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Braces, NotebookText, Plus, Save, Text, Undo2 } from 'lucide-react';
+import { Braces, NotebookText, Play, Plus, Save, Square, Text, Undo2 } from 'lucide-react';
 import type { Tab } from '../../../types';
 import { useStore } from '../../../store';
-import { notebookAction } from '../../../extensions/notebooks';
+import { notebookAction, refreshNotebooks } from '../../../extensions/notebooks';
 import { encodeBook, parseBook, type BookCell } from '../../../../electron/extensions/domain/notebook-data';
+import { supportsCode } from '../../../../electron/extensions/domain/notebook-execution';
 import type { BookModel } from '../../../../electron/extensions/domain/notebook-protocol';
 import CellEditor, { icon } from './CellEditor';
 
@@ -20,8 +21,22 @@ export default function NotebookEditor({ tab, model }: Props) {
   const [removed, setRemoved] = useState<{ cell: BookCell; index: number }>();
   const scroll = useRef<HTMLDivElement>(null);
   const selection = useRef(selected);
-  const locked = !model.online;
-  const key = model.key;
+  const [launching, setLaunching] = useState(false);
+  const locked = !model.online || launching || !!model.run;
+  const { controllers, key } = model;
+  const kernel = controllers.find(item => item.token === model.controller) ??
+    (controllers.length === 1 || controllers[0]?.preferred ? controllers[0] : undefined);
+  const supported = (cell: BookCell) => !!kernel && supportsCode(kernel, cell);
+  const runnable = cells.filter(supported).length;
+
+  async function run(index?: number) {
+    if (locked || !kernel || !runnable) return;
+    setLaunching(true);
+    const result = await notebookAction({ key, action: 'run', kernel: kernel.token, index, content: tab.content });
+    // Apply the acknowledged revision before allowing edits again.
+    if (result) await refreshNotebooks();
+    setLaunching(false);
+  }
 
   function focus(index: number, edit = false) {
     selection.current = index;
@@ -97,7 +112,32 @@ export default function NotebookEditor({ tab, model }: Props) {
           {tab.isUnsaved ? 'Guardar' : 'Guardado'}
         </button>
       </header>
-      {locked && <div role="status" className="bg-forge-gold/10 px-4 py-2 text-xs text-forge-gold">
+      {model.online && controllers.length > 0 && (
+        <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b border-forge-border bg-forge-bg px-3 py-1">
+          <select aria-label="Controlador de cuaderno" className="max-w-[250px] truncate rounded border border-forge-border bg-forge-input px-2 py-1 text-xs outline-none focus:border-forge-gold"
+            disabled={locked} value={kernel?.token ?? ''} title={kernel?.description ?? kernel?.owner}
+            onChange={event => void notebookAction({ action: 'controller', key, kernel: event.target.value })}>
+            {!kernel && <option disabled value="">Elegir controlador</option>}
+            {controllers.map(item => <option key={item.token} value={item.token}>{item.label} · {item.owner}</option>)}
+          </select>
+          {model.run ? (
+            <button className={tool} onClick={() => void notebookAction({ action: 'interrupt', key })}>
+              <Square className="text-forge-accent" fill="currentColor" size={12} />Detener ejecución
+            </button>
+          ) : (
+            <button className={tool} disabled={locked || !runnable} aria-label="Ejecutar celdas compatibles"
+              title={'Ejecutar con ' + (kernel?.owner ?? 'el controlador seleccionado')} onClick={() => void run()}>
+              <Play className="text-forge-gold" size={13} />
+              {runnable === cells.filter(cell => cell.kind === 2).length ? 'Ejecutar todo' : 'Ejecutar compatibles (' + runnable + ')'}
+            </button>
+          )}
+          {model.run && <span role="status" className="text-xs text-forge-text-dim">
+            {model.run.running.length ? 'En ejecución' : 'Preparando celdas…'}
+          </span>}
+        </div>
+      )}
+      {model.notice && <div role="status" className="bg-forge-accent/10 px-4 py-2 text-xs text-[#ffa6ae]">{model.notice}</div>}
+      {!model.online && <div role="status"  className="bg-forge-gold/10 px-4 py-2 text-xs text-forge-gold">
         El serializador está desconectado. Se conservan tus cambios mientras la pestaña siga abierta.
       </div>}
       <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
@@ -107,6 +147,8 @@ export default function NotebookEditor({ tab, model }: Props) {
           </p>}
           {cells.map((cell, index) => (
             <CellEditor key={cell.id} cell={cell} index={index} total={cells.length} selected={index === selected}
+              run={supported(cell) ? () => void run(index) : undefined}
+              running={model.run?.running.includes(index)} pending={model.run?.cells.includes(index)}
               locked={locked} fontSize={fontSize} select={() => select(index)}
               change={value => commit(cells.map(entry => entry === cell ? { ...cell, value } : entry))}
               remove={() => {

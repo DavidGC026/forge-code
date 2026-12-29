@@ -1,4 +1,5 @@
 export const NotebookCellKind = Object.freeze({ Markup: 1, Code: 2 });
+export const NotebookControllerAffinity = Object.freeze({ Default: 1, Preferred: 2 });
 export const NotebookCellExecutionState = Object.freeze({ Idle: 1, Pending: 2, Executing: 3 });
 
 type Metadata = Record<string, unknown>;

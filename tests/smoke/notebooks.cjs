@@ -62,7 +62,28 @@ async function run({ evaluate, wait, click, reload }, workspace) {
   await wait('la sesión restaurada', 'document.querySelectorAll("[role=tab]").length===2 && !!' + field(2));
   await click('Cerrar otro.folio');
   await wait('la primera pestaña', field(2) + '?.value==="2 + 8"');
+  assert.equal((await evaluate(report)).events.includes('run'), false);
+  await click('Ejecutar celda 2');
+  await wait('el resultado del controlador', 'document.body.innerText.includes("Resultado de 2 + 8")');
+  await click('Guardar cuaderno');
+  await wait('el resultado guardado', state + '.then(b=>!b[0].dirty)');
+  const output = decode(fs.readFileSync(file)).cells[1];
+  assert.equal(output.executionSummary.success, true);
+  assert.equal(output.executionSummary.executionOrder, 1);
+  assert.equal(Buffer.from(output.outputs[0].items[0].base64, 'base64').toString(), 'Resultado de 2 + 8');
+  await edit(2, 'error');
+  await click('Ejecutar celdas compatibles');
+  await wait('el error de ejecución', 'document.body.innerText.includes("Fallo de ensayo")');
+  await edit(2, 'esperar');
+  await click('Ejecutar celda 2');
+  await wait('la salida parcial', 'document.body.innerText.includes("En espera")');
+  assert.equal(await evaluate(field(2) + '.readOnly'), true);
+  await click('Detener ejecución');
+  await wait('la cancelación', report + '.then(r=>r.events.includes("cancel"))');
+  await wait('el desbloqueo', '!' + field(2) + '.readOnly');
+  console.log('Controlador de cuaderno, salidas, errores e interrupción OK');
   await click('Cerrar práctica.folio');
+  await click('No guardar');
   await wait('la liberación de los documentos', report + '.then(r=>r?.books.length===0 && r.seen===0)');
   console.log('Apertura programática, selección, recuperación y cierre de cuadernos OK');
 }

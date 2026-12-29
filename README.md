@@ -46,6 +46,8 @@ Las vistas de texto comparten los cambios pendientes y el guardado con
 Monaco. También se admiten visores de archivos binarios de solo lectura.
 Si instalas una extensión con un serializador de cuadernos, puedes agregar,
 editar y mover celdas, consultar sus salidas y guardar con **Ctrl+S**.
+Elige un controlador compatible y pulsa **Ctrl+Enter** para ejecutar una
+celda de código. **Detener ejecución** cancela la solicitud.
 
 Con un depurador instalado, marca una línea con **F9**, elige una
 configuración en **Ejecutar** e inicia con **F5**. En pausa puedes

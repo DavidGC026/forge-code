@@ -1,14 +1,17 @@
+import type { Kernel, BookRun, ExecutionRequest, ExecutionUpdate, ExecutionEvent } from './notebook-execution';
 import type { EditorChoice } from './custom-editors';
 
 export type BookChoice = EditorChoice & { notebook: true };
 export type BookModel = {
   key: number; owner: string; file: string; type: string; label: string;
+  controllers: Kernel[]; controller?: string; run?: BookRun; notice?: string;
   content: string; saved: string; dirty: boolean; online: boolean;
   revision: number; reveal: number; selected: number; transientOutputs: boolean; editId?: string;
 };
 export type NotebookSnapshot = { revision: number; books: BookModel[] };
 export type BookOpen = { owner: string; type: string; file: string; preserve?: boolean };
 export type BookRequest = { key: number } & (
+  | ExecutionRequest
   | { action: 'edit'; content: string; editId?: string }
   | { action: 'save'; content: string; overwrite?: number }
   | { action: 'reload'; conflict: number }
@@ -26,12 +29,14 @@ export type NotebookApi = {
   request(query: BookRequest): Promise<BookResult>;
 };
 export type BookEvent = { key: number } & (
+  | ExecutionEvent
   | { action: 'load'; type: string; file: string; bytes?: Uint8Array; content?: string; dirty?: boolean }
   | { action: 'sync'; content: string; dirty: boolean }
   | { action: 'select'; selected: number; visible: boolean }
   | { action: 'serialize' | 'saved' | 'close' }
 );
 export type BookUpdate =
+  | ExecutionUpdate
   | { action: 'open'; file: string }
   | { action: 'save'; key: number; content: string }
   | { action: 'show'; key: number; preserve: boolean }
