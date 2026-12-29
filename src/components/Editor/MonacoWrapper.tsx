@@ -94,12 +94,12 @@ export default function MonacoWrapper() {
   }, []);
 
   const handleMount: OnMount = useCallback((editor, monaco) => {
-    if (!activeTabRef.current?.virtual) {
+    if (!activeTabRef.current?.virtual && !activeTabRef.current?.mounted) {
       attachDebugMarks(editor, monaco);
       attachCoverageMarks(editor, monaco);
     }
     editorRef.current = editor;
-    if (!activeTabRef.current?.virtual) renames.attach(editor);
+    if (!activeTabRef.current?.virtual && !activeTabRef.current?.mounted) renames.attach(editor);
     if (activeTabRef.current) setMounted({ editor, file: activeTabRef.current.path });
     editor.onDidDispose(() => {
       if (editorRef.current !== editor) return;
@@ -109,7 +109,7 @@ export default function MonacoWrapper() {
     });
     editor.focus();
 
-    registerFormatActiveDocument(activeTabRef.current?.virtual ? null : async () => {
+    registerFormatActiveDocument(activeTabRef.current?.virtual || activeTabRef.current?.mounted ? null : async () => {
       const action = editor.getAction('editor.action.formatDocument');
       if (action) await action.run();
     });
@@ -132,7 +132,7 @@ export default function MonacoWrapper() {
     const runAIAction = (kind: EditorAIActionKind) => {
       const tab = activeTabRef.current;
       const model = editor.getModel();
-      if (!tab || tab.virtual || tab.imageDataUrl || !model) return;
+      if (!tab || tab.virtual || tab.mounted || tab.imageDataUrl || !model) return;
 
       const selection = editor.getSelection();
       const hasSelection = Boolean(selection && !selection.isEmpty());
@@ -195,7 +195,7 @@ export default function MonacoWrapper() {
         })) ?? [];
         publishEditorLayout();
       }
-      if (!tab || tab.virtual || tab.imageDataUrl || !model) {
+      if (!tab || tab.virtual || tab.mounted || tab.imageDataUrl || !model) {
         window.electronAPI?.claudeIde?.updateSelection(null);
         return;
       }
@@ -259,7 +259,7 @@ export default function MonacoWrapper() {
   }, [activeTab, mounted, pendingEditorReveal, clearPendingEditorReveal]);
 
   useEffect(() => {
-    if (!activeTab || activeTab.virtual || activeTab.imageDataUrl || activeTab.notebook || activeTab.webview) {
+    if (!activeTab || activeTab.virtual || activeTab.mounted || activeTab.imageDataUrl || activeTab.notebook || activeTab.webview) {
       window.electronAPI?.claudeIde?.updateSelection(null);
     }
   }, [activeTab]);
@@ -270,7 +270,7 @@ export default function MonacoWrapper() {
         const tab = activeTab;
         // Image tabs are read-only previews; ignore any spurious change
         // event Monaco might fire while we're mounted alongside them.
-        if (tab?.imageDataUrl || tab?.virtual) return;
+        if (tab?.imageDataUrl || tab?.virtual || (tab?.mounted && !tab.mounted.writable)) return;
 
         // ── Agent streaming guard ─────────────────────────────────────
         // While the AI agent is streaming chunks into this file's buffer
@@ -291,7 +291,7 @@ export default function MonacoWrapper() {
 
         updateTabContent(activeTabId, value);
         // Notify the LSP about the change (no-op for non-TS/JS files).
-        if (tab && getLspLanguageId(tab.path)) {
+        if (tab && !tab.mounted && getLspLanguageId(tab.path)) {
           lspClient.changeDocument(tab.path, value);
         }
         // Extensions see every buffer, debounced by the sync service.
@@ -302,6 +302,7 @@ export default function MonacoWrapper() {
   );
 
   if (!activeTab) return <WelcomeScreen />;
+  const readOnly = !!activeTab.virtual || !!activeTab.mounted && !activeTab.mounted.writable;
 
   if (activeTab.notebook) return <NotebookEditor key={activeTab.id} tab={activeTab} model={activeTab.notebook} />;
   if (activeTab.custom) return <WebviewSurface key={activeTab.custom.key} panel={activeTab.custom} textTab={activeTab} />;
@@ -337,7 +338,7 @@ export default function MonacoWrapper() {
         key={activeTab.id}
         // path becomes part of the Monaco model URI so completion / hover
         // providers can identify which file the request is for.
-        path={activeTab.virtual ? activeTab.path : modelUri(activeTab.path)}
+        path={activeTab.virtual || activeTab.mounted ? activeTab.path : modelUri(activeTab.path)}
         language={activeTab.language}
         value={activeTab.content}
         theme={isThemeAvailable(activeTheme) ? activeTheme : 'forge-dark'}
@@ -360,9 +361,9 @@ export default function MonacoWrapper() {
           inlayHints: { enabled: inlayHints ? 'on' : 'off' },
           wordWrap: wordWrap ? 'on' : 'off',
           lineNumbers: 'on',
-          glyphMargin: canDebug && !activeTab.virtual,
-          readOnly: !!activeTab.virtual,
-          ...(activeTab.virtual && { readOnlyMessage: { value: 'Este documento procede de una extensión y es de solo lectura.' } }),
+          glyphMargin: canDebug && !activeTab.virtual && !activeTab.mounted,
+          readOnly,
+          ...(readOnly && { readOnlyMessage: { value: 'Este documento procede de una extensión y es de solo lectura.' } }),
           folding: true,
           bracketPairColorization: { enabled: true },
           automaticLayout: true,

@@ -242,3 +242,32 @@ durante la sesión y empieza en modo de solo lectura salvo petición expresa.
 revocación con operaciones en curso, conflictos, notificaciones y límites.
 Los VSIX de prueba `memory-files` y `mount-reader` permiten comprobar el
 intercambio de archivos entre un Worker y Node en la aplicación empaquetada.
+
+## M9.10 · Carpetas virtuales en el explorador
+
+El botón **Abrir carpeta virtual** aparece en el Explorador al detectar
+un proveedor en un proyecto local de confianza. Se eligen extensión y
+dirección, por ejemplo `memlab:/proyecto` con la extensión de prueba.
+La escritura se solicita por carpeta y empieza desactivada. Con el permiso
+adecuado se puede crear, renombrar y eliminar archivos y carpetas vacías.
+El borrado pide confirmación porque el proveedor no ofrece papelera.
+
+Monaco abre texto UTF-8 y conserva la dirección original. Los cambios
+externos actualizan pestañas limpias en segundo plano. Si hay cambios
+pendientes, al guardar se puede cargar la versión del proveedor o confirmar
+el reemplazo de esa versión. También funcionan las ediciones sobre buffers
+abiertos por `workspace.applyEdit` y el guardado por `TextDocument.save`.
+Forge excluye los recursos virtuales del servidor nativo de lenguaje, Live
+Server, historial de Git y contexto del editor comunicado a Claude.
+
+La desconexión voluntaria requiere resolver primero los cambios pendientes.
+Si desaparece una extensión o se retira la confianza, se cierran las pestañas
+limpias y los borradores pasan a solo lectura en memoria. **Guardar copia
+local** abre un diálogo del sistema y crea un archivo nuevo sin sobrescribir
+uno existente. Una caída del editor entero aún puede perder los borradores
+que están en memoria.
+
+`node tests/smoke/mounts.cjs` comprueba el intercambio entre Node y un Worker,
+la edición desde una extensión, los conflictos y la desconexión. También se
+verificó en Linux la recuperación manual de una copia de texto en un archivo
+con permisos 0600.

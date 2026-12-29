@@ -148,3 +148,35 @@ test('un conflicto de cuaderno requiere una decisión y el guardado automático 
   assert.deepEqual(calls,[]);
   assert.deepEqual(events,[]);
 });
+
+test('un archivo virtual usa su montaje y nunca la escritura nativa aunque falle la extensión', async () => {
+  const { state, store, win, calls } = setup();
+  const mount = { key: 5, writable: true, stamp: 2, owner: 'acme.mem' };
+  const path = 'memlab:/a';
+  store.setState({openTabs: [{ ...state().openTabs[0], path, mounted: mount }]});
+  assert.equal(await state().saveFile('a'), false);
+  assert.equal(state().openTabs[0].isUnsaved, true);
+  const requests = [];
+  win.electronAPI.ext = { mounts: { request: async body => { requests.push(body); return { saved: true }; } } };
+  assert.equal(await state().saveFile('a'), true);
+  assert.equal(state().openTabs[0].isUnsaved, false);
+  assert.deepEqual(requests, [{ action: 'save', key: 5, uri: path, content: 'a', expected: 'base' }]);
+  assert.deepEqual(calls, []);
+});
+
+test('un borrador desconectado exige copia manual y respeta la cancelación del diálogo', async () => {
+  const { state, store, win, calls, events } = setup();
+  let accepted = false, count = 0;
+  win.electronAPI.ext = { mounts: { saveCopy: async text => { count++; assert.equal(text, 'a'); return accepted; } } };
+  store.setState({ openTabs: [{ ...state().openTabs[0], path: 'forge-draft:/archivo',
+    mounted: { key: 6, writable: false, disconnected: 'memlab:/a' } }] });
+  assert.equal(await state().saveFile('a', true), false);
+  assert.equal(count, 0);
+  assert.equal(await state().saveFile('a'), false);
+  assert.equal(state().openTabs[0].isUnsaved, true);
+  accepted = true;
+  assert.equal(await state().saveFile('a'), true);
+  assert.equal(state().openTabs[0].isUnsaved, false);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(events, []);
+});

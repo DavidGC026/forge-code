@@ -1,4 +1,6 @@
 import { extensionCard } from '../../extensions/extensionSearch';
+import { readMountedTab } from '../../extensions/mounts';
+import { cleanIpcError } from '../utils/ipcError';
 import { customResource } from '../../../electron/extensions/domain/virtual-documents.ts';
 import { openWith } from '../../extensions/openWith';
 import { mergeProblems } from '../../extensions/diagnosticMarkers';
@@ -83,8 +85,20 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     }
 
     if (customResource(filePath)) {
-      const tab = openTabs.find(item => item.virtual && item.path === filePath);
-      if (!tab) return { success: false, filePath, message: 'El documento virtual ya no está disponible.' };
+      let tab = openTabs.find(item => (item.virtual || item.mounted) && item.path === filePath);
+      if (!tab && workspacePath) {
+        try {
+          const loaded = await readMountedTab(filePath);
+          if (get().workspacePath !== workspacePath) return { success: false, filePath };
+          tab = get().openTabs.find(item => item.id === loaded.id);
+          if (!tab) {
+            tab = loaded;
+            set(state => ({ openTabs: [...state.openTabs, loaded] }));
+          }
+        } catch (error) { return { success: false, filePath, message: cleanIpcError((error as Error).message) }; }
+      }
+      if (!tab || tab.mounted?.disconnected)
+        return { success: false, filePath, message: 'El documento virtual ya no está disponible.' };
       if (options?.makeFrontmost !== false) get().setActiveTab(tab.id);
       const reveal = findTextReveal(tab.content, options);
       if (reveal) set({ pendingEditorReveal: { id: Date.now(), filePath, selection: reveal } });
@@ -330,7 +344,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     const tab = get().openTabs.find((t) => t.id === tabId);
     set({
       activeTabId: tabId,
-      ...(tab && !tab.virtual && !tab.extension && !tab.webview ? { selectedPath: tab.path, selectedKind: 'file' as SelectedNodeKind } : {}),
+      ...(tab && !tab.virtual && !tab.mounted && !tab.extension && !tab.webview ? { selectedPath: tab.path, selectedKind: 'file' as SelectedNodeKind } : {}),
     });
     notifyActiveLanguage(tab?.language);
   },
@@ -338,7 +352,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
   updateTabContent: (tabId: string, content: string) => {
     set((state) => ({
       openTabs: state.openTabs.map((t) =>
-        t.id === tabId && !t.virtual
+        t.id === tabId && !t.virtual && (!t.mounted || t.mounted.writable)
           ? { ...t, content, isUnsaved: content !== t.savedContent }
           : t
       ),

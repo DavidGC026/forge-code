@@ -1,3 +1,4 @@
+import { customResource } from '../../../electron/extensions/domain/virtual-documents';
 import { useEffect } from 'react';
 import { AlertCircle, FileWarning, Save, X } from 'lucide-react';
 import { useStore } from '../../store';
@@ -39,13 +40,16 @@ export default function DocumentDialogs() {
   const { files, respond, missing } = prompt;
   const conflict = prompt.kind === 'conflict';
   const plural = files.length > 1;
+  const provider = conflict && customResource(files[0] ?? '');
+  const source = provider ? 'del proveedor' : 'del disco';
+  const changes = provider ? 'El archivo virtual cambió' : 'El archivo cambió en disco';
   return (
     <Modal
-      title={conflict ? (missing ? 'Se eliminó el archivo' : 'El archivo cambió en disco') : 'Cambios sin guardar'}
+      title={conflict ? (missing ? 'Se eliminó el archivo' : changes) : 'Cambios sin guardar'}
       icon={conflict ? <FileWarning size={17} className="text-forge-gold" /> : <Save size={16} className="text-forge-gold" />}
       onClose={() => respond('cancel')}
       footer={<>
-        {conflict ? (!missing && <button className="mr-auto text-forge-text hover:underline" onClick={() => respond('reload')}>Usar versión del disco</button>) :
+        {conflict ? (!missing && <button className="mr-auto text-forge-text hover:underline" onClick={() => respond('reload')}>Usar versión {source}</button>) :
           <button className="mr-auto text-forge-text hover:underline" onClick={() => respond('discard')}>No guardar</button>}
         <button autoFocus className="forge-secondary-button" onClick={() => respond('cancel')}>Cancelar</button>
         <button className="forge-primary-button" onClick={() => respond(conflict ? 'overwrite' : 'save')}>
@@ -54,10 +58,10 @@ export default function DocumentDialogs() {
       </>}
     >
       <p>{conflict
-        ? (missing ? 'El archivo ya no existe en su ubicación original.' : 'Sobrescribir reemplaza los cambios externos. Usar la versión del disco descarta tu edición.')
+        ? (missing ? 'El archivo ya no existe en su ubicación original.' : 'Sobrescribir reemplaza los cambios externos. Usar la versión ' + source + ' descarta tu edición.')
         : (plural ? '¿Quieres guardar estos archivos antes de cerrar?' : '¿Quieres guardar los cambios antes de cerrar?')}</p>
       <ul className="max-h-[36vh] overflow-auto space-y-1 border-l-2 border-forge-accent pl-3 font-mono text-xs text-forge-text-dim">
-        {files.map(file => <li key={file} className="break-all">{file}</li>)}
+        {files.map(file => <li key={file} className="break-all">{file.startsWith('forge-draft:/') ? 'Copia en memoria · ' + decodeURIComponent(file.split('/').pop()!) : file}</li>)}
       </ul>
     </Modal>
   );

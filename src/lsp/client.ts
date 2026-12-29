@@ -488,11 +488,8 @@ class LspClient {
     // model.uri can also be of scheme 'file' already if Monaco picks that up.
     const u = model.uri;
     if (!u) return null;
-    // If Monaco produced something like `inmemory://` (default), bail.
-    if (u.scheme && u.scheme !== 'file' && u.path && u.path.startsWith('/')) {
-      // Treat path-only URIs as filesystem paths.
-      return pathToFileUri(u.path);
-    }
+    // A provider URI can have exactly the same path as an open disk file.
+    if (u.scheme && u.scheme !== 'file') return null;
     if (u.scheme === 'file') {
       return u.toString();
     }

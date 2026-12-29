@@ -35,7 +35,7 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
 
   function scheduleAutoSave(id: string) {
     cancelAutoSave(id);
-    if (!get().autoSave || !find(id)?.isUnsaved) return;
+    if (!get().autoSave || !find(id)?.isUnsaved || find(id)?.mounted?.disconnected) return;
     timers.set(id, window.setTimeout(() => {
       timers.delete(id);
       if (!get().autoSave || !find(id)?.isUnsaved) return;
@@ -45,7 +45,7 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
   }
 
   function complete(tab: Tab, disk: string, reload = false) {
-    if (!find(tab.id)) return false;
+    if (find(tab.id)?.path !== tab.path) return false;
     set((state) => ({
       saveError: null,
       openTabs: state.openTabs.map((entry) => {
@@ -54,7 +54,7 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
         return { ...entry, content, savedContent: disk, isUnsaved: content !== disk };
       }),
     }));
-    if (tab.notebook) return find(tab.id)?.isUnsaved === false;
+    if (tab.notebook || tab.mounted?.disconnected) return find(tab.id)?.isUnsaved === false;
     // An SSH round trip can outlive a keystroke. Tell the host what reached
     // disk, then restore the newer dirty snapshot in the correct order.
     if (!reload) documentSyncService.save(tab.path, disk);
@@ -96,28 +96,38 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
       return false;
     }
     if (automatic && (!state.autoSave || !before.isUnsaved)) return !before.isUnsaved;
-    if (!before.notebook && !before.custom && state.formatOnSave && id === state.activeTabId) {
+    if (!before.mounted && !before.notebook && !before.custom && state.formatOnSave && id === state.activeTabId) {
       try { await state.formatActiveDocument?.(); } catch { /* best-effort formatting */ }
     }
     const tab = find(id);
     if (!tab || tab.path !== before.path || get().agentStreamingPaths.has(tab.path)) return false;
     try {
       if (tab.notebook) return await saveNotebook(tab, !automatic && expected === undefined);
-      const result = await window.electronAPI.saveDocument(tab.path, tab.content, tab.savedContent);
+      if (tab.mounted?.disconnected) {
+        if (automatic || expected !== undefined) return false;
+        return await window.electronAPI.ext.mounts.saveCopy(tab.content) && complete(tab, tab.content);
+      }
+      if (tab.mounted && !tab.mounted.writable) return false;
+      if (!tab.mounted && /^[a-z][a-z0-9+.-]+:/i.test(tab.path) && !tab.path.startsWith('ssh://')) return false;
+      const save = (base: string | null) => tab.mounted
+        ? window.electronAPI.ext.mounts.request({ action: 'save', key: tab.mounted.key,
+          uri: tab.path, content: tab.content, expected: base })
+        : window.electronAPI.saveDocument(tab.path, tab.content, base);
+      const result = await save(tab.savedContent);
       if (result.saved) return complete(tab, tab.content);
       if (automatic || expected !== undefined || get().savePrompt) {
         set({ saveError: 'Cambió fuera de Forge Code. Revisa ' + tab.name + ' con Guardar.' });
         return false;
       }
       const choice = await ask({ kind: 'conflict', files: [tab.path], missing: result.disk === null });
-      if (find(id)?.content !== tab.content) return false;
+      if (find(id)?.content !== tab.content || find(id)?.path !== tab.path) return false;
       if (choice === 'reload' && result.disk !== null) {
         complete(tab, result.disk, true);
         return false;
       }
       if (choice !== 'overwrite') return false;
       // Approval covers only the conflicting version we just showed.
-      const retry = await window.electronAPI.saveDocument(tab.path, tab.content, result.disk);
+      const retry = await save(result.disk);
       if (!retry.saved) throw new Error('El archivo volvió a cambiar. Revisa la nueva versión.');
       return complete(tab, tab.content);
     } catch (err) {

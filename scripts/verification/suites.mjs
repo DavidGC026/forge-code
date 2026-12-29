@@ -33,6 +33,7 @@ export const smoke = {
   'debug-tasks': 'Tareas antes y después de depurar',
   execution: 'Tareas, pruebas y depuración', webviews: 'Vistas web', recovery: 'Restauración de paneles',
   editors: 'Editores personalizados', notebooks: 'Cuadernos', browser: 'Web Worker',
+  mounts: 'Carpetas virtuales',
   virtual: 'Documentos virtuales', marketplace: 'Tienda y perfiles', health: 'Diagnóstico y recuperación',
 };
 

@@ -85,7 +85,7 @@ export function refreshTabLanguages(tabs: Tab[], resolve: (path: string) => stri
   let changed = false;
   const next = tabs.map(tab => {
     if (!tab.path || tab.virtual || tab.imageDataUrl || tab.notebook || tab.webview || tab.extension || tab.gitDiff) return tab;
-    const language = resolve(tab.path);
+    const language = resolve(tab.mounted ? tab.name : tab.path);
     if (language === tab.language) return tab;
     changed = true;
     return { ...tab, language };

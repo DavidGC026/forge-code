@@ -104,7 +104,7 @@ export function filterMenuItems(
 function resourceKeys(path: string, name: string): Record<string, unknown> {
   const dot = name.lastIndexOf('.');
   return {
-    resourceScheme: 'file',
+    resourceScheme: /^([a-z][a-z0-9+.-]+):/i.exec(path)?.[1]?.toLowerCase() || 'file',
     resourcePath: path,
     resourceFilename: name,
     resourceExtname: dot > 0 ? name.slice(dot) : '',

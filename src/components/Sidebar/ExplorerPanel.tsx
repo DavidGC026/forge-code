@@ -1,6 +1,7 @@
 import { displayPath, resourceName } from '../../store/utils/editorPaths';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useStore } from '../../store';
+import VirtualFolders from './VirtualFolders';
 import { OutlineSection } from './OutlineSection';
 import { isHtmlFile, type GitChange, type Tab, type TreeNode } from '../../types';
 import { gitStatusLabel } from '../../utils/gitHelpers';
@@ -947,6 +948,8 @@ export default function ExplorerPanel() {
         ))}
       </div>
 
+      <VirtualFolders />
+
       {ctxMenu && (
         <ContextMenu
           state={ctxMenu}
@@ -1037,7 +1040,7 @@ function activeEditorFilePath(
   activeTabId: string | null,
 ): string | null {
   const tab = openTabs.find((t) => t.id === activeTabId);
-  if (!tab || tab.imageDataUrl || !workspacePath) return null;
+  if (!tab || tab.virtual || tab.mounted || tab.imageDataUrl || !workspacePath) return null;
   if (tab.gitDiff) return tab.gitDiff.relPath;
   const rel = toWorkspaceRelPath(workspacePath, tab.path);
   return rel || null;

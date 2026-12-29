@@ -814,6 +814,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     mounts: {
       ...extensionFeed<import('./extensions/domain/virtual-files').MountSnapshot>('ext:mounts'),
       request: query => ipcRenderer.invoke('ext:mounts:request', query),
+      saveCopy: content => ipcRenderer.invoke('ext:mounts:saveCopy', content),
     },
     auth: {
       ...extensionFeed<import('./extensions/domain/authentication').AuthSnapshot>('ext:auth'),

@@ -116,6 +116,7 @@ export type MountResponse = {
 };
 export type MountApi = {
   snapshot(): Promise<MountSnapshot>;
+  saveCopy(content: string): Promise<boolean>;
   request<T extends MountRequest>(query: T): Promise<MountResponse[T['action']]>;
   onChange(callback: (snapshot: MountSnapshot) => void): { dispose(): void };
 };

@@ -1,3 +1,4 @@
+import { customResource } from '../../../electron/extensions/domain/virtual-documents';
 import type { Slice, LiveServerSlice } from '../contract';
 
 export const createLiveServerSlice: Slice<LiveServerSlice> = (set, get) => ({
@@ -10,6 +11,7 @@ export const createLiveServerSlice: Slice<LiveServerSlice> = (set, get) => ({
 
   // ── Live Server actions ─────────────────────────────────────────────
   startLiveServer: async (htmlPath: string) => {
+    if (customResource(htmlPath)) return;
     try {
       const status = await window.electronAPI.liveServer.start(htmlPath);
       set({

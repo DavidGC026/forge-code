@@ -220,7 +220,7 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
     }));
   }
 
-  if (workspacePath && gitIsRepo && activeTab && !activeTab.gitDiff && !activeTab.imageDataUrl) {
+  if (workspacePath && gitIsRepo && activeTab && !activeTab.virtual && !activeTab.mounted && !activeTab.gitDiff && !activeTab.imageDataUrl) {
     const change = gitChangeForFile(gitChanges, workspacePath, activeTab.path);
     if (change) {
       commands.unshift(withCategory(`Open Git Diff — ${change.relPath}`, 'Git', {
@@ -231,7 +231,7 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
     }
   }
 
-  if (activeTab && isHtmlFile(activeTab.path)) {
+  if (activeTab && !activeTab.virtual && !activeTab.mounted && isHtmlFile(activeTab.path)) {
     commands.unshift(withCategory('Toggle Live Server for Active HTML', 'Live Server', {
       id: 'ctx-live-server',
       action: wrap(() => void ctx.toggleLiveServer(activeTab.path)),
@@ -372,7 +372,7 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
     );
   }
 
-  if (activeTab && !isImageFile(activeTab.path) && !activeTab.gitDiff) {
+  if (activeTab && !activeTab.virtual && !activeTab.mounted && !isImageFile(activeTab.path) && !activeTab.gitDiff) {
     const aiOnActiveFile = (kind: EditorAIActionKind) => () => {
       void runEditorAIAction(
         kind,

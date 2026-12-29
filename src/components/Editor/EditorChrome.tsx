@@ -3,6 +3,7 @@ import { LockKeyhole, NotebookText, Blocks, ChevronRight, Command, FileCode2, Gi
 import { useStore } from '../../store';
 import { displayPath } from '../../store/utils/editorPaths';
 import { ResourceIcon } from '../Extensions/ResourceIcon';
+import MountedToolbar from './MountedToolbar';
 import { EditorActions } from '../Extensions/ActionsMenu';
 import type { Tab } from '../../types';
 
@@ -19,6 +20,7 @@ export function EditorToolbar() {
   const activeTab = openTabs.find((t) => t.id === activeTabId);
   if (!activeTab || activeTab.gitDiff || activeTab.extension || activeTab.notebook || activeTab.webview || activeTab.custom) return null;
 
+  if (activeTab.mounted) return <MountedToolbar tab={activeTab} />;
   if (activeTab.virtual) return (
     <div className="h-[30px] shrink-0 flex items-center gap-2 border-b border-forge-border/70 bg-forge-editor px-3 text-xs text-forge-text-dim">
       <LockKeyhole size={12} className="shrink-0 text-forge-gold" />
@@ -131,7 +133,7 @@ function TabContextMenu({
 
   const { closeTab, closeOtherTabs, closeAllTabs, closeSavedTabs, togglePinTab, workspacePath } =
     useStore.getState();
-  const isRealFile = !tab.virtual && !tab.gitDiff && !tab.extension && !tab.webview;
+  const isRealFile = !tab.virtual && !tab.mounted && !tab.gitDiff && !tab.extension && !tab.webview;
 
   return (
     <div
@@ -154,6 +156,7 @@ function TabContextMenu({
       {item('Cerrar otras', () => closeOtherTabs(tab.id))}
       {item('Cerrar guardadas', () => closeSavedTabs())}
       {item('Cerrar todas', () => closeAllTabs())}
+      {tab.mounted && item('Copiar URI', () => void navigator.clipboard.writeText(tab.mounted!.disconnected ?? tab.path))}
       {isRealFile && (
         <>
           <div className="context-menu-divider" />

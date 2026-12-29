@@ -56,6 +56,13 @@ y explica la elección. Las extensiones que aportan un único paquete de
 navegador pueden activar comandos, acceder a documentos y ofrecer ayuda
 al editar desde un Web Worker aislado.
 
+En proyectos locales de confianza, **Explorador → Carpetas virtuales → +**
+permite elegir un proveedor de archivos instalado y abrir una dirección de
+ese proveedor. El acceso empieza en solo lectura. Si autorizas escritura,
+las extensiones compatibles también podrán modificar esa carpeta durante
+la sesión. Si se desconecta el proveedor con cambios pendientes, usa
+**Guardar copia local** para conservarlos en un archivo nuevo.
+
 En una [carpeta SSH](./docs/remote-workspaces.md), **Extensiones → Confiar
 durante esta sesión** permite elegir qué paquetes se ejecutan en el
 servidor. Pulsa **Permitir por SSH** en la extensión y confirma la versión.
@@ -130,7 +137,7 @@ Las pruebas del editor están en `tests/editor/` y las de extensiones en
 `tests/extensions/`. Después de empaquetar, `pnpm test:desktop` verifica las
 [tareas, pruebas y depuración](./docs/extensions-phase7-progress.md),
 los [paneles web, editores y cuadernos](./docs/extensions-phase8-progress.md)
-las [extensiones de navegador y los documentos virtuales](./docs/extensions-phase9-progress.md),
+las [extensiones de navegador, las carpetas y los documentos virtuales](./docs/extensions-phase9-progress.md),
 la [tienda y la recuperación en modo seguro](./docs/extensions-phase10-progress.md)
 en una sesión gráfica de Linux. Se puede usar `xvfb-run -a pnpm test:desktop`
 cuando no haya una pantalla física.

@@ -8,6 +8,8 @@ import { productIcons } from './extensions/productIcons';
 import { editorMarks } from './extensions/editorMarks';
 import { watchDebug } from './extensions/debug';
 import OpenWithDialog from './components/Editor/OpenWithDialog';
+import { watchMounts } from './extensions/mounts';
+import { customResource } from '../electron/extensions/domain/virtual-documents';
 import { watchNotebooks } from './extensions/notebooks';
 import { watchWebviews } from './extensions/webviews';
 import { watchTerminals } from './extensions/terminals';
@@ -79,7 +81,7 @@ function buildClaudeEditorState(): ClaudeIdeEditorState {
     workspacePath: state.workspacePath,
     workspaceName: state.workspaceName,
     openEditors: state.openTabs
-      .filter((tab) => !tab.virtual && !tab.imageDataUrl && !tab.extension && !tab.notebook && !tab.webview && !tab.gitDiff)
+      .filter((tab) => !tab.virtual && !tab.mounted && !tab.imageDataUrl && !tab.extension && !tab.notebook && !tab.webview && !tab.gitDiff)
       .map((tab) => ({
         uri: toFileUri(tab.path),
         filePath: tab.path,
@@ -358,6 +360,7 @@ export default function App() {
   useEffect(watchTerminals, []);
   useEffect(watchWebviews, []);
   useEffect(watchNotebooks, []);
+  useEffect(watchMounts, []);
   useEffect(watchDebug, []);
   useEffect(() => watchTrees(panel => {
     useStore.setState({ activeSidebarPanel: panel, sidebarVisible: true });
@@ -440,6 +443,7 @@ export default function App() {
     const disposable = window.electronAPI.claudeIde.onCommand(async (command, args) => {
       const state = useStore.getState();
       if (command === 'openFile') {
+        if (customResource(String(args?.filePath || ''))) return { success: false };
         return state.openFilePath(String(args?.filePath || ''), {
           startText: typeof args?.startText === 'string' ? args.startText : undefined,
           endText: typeof args?.endText === 'string' ? args.endText : undefined,
@@ -449,7 +453,7 @@ export default function App() {
       }
       if (command === 'saveDocument') {
         const filePath = String(args?.filePath || '');
-        const tab = state.openTabs.find((t) => (
+        const tab = state.openTabs.find((t) => !t.mounted && !t.virtual && (
           t.path === filePath ||
           toFileUri(t.path) === filePath ||
           t.name === filePath ||
@@ -463,7 +467,7 @@ export default function App() {
       }
       if (command === 'closeTab') {
         const tabName = String(args?.tabName || '');
-        const tab = state.openTabs.find((t) => (
+        const tab = state.openTabs.find((t) => !t.mounted && !t.virtual && (
           t.name === tabName ||
           t.path === tabName ||
           resourceName(t.path) === tabName
