@@ -1587,10 +1587,10 @@ ipcMain.handle('lsp:start', async (_event, workspacePath: string) => {
   }
   if (isRemoteWorkspacePath(workspacePath)) {
     await lspManager.stop();
-    return true;
+    return false;
   }
   await lspManager.start(workspacePath);
-  return true;
+  return lspManager.isRunning();
 });
 
 ipcMain.handle('lsp:stop', async () => {

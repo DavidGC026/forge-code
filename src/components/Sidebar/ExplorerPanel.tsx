@@ -1085,13 +1085,18 @@ function OutlineSection() {
       return;
     }
     setBusy(true);
-    void lspClient.fetchDocumentSymbols(filePath).then((result) => {
-      if (!cancelled) {
-        setSymbols(result);
-        setBusy(false);
-      }
-    });
-    return () => { cancelled = true; };
+    const timer = window.setTimeout(() => {
+      void lspClient.fetchDocumentSymbols(filePath).then((result) => {
+        if (!cancelled) {
+          setSymbols(result);
+          setBusy(false);
+        }
+      });
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [filePath, tab?.content]);
 
   const jumpTo = (line: number) => {

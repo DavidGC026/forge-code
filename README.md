@@ -46,12 +46,16 @@ PTY no arranca, vuelve a ejecutar `rebuild:native`.
 | --- | --- |
 | `pnpm dev` | Vite en `:5173`, compila Electron y abre la ventana |
 | `pnpm build` | Compila `dist-electron/` + `dist/` (renderer) |
+| `pnpm test` | Pruebas de editor y extensiones |
+| `pnpm typecheck` | TypeScript del editor y de Electron |
 | `pnpm test:extensions` | Suite `node:test` de `tests/extensions/` |
 | `pnpm package` | AppImage Linux en `release/` |
 | `pnpm rebuild:native` | Rebuild de `node-pty` contra la ABI de Electron |
 
-No hay tests del renderer, de Git, de LSP ni de SSH. La única suite es
-la de extensiones.
+El AppImage incluye Monaco y TypeScript. Se pueden abrir documentos y
+consultar símbolos TS/JS sin red y sin instalar dependencias en el proyecto.
+Las pruebas del editor están en `tests/editor/` y las de extensiones en
+`tests/extensions/`.
 
 Repositorios, publicación y descargas: [repositories-and-releases.md](./docs/repositories-and-releases.md).
 

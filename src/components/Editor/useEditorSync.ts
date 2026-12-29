@@ -54,7 +54,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     for (const tab of openTabs) {
       if (previouslyOpened.has(tab.path)) continue;
       // Image and extension-detail tabs are never sent to the language server.
-      if (tab.imageDataUrl || tab.extension) continue;
+      if (tab.imageDataUrl || tab.extension || tab.gitDiff) continue;
       if (!getLspLanguageId(tab.path)) continue;
       lspClient.openDocument(tab.path, tab.content);
       previouslyOpened.add(tab.path);

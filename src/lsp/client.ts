@@ -280,6 +280,8 @@ class LspClient {
   private monaco: Monaco | null = null;
   private attached = false;
   private workspaceStarted = false;
+  private starting: Promise<boolean> | null = null;
+  private readonly queued = new Map<string, string>();
   private openDocs = new Map<string, OpenDoc>(); // key = uri
   private diagnosticsDispose: { dispose: () => void } | null = null;
   // Tracks which models have markers from us so we can clear them all
@@ -333,19 +335,34 @@ class LspClient {
    *  Resets all per-document tracking. */
   async startWorkspace(workspacePath: string): Promise<void> {
     if (!workspacePath) return;
-    // Reset doc state — server is fresh, any "open" we tracked before is stale.
     this.resetDocState();
+    this.workspaceStarted = false;
+    this.queued.clear();
+    // Opening a tab can beat the initialize response. Replay only live
+    // buffers from this generation, with the last text typed during startup.
+    const starting = window.electronAPI.lsp.start(workspacePath);
+    this.starting = starting;
     try {
-      await window.electronAPI.lsp.start(workspacePath);
-      this.workspaceStarted = true;
+      const running = await starting;
+      if (this.starting !== starting) return;
+      this.workspaceStarted = running;
+      if (running) {
+        for (const [file, text] of this.queued) this.openDocument(file, text);
+      }
     } catch (err) {
       console.warn('[forge:lsp] start failed:', (err as Error)?.message);
-      this.workspaceStarted = false;
+    } finally {
+      if (this.starting === starting) {
+        this.starting = null;
+        this.queued.clear();
+      }
     }
   }
 
   /** Stop the language server and clear all markers / doc state. */
   async stopWorkspace(): Promise<void> {
+    this.starting = null;
+    this.queued.clear();
     this.workspaceStarted = false;
     this.resetDocState();
     this.clearAllMarkers();
@@ -364,7 +381,10 @@ class LspClient {
 
   /** Send textDocument/didOpen for a file. No-op for non-TS/JS paths. */
   openDocument(filePath: string, text: string): void {
-    if (!this.workspaceStarted) return;
+    if (!this.workspaceStarted) {
+      if (this.starting && getLspLanguageId(filePath)) this.queued.set(filePath, text);
+      return;
+    }
     const languageId = getLspLanguageId(filePath);
     if (!languageId) return;
     const uri = pathToFileUri(filePath);
@@ -391,7 +411,10 @@ class LspClient {
 
   /** Debounced textDocument/didChange. */
   changeDocument(filePath: string, text: string): void {
-    if (!this.workspaceStarted) return;
+    if (!this.workspaceStarted) {
+      if (this.starting && getLspLanguageId(filePath)) this.queued.set(filePath, text);
+      return;
+    }
     if (!getLspLanguageId(filePath)) return;
     const uri = pathToFileUri(filePath);
     const doc = this.openDocs.get(uri);
@@ -441,6 +464,7 @@ class LspClient {
 
   /** Send textDocument/didClose. */
   closeDocument(filePath: string): void {
+    this.queued.delete(filePath);
     if (!this.workspaceStarted) return;
     const uri = pathToFileUri(filePath);
     const doc = this.openDocs.get(uri);
@@ -645,6 +669,9 @@ class LspClient {
     if (!getLspLanguageId(filePath) || !window.electronAPI?.lsp) return [];
     const uri = pathToFileUri(filePath);
     try {
+      if (this.starting) await this.starting;
+      if (!this.workspaceStarted || !this.openDocs.has(uri)) return [];
+      await this.flushPendingForUri(uri);
       const result = await window.electronAPI.lsp.request('textDocument/documentSymbol', {
         textDocument: { uri },
       });

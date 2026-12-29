@@ -113,6 +113,20 @@ for (const dep of Object.keys(appPkg.dependencies ?? {})) {
   ensurePackage(dep);
 }
 
+// Fail before packaging an editor that would need a CDN or a workspace
+// installation of TypeScript. These are runtime assets, even if tsc also
+// happens to be part of the build.
+for (const asset of [
+  'monaco-editor/min/vs/loader.js',
+  'monaco-editor/min/vs/editor/editor.main.js',
+  'typescript/lib/tsserver.js',
+  'typescript-language-server/lib/cli.mjs',
+]) {
+  if (!fs.existsSync(path.join(stagingNodeModules, asset))) {
+    throw new Error('Falta un recurso del editor: ' + asset);
+  }
+}
+
 fs.writeFileSync(
   path.join(stagingRoot, 'package.json'),
   JSON.stringify(stagingPkg, null, 2),

@@ -21,8 +21,14 @@ nuevo cwd.
 ## Alcance
 
 Lenguajes: TypeScript, JavaScript, TSX, JSX. El binario se resuelve
-desde el `typescript-language-server` de las dependencias (también con
-el layout de symlinks de pnpm).
+desde el `typescript-language-server` de las dependencias. El empaquetado
+verifica que tanto ese binario como `typescript/lib/tsserver.js` y el
+cargador de Monaco estén presentes. La interfaz usa el Monaco local en el
+editor y los diffs, sin solicitar scripts al CDN.
+
+Mientras arranca el proceso, cada pestaña TS/JS conserva su última versión
+para `didOpen`. El cierre de la pestaña o el cambio de carpeta cancela esa
+entrega. Si falla el arranque, el cliente no marca el servicio como listo.
 
 No hay formatters, linters ni language features aportados por
 extensiones. Eso es Milestone 5
