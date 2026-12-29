@@ -1,0 +1,12 @@
+{
+  "name": "virtual-reader",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./index.js",
+  "contributes": {
+    "commands": [
+      { "command": "fixture.virtual.read", "title": "Leer informe desde Node" }
+    ]
+  }
+}

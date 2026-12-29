@@ -1,3 +1,4 @@
+import { virtualScheme } from '../../electron/extensions/domain/virtual-documents.ts';
 import type * as Monaco from 'monaco-editor';
 import type { DiagnosticsApi, DiagnosticsSnapshot, DiagnosticGroup } from '../../electron/extensions/domain/diagnostics';
 import type { Problem } from '../types';
@@ -59,7 +60,7 @@ export class DiagnosticMarkers {
     const severity = [levels.Error, levels.Warning, levels.Info, levels.Hint];
     const markers: Monaco.editor.IMarkerData[] = [];
     for (const group of this.latest.groups) {
-      const uri = group.uri.includes('://') ? monaco.Uri.parse(group.uri) : monaco.Uri.file(group.uri);
+      const uri = group.uri.includes('://') || virtualScheme(group.uri) ? monaco.Uri.parse(group.uri) : monaco.Uri.file(group.uri);
       if (model.uri.toString() !== uri.toString()) continue;
       for (const item of group.items) {
         markers.push({

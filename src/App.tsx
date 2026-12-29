@@ -79,7 +79,7 @@ function buildClaudeEditorState(): ClaudeIdeEditorState {
     workspacePath: state.workspacePath,
     workspaceName: state.workspaceName,
     openEditors: state.openTabs
-      .filter((tab) => !tab.imageDataUrl && !tab.extension && !tab.notebook && !tab.webview && !tab.gitDiff)
+      .filter((tab) => !tab.virtual && !tab.imageDataUrl && !tab.extension && !tab.notebook && !tab.webview && !tab.gitDiff)
       .map((tab) => ({
         uri: toFileUri(tab.path),
         filePath: tab.path,

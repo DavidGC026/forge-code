@@ -1,3 +1,4 @@
+import { customResource } from '../../../electron/extensions/domain/virtual-documents.ts';
 import { openWith } from '../../extensions/openWith';
 import { mergeProblems } from '../../extensions/diagnosticMarkers';
 import type { Slice, EditorSlice, OpenFilePathOptions, SelectedNodeKind } from '../contract';
@@ -80,6 +81,14 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
       return { success: false, filePath, message: 'Missing file path.' };
     }
 
+    if (customResource(filePath)) {
+      const tab = openTabs.find(item => item.virtual && item.path === filePath);
+      if (!tab) return { success: false, filePath, message: 'El documento virtual ya no está disponible.' };
+      if (options?.makeFrontmost !== false) get().setActiveTab(tab.id);
+      const reveal = findTextReveal(tab.content, options);
+      if (reveal) set({ pendingEditorReveal: { id: Date.now(), filePath, selection: reveal } });
+      return { success: true, filePath, languageId: tab.language, lineCount: countLines(tab.content) };
+    }
     const resolvedPath = workspacePath
       ? resolveWorkspacePath(workspacePath, filePath)
       : filePath;
@@ -320,7 +329,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     const tab = get().openTabs.find((t) => t.id === tabId);
     set({
       activeTabId: tabId,
-      ...(tab && !tab.webview ? { selectedPath: tab.path, selectedKind: 'file' as SelectedNodeKind } : {}),
+      ...(tab && !tab.virtual && !tab.extension && !tab.webview ? { selectedPath: tab.path, selectedKind: 'file' as SelectedNodeKind } : {}),
     });
     notifyActiveLanguage(tab?.language);
   },
@@ -328,7 +337,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
   updateTabContent: (tabId: string, content: string) => {
     set((state) => ({
       openTabs: state.openTabs.map((t) =>
-        t.id === tabId
+        t.id === tabId && !t.virtual
           ? { ...t, content, isUnsaved: content !== t.savedContent }
           : t
       ),

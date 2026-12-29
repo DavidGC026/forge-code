@@ -121,7 +121,7 @@ Las pruebas del editor están en `tests/editor/` y las de extensiones en
 `tests/extensions/`. Después de empaquetar, `pnpm test:desktop` verifica las
 [tareas, pruebas y depuración](./docs/extensions-phase7-progress.md),
 los [paneles web, editores y cuadernos](./docs/extensions-phase8-progress.md)
-y las [extensiones de navegador](./docs/extensions-phase9-progress.md)
+y las [extensiones de navegador y los documentos virtuales](./docs/extensions-phase9-progress.md)
 en una sesión gráfica de Linux. Se puede usar `xvfb-run -a pnpm test:desktop`
 cuando no haya una pantalla física.
 

@@ -67,6 +67,7 @@ export interface EditorApplyEditsRequest {
 
 /** A request from an extension to reveal a document. */
 export interface EditorShowRequest {
+  virtual?: import('./extensions/domain/virtual-documents').VirtualPresentation;
   asText?: boolean;
   id: number;
   uri: string;

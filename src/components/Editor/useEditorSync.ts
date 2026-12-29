@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { editor } from 'monaco-editor';
+import { virtualTabs } from '../../extensions/virtualDocuments';
 import { useStore } from '../../store';
 import { lspClient, getLspLanguageId } from '../../lsp/client';
 import { documentSyncService, editorSyncService } from '../../extensions/registry';
@@ -55,7 +56,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
       if (previouslyOpened.has(tab.path)) continue;
       // Image and extension-detail tabs are never sent to the language server.
       if (tab.imageDataUrl || tab.notebook || tab.webview || tab.extension || tab.gitDiff) continue;
-      if (!getLspLanguageId(tab.path)) continue;
+      if (tab.virtual || !getLspLanguageId(tab.path)) continue;
       lspClient.openDocument(tab.path, tab.content);
       previouslyOpened.add(tab.path);
     }
@@ -110,7 +111,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
         const model = editorInstance?.getModel();
         const state = useStore.getState();
         const tab = state.openTabs.find((entry) => entry.path === request.uri);
-        if (!tab || tab.notebook || tab.content !== request.expected || state.agentStreamingPaths.has(tab.path)) {
+        if (!tab || tab.virtual || tab.notebook || tab.content !== request.expected || state.agentStreamingPaths.has(tab.path)) {
           api.respondApplyEdits(request.id, false);
           return;
         }
@@ -173,7 +174,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     const subscription = api.onSaveDocument(({ id, uri, expected }) => {
       const state = useStore.getState();
       const tab = state.openTabs.find(item => item.path === uri);
-      if (!tab || tab.notebook || tab.content !== expected || state.agentStreamingPaths.has(uri)) {
+      if (!tab || tab.virtual || tab.notebook || tab.content !== expected || state.agentStreamingPaths.has(uri)) {
         api.respondSaveDocument(id, false);
         return;
       }
@@ -197,10 +198,26 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
           // `preserveFocus` decides whether the tab comes to the front: an
           // extension revealing a document in the background must not steal
           // the user's caret.
-          const result = await openFilePath(request.uri, {
-            makeFrontmost: !request.preserveFocus, asText: request.asText,
-          });
-          if (result.success) {
+          let success: boolean;
+          if (request.virtual) {
+            const state = useStore.getState();
+            const next = virtualTabs(state.openTabs, state.activeTabId, request.uri, request.virtual, request.preserveFocus);
+            if (next) {
+              useStore.setState(next);
+              if (request.virtual.action === 'change') {
+                documentSyncService.change(request.uri, request.virtual.content, false);
+                documentSyncService.flush(request.uri);
+              }
+              if (request.virtual.action === 'close') documentSyncService.close(request.uri);
+            }
+            success = !!next;
+          } else {
+            success = (await openFilePath(request.uri, {
+              makeFrontmost: !request.preserveFocus, asText: request.asText,
+            })).success;
+          }
+          if (request.virtual?.action === 'close') shown = success;
+          else if (success) {
             // React publishes the new document and layout after rendering
             // the tab. The host must receive both before the response.
             for (let frame = 0; frame < 30 && !documentSyncService.tracked.includes(request.uri); frame++) {

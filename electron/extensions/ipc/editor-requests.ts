@@ -1,3 +1,4 @@
+import type { VirtualPresentation } from '../domain/virtual-documents';
 import type { TreeReveal } from '../domain/trees';
 import { ipcMain, webContents, type WebContents } from 'electron';
 
@@ -9,6 +10,7 @@ type Pending = { window: WebContents; channel: string; finish: (ok: boolean) => 
 export class EditorRequests {
   private readonly pending = new Map<number, Pending>();
   private readonly windows = new Map<string, WebContents>();
+  private readonly previews = new Map<number, WebContents>();
   private readonly watching = new WeakSet<WebContents>();
   private next = 1;
   constructor(private readonly focused: () => WebContents | undefined,
@@ -29,6 +31,7 @@ export class EditorRequests {
     if (this.watching.has(web)) return;
     this.watching.add(web);
     const forget = () => {
+      for (const [key, window] of this.previews) if (window === web) this.previews.delete(key);
       for (const [uri, window] of this.windows) {
         if (window !== web) continue;
         this.windows.delete(uri);
@@ -71,8 +74,16 @@ export class EditorRequests {
     return this.send(uri, 'show', 'shown', { preserveFocus: true, asText: true }, window);
   };
 
-  show = (uri: string, options: { preserveFocus: boolean }) =>
-    this.send(uri, 'show', 'shown', options, this.focused());
+  show = async (uri: string, options: { preserveFocus: boolean; virtual?: VirtualPresentation }) => {
+    const { virtual } = options;
+    if (!virtual) return this.send(uri, 'show', 'shown', options, this.focused());
+    const target = this.previews.get(virtual.key) ?? this.windows.get(uri) ??
+      (virtual.action === 'open' ? this.focused() : undefined);
+    if (!target) return false;
+    if (virtual.action === 'open') this.previews.set(virtual.key, target);
+    try { return await this.send(uri, 'show', 'shown', options, target); }
+    finally { if (virtual.action === 'open') this.previews.delete(virtual.key); }
+  };
 
   apply = (uri: string, edits: unknown[], expected: string) =>
     this.send(uri, 'applyEdits', 'editsApplied', { edits, expected }, this.windows.get(uri));

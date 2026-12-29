@@ -31,6 +31,7 @@ test('the editor hook publishes a new document before its first editor layout', 
     '../../lsp/client': { lspClient: {}, getLspLanguageId: () => null },
     '../../extensions/registry': { documentSyncService, editorSyncService },
     '../../extensions/documentSync': sync,
+    '../../extensions/virtualDocuments': require('../../src/extensions/virtualDocuments.ts'),
   };
   const exports = {};
   new Function('require', 'exports', 'window', compiled)(name => {

@@ -179,3 +179,29 @@ En Linux, `tests/smoke/browser.cjs` cierra el Worker desde la propia extensión,
 espera la detección, comprueba la retirada de comandos y ayuda de lenguaje,
 ejecuta un comando de Node en paralelo y recupera el estado tras reiniciar.
 Las pruebas de servicios cubren diagnósticos tardíos y celdas modificadas.
+
+## M9.8 · Documentos virtuales de solo lectura
+
+`workspace.registerTextDocumentContentProvider` permite que una extensión
+Node local o de navegador ofrezca texto para un esquema propio. En una
+carpeta de confianza, `openTextDocument` obtiene el documento y
+`showTextDocument` abre una pestaña con su origen y el indicador **Solo
+lectura**. `onDidChange` actualiza el contenido sin mover el foco.
+Los proveedores se consultan en orden hasta obtener una cadena. Al retirar
+el proveedor o la confianza se cancelan lecturas y se cierran sus pestañas.
+
+El editor mantiene separado este contenido de los archivos locales y SSH.
+No se guarda en el proyecto, se excluye del LSP nativo y de los comandos de
+archivo, y se rechazan escrituras por `workspace.fs` o `applyEdit`. Se
+reservan los esquemas del sistema y se limitan las cargas a 64 documentos
+y 1 048 576 unidades de texto UTF-16 por documento, con 8 388 608 en total.
+Las consultas deben conservar el mismo URI, incluidos consulta y fragmento.
+
+La prueba `node tests/smoke/virtual.cjs` usa dos VSIX. Un Worker ofrece
+un informe, Node lo lee y el editor verifica cambios visibles y en segundo
+plano, protección de escritura y cierre al cambiar de proveedor o confianza.
+`tests/extensions/virtual-documents.test.cjs` comprueba además cancelación,
+cuotas, concurrencia y selección de proveedores.
+
+El alcance de este incremento es la [API de documentos virtuales](https://code.visualstudio.com/api/extension-guides/virtual-documents).
+No monta carpetas virtuales como raíz del proyecto.

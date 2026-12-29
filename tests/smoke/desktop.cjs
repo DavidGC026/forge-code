@@ -113,7 +113,8 @@ async function connect(profile, child) {
       catch { return false; }
     });
   };
-  return { evaluate, wait, click, key, reload, close: () => socket.close() };
+  const insertText = text => send('Input.insertText', { text });
+  return { evaluate, wait, click, key, insertText, reload, close: () => socket.close() };
 }
 
 async function desktop({ fixtures, setup, run, executable = process.argv[2] || 'release/linux-unpacked/forge-code' }) {

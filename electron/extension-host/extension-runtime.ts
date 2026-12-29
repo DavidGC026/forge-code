@@ -630,7 +630,7 @@ export class ExtensionRuntime {
 
   private workspaceApiFor(extensionId: string) {
     const workspace = createWorkspaceApi(this.options, this.documents, extensionId, this.notebooks, this.events);
-    Object.assign(workspace.api, this.features.books!.workspace(extensionId));
+    Object.assign(workspace.api, this.features.books!.workspace(extensionId), this.features.virtual.workspace(extensionId));
     this.workspaces.set(extensionId, workspace);
     return workspace.api;
   }

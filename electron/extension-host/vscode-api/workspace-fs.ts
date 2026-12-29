@@ -144,8 +144,9 @@ export function createFileSystemApi(request: FileSystemRequest): Record<string, 
         overwrite: options?.overwrite === true,
       });
     },
-    async isWritableFileSystem() {
-      return true;
+    isWritableFileSystem(scheme: string) {
+      if (scheme === 'file' || scheme === 'ssh') return true;
+      return undefined;
     },
   };
 }

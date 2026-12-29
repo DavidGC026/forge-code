@@ -1,3 +1,4 @@
+import { virtualScheme } from '../../../electron/extensions/domain/virtual-documents.ts';
 import type * as Monaco from 'monaco-editor';
 import type { RevealQuery } from '../../../electron/extensions/domain/navigation';
 import type { Span } from '../../../electron/extensions/domain/diagnostics';
@@ -103,7 +104,7 @@ export class ProviderBinding {
   }
 
   resource(path: string) {
-    return path.includes('://') ? this.monaco.Uri.parse(path) : this.monaco.Uri.file(path);
+    return path.includes('://') || virtualScheme(path) ? this.monaco.Uri.parse(path) : this.monaco.Uri.file(path);
   }
 
   async resolve(source: Monaco.Uri, target: Monaco.Uri) {

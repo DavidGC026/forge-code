@@ -1,0 +1,16 @@
+{
+  "name": "virtual",
+  "displayName": "Forge · Informes en memoria",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "browser": "./bundle.js",
+  "contributes": {
+    "commands": [
+      { "command": "fixture.virtual.show", "title": "Mostrar informe" },
+      { "command": "fixture.virtual.next", "title": "Actualizar informe" },
+      { "command": "fixture.virtual.state", "title": "Consultar informe" },
+      { "command": "fixture.virtual.dispose", "title": "Retirar informe" }
+    ]
+  }
+}

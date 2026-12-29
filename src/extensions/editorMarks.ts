@@ -1,3 +1,4 @@
+import { virtualScheme } from '../../electron/extensions/domain/virtual-documents.ts';
 import type * as Monaco from 'monaco-editor';
 import type { DecorationSnapshot, DecorationsApi } from '../../electron/extensions/domain/decorations';
 import type { DocumentSyncService } from './documentSync';
@@ -58,7 +59,7 @@ export class EditorMarks {
     if (!monaco || (!this.latest.groups.length && !this.applied.size)) return;
     const wanted = new Map<string, typeof this.latest.groups>();
     for (const group of this.latest.groups) {
-      const key = (group.uri.includes('://') ? monaco.Uri.parse(group.uri) : monaco.Uri.file(group.uri)).toString();
+      const key = (group.uri.includes('://') || virtualScheme(group.uri) ? monaco.Uri.parse(group.uri) : monaco.Uri.file(group.uri)).toString();
       let items = wanted.get(key);
       if (!items) wanted.set(key, items = []);
       items.push(group);

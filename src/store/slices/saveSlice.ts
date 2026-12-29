@@ -3,7 +3,7 @@ import type { Tab } from '../../types';
 import { documentSyncService } from '../../extensions/registry';
 import { cleanIpcError } from '../utils/ipcError';
 
-const editable = (tab: Tab) => !tab.extension && !tab.webview && !tab.imageDataUrl && !tab.gitDiff;
+const editable = (tab: Tab) => !tab.virtual && !tab.extension && !tab.webview && !tab.imageDataUrl && !tab.gitDiff;
 
 export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
   const timers = new Map<string, number>();

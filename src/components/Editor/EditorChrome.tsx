@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NotebookText, Blocks, ChevronRight, Command, FileCode2, GitBranch, Globe, Pin, Save, TerminalSquare, X } from 'lucide-react';
+import { LockKeyhole, NotebookText, Blocks, ChevronRight, Command, FileCode2, GitBranch, Globe, Pin, Save, TerminalSquare, X } from 'lucide-react';
 import { useStore } from '../../store';
 import { displayPath } from '../../store/utils/editorPaths';
 import { ResourceIcon } from '../Extensions/ResourceIcon';
@@ -18,6 +18,15 @@ export function EditorToolbar() {
 
   const activeTab = openTabs.find((t) => t.id === activeTabId);
   if (!activeTab || activeTab.gitDiff || activeTab.extension || activeTab.notebook || activeTab.webview || activeTab.custom) return null;
+
+  if (activeTab.virtual) return (
+    <div className="h-[30px] shrink-0 flex items-center gap-2 border-b border-forge-border/70 bg-forge-editor px-3 text-xs text-forge-text-dim">
+      <LockKeyhole size={12} className="shrink-0 text-forge-gold" />
+      <span className="shrink-0">Solo lectura</span>
+      <span className="truncate">{activeTab.virtual.owner}</span>
+      <span className="ml-auto truncate">{activeTab.name}</span>
+    </div>
+  );
 
   const rel = relativizePath(workspacePath, activeTab.path);
   const crumbs = rel.split('/').filter(Boolean);
@@ -122,7 +131,7 @@ function TabContextMenu({
 
   const { closeTab, closeOtherTabs, closeAllTabs, closeSavedTabs, togglePinTab, workspacePath } =
     useStore.getState();
-  const isRealFile = !tab.gitDiff && !tab.extension && !tab.webview;
+  const isRealFile = !tab.virtual && !tab.gitDiff && !tab.extension && !tab.webview;
 
   return (
     <div
@@ -243,7 +252,7 @@ export function TabBar() {
 
             <button
               role="tab" aria-selected={isActive} tabIndex={isActive || (!hasActiveTab && index === 0) ? 0 : -1}
-              title={`${tab.webview?.owner ?? displayPath(tab.path)}${tab.isUnsaved ? ' · Sin guardar' : ''}`}
+              title={`${tab.webview?.owner ?? tab.virtual?.owner ?? displayPath(tab.path)}${tab.isUnsaved ? ' · Sin guardar' : ''}`}
               className="min-w-0 flex-1 truncate text-left text-[12px] h-full"
               onKeyDown={(e) => {
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;

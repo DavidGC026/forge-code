@@ -1,3 +1,5 @@
+import { HostVirtualDocuments } from './virtual-documents';
+import type { VirtualEvent } from '../extensions/domain/virtual-documents';
 import { HostNotebooks } from './notebooks/host';
 import type { NotebookRegistry } from './notebook-registry';
 import type { BookEvent } from '../extensions/domain/notebook-protocol';
@@ -16,10 +18,12 @@ import { HostScm } from './scm';
 export class PortableFeatures {
   private auth: HostAuthentication;
   private scm: HostScm;
+  readonly virtual: HostVirtualDocuments;
   readonly books?: HostNotebooks;
   readonly uris: HostUriHandlers;
   private testing: HostTesting;
   constructor(ports: FeaturePorts, trusted: boolean, workspace: string | null = null, _context?: unknown, registry?: NotebookRegistry) {
+    this.virtual = new HostVirtualDocuments(ports);
     if (registry) this.books = new HostNotebooks(ports, registry);
     this.testing = new HostTesting(ports, trusted && !!workspace);
     this.auth = new HostAuthentication(ports);
@@ -38,6 +42,7 @@ export class PortableFeatures {
   }
 
   accept(owner: string, event: { name: string; payload: unknown }): unknown {
+    if (event?.name === 'virtual') return this.virtual.accept(owner, event.payload as VirtualEvent);
     if (event?.name === 'notebooks') return this.books?.accept(owner, event.payload as BookEvent) ?? false;
     if (event?.name === 'tests') return this.testing.accept(owner, event.payload as TestRequest);
     if (event?.name === 'auth') return this.auth.manage(owner, event.payload as HostManageAuth);
@@ -47,6 +52,7 @@ export class PortableFeatures {
   }
 
   release(owner?: string) {
+    this.virtual.release(owner);
     this.books?.release(owner);
     this.testing.release(owner);
     this.auth.release(owner);

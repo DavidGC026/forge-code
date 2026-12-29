@@ -1,3 +1,4 @@
+import { customResource } from '../domain/virtual-documents';
 /**
  * `workspace.fs`, main side.
  *
@@ -145,6 +146,9 @@ export class ExtensionFileSystem {
   ): Promise<string> {
     if (!target) {
       throw new ExtensionFileSystemError('FileNotFound', 'La operación requiere una ruta.');
+    }
+    if (customResource(target)) {
+      throw new ExtensionFileSystemError('NoPermissions', 'La dirección no corresponde al sistema de archivos.');
     }
     // Resolving first is what makes a symlink out of the workspace fail:
     // the string looks contained, the real path does not.
