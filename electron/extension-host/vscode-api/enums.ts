@@ -55,6 +55,8 @@ export const DiagnosticSeverity = Object.freeze({
   Hint: 3,
 } as const);
 
+export const DiagnosticTag = Object.freeze({ Unnecessary: 1, Deprecated: 2 } as const);
+
 export const LogLevel = Object.freeze({
   Off: 0,
   Trace: 1,
@@ -96,6 +98,7 @@ export const VSCODE_ENUMS = Object.freeze({
   InputBoxValidationSeverity,
   QuickPickItemKind,
   DiagnosticSeverity,
+  DiagnosticTag,
   LogLevel,
   UIKind,
   EndOfLine,

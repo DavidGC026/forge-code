@@ -25,6 +25,7 @@ export interface TextDocumentChangeEvent {
 }
 
 export class DocumentRegistry {
+  private readonly adopted = new Set<string>();
   private readonly documents = new Map<string, TextDocument>();
   private readonly onOpen = new EventEmitter<TextDocument>();
   private readonly onChange = new EventEmitter<TextDocumentChangeEvent>();
@@ -63,13 +64,19 @@ export class DocumentRegistry {
   /** Seeds the registry without firing events: this is the state that
    *  already existed when the host started, not something that happened. */
   reset(states: TextDocumentState[]): void {
+    this.adopted.clear();
     this.documents.clear();
     for (const state of states) {
       this.documents.set(state.uri, this.create(state));
     }
   }
 
+  openVersion(uri: string) {
+    return this.adopted.has(uri) ? null : this.get(uri)?.version ?? null;
+  }
+
   open(state: TextDocumentState): TextDocument {
+    this.adopted.delete(state.uri);
     const existing = this.documents.get(state.uri);
     if (existing) {
       // A re-open of something already tracked is a change, not a second
@@ -106,6 +113,7 @@ export class DocumentRegistry {
   close(uri: string): TextDocument | null {
     const document = this.documents.get(uri);
     if (!document) return null;
+    this.adopted.delete(uri);
     this.documents.delete(uri);
     document.update({ isClosed: true });
     this.onClose.fire(document);
@@ -117,6 +125,7 @@ export class DocumentRegistry {
   adopt(state: TextDocumentState): TextDocument {
     const existing = this.documents.get(state.uri);
     if (existing) return existing;
+    this.adopted.add(state.uri);
     const document = this.create(state);
     this.documents.set(state.uri, document);
     this.onOpen.fire(document);
@@ -124,6 +133,7 @@ export class DocumentRegistry {
   }
 
   dispose(): void {
+    this.adopted.clear();
     this.documents.clear();
     this.onOpen.dispose();
     this.onChange.dispose();

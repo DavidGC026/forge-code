@@ -1,3 +1,4 @@
+import { mergeProblems } from '../../extensions/diagnosticMarkers';
 import type { Slice, EditorSlice, OpenFilePathOptions, SelectedNodeKind } from '../contract';
 import { getLanguageFromPath, isImageFile, type InstalledExtension, type MarketplaceExtension, type Tab, type TreeNode, type CursorPosition, type Problem } from '../../types';
 import { countLines, findTextReveal, notifyActiveLanguage, resolveWorkspacePath } from '../utils/editorPaths';
@@ -31,20 +32,15 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
   },
 
   updateProblemsForFile: (filePath: string, problems: Problem[]) => {
-    set((state) => ({
-      problems: [
-        ...state.problems.filter((p) => p.filePath !== filePath),
-        ...problems,
-      ].sort((a, b) => (
-        a.filePath.localeCompare(b.filePath) ||
-        a.startLine - b.startLine ||
-        a.startColumn - b.startColumn
-      )),
-    }));
+    set(state => ({ problems: mergeProblems(state.problems, problems, 'lsp', filePath) }));
   },
 
   clearProblems: () => {
-    set({ problems: [] });
+    set(state => ({ problems: mergeProblems(state.problems, [], 'lsp') }));
+  },
+
+  replaceExtensionProblems: (problems: Problem[]) => {
+    set(state => ({ problems: mergeProblems(state.problems, problems, 'extensions') }));
   },
 
   // ── Extension actions (rest live in extensionSlice) ─────────────────

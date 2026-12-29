@@ -70,6 +70,7 @@ import {
   syncExtensionEditors,
   configureExtensionEditors,
   extensionUiBridge,
+  diagnosticFeed,
 } from './extensions';
 import { EditorRequests } from './extensions/ipc/editor-requests';
 import { RpcError } from './extensions/domain/rpc-protocol';
@@ -1971,6 +1972,7 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 
 // ── Extensions (VSIX / Open VSX) ───────────────────────────────────────────
 extensionUiBridge.register();
+diagnosticFeed.register();
 
 ipcMain.handle('ext:installVsix', async () => {
   const result = await installVsix(mainWindow);

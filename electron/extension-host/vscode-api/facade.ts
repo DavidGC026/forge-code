@@ -25,6 +25,7 @@ import {
 import { TextEdit, WorkspaceEdit } from './workspace-edit';
 import { FileSystemError } from './workspace-fs';
 import { RelativePattern } from './workspace-files';
+import { Diagnostic, DiagnosticRelatedInformation, Location } from './diagnostics';
 import { VSCODE_ENUMS } from './enums';
 import { createUnsupportedNamespace } from './unsupported';
 import type { UnsupportedApiReporter } from './unsupported';
@@ -79,6 +80,9 @@ export function createVscodeApi(options: VscodeFacadeOptions): Record<string, un
     TextEdit,
     WorkspaceEdit,
     FileSystemError,
+    Diagnostic,
+    DiagnosticRelatedInformation,
+    Location,
     RelativePattern,
     CancellationTokenSource,
     CancellationError,

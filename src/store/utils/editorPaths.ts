@@ -51,11 +51,14 @@ export function findTextReveal(
     const lines = content.split('\n');
     const lineNumber = Math.min(options.line, lines.length);
     const lineText = lines[lineNumber - 1] ?? '';
+    const end = Math.max(lineNumber, Math.min(options.endLine ?? lineNumber, lines.length));
+    const startColumn = Math.min(lineText.length + 1, Math.max(1, options.column ?? 1));
+    const maxEnd = lines[end - 1].length + 1;
     return {
       startLineNumber: lineNumber,
-      startColumn: 1,
-      endLineNumber: lineNumber,
-      endColumn: lineText.length + 1,
+      startColumn,
+      endLineNumber: end,
+      endColumn: Math.max(end === lineNumber ? startColumn : 1, Math.min(maxEnd, options.endColumn ?? maxEnd)),
     };
   }
 

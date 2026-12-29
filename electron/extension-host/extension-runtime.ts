@@ -32,6 +32,7 @@ import type { ExtensionContext, MementoStore } from './extension-context';
 import { createVscodeApi } from './vscode-api/facade';
 import { createFileSystemApi } from './vscode-api/workspace-fs';
 import { asExtension, currentExtension } from './owner';
+import { HostDiagnostics } from './vscode-api/diagnostics';
 import { HostWindowUi } from './vscode-api/window-ui';
 import type { UiHostEvent } from '../extensions/domain/workbench-ui';
 import { HostWorkspaceFiles } from './vscode-api/workspace-files';
@@ -108,6 +109,7 @@ export class ExtensionRuntime {
   /** Shared: a document is the same object for every extension, exactly as
    *  it is the same file. */
   readonly documents: DocumentRegistry;
+  private readonly diagnostics: HostDiagnostics;
   readonly editors: EditorRegistry;
   private uninstallHook: (() => void) | null = null;
 
@@ -126,6 +128,13 @@ export class ExtensionRuntime {
         { saved?: unknown } | null;
       return answer?.saved === true;
     });
+    this.diagnostics = new HostDiagnostics(
+      uri => this.documents.openVersion(uri),
+      (owner, data) => {
+        void options.request?.('languages.diagnostics', data, owner).catch(() =>
+          options.log('warn', 'No se pudo publicar la colección de diagnósticos.', owner));
+      },
+    );
     if (options.documents?.length) this.documents.reset(options.documents);
     this.editors = new EditorRegistry(this.documents, {
       // `editor.edit()` and `workspace.applyEdit` share one path, so the
@@ -357,6 +366,7 @@ export class ExtensionRuntime {
     this.windows.clear();
     this.uninstallHook?.();
     this.uninstallHook = null;
+    this.diagnostics.dispose();
     this.editors.dispose();
     this.documents.dispose();
   }
@@ -373,6 +383,7 @@ export class ExtensionRuntime {
       reportUnsupported: (apiName, owner) => this.options.reportUnsupportedApi(apiName, owner),
       implemented: {
         commands: this.commandsApiFor(extensionId),
+        languages: this.diagnostics.api(extensionId),
         env: { clipboard: this.uiFor(extensionId).clipboard },
         window: this.windowApiFor(extensionId),
         workspace: this.workspaceApiFor(extensionId),
@@ -698,6 +709,7 @@ export class ExtensionRuntime {
   }
 
   private async disposeExtensionResources(owner: string): Promise<void> {
+    this.diagnostics.release(owner);
     await this.windows.get(owner)?.dispose();
     const files = this.workspaceFiles.get(owner);
     if (!files) return;

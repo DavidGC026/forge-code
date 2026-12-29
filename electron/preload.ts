@@ -306,6 +306,7 @@ export interface ElectronAPI {
   };
   // Extensions (VSIX / Open VSX)
   ext: {
+    diagnostics: import('./extensions/domain/diagnostics').DiagnosticsApi;
     ui: import('./extensions/domain/workbench-ui').ExtensionUiApi;
     onHostMessageClosed: (fn: (id: number) => void) => { dispose: () => void };
     installVsix: () => Promise<InstalledExtensionPayload | null>;
@@ -716,6 +717,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   // ── Extensions (VSIX) ─────────────────────────────────────────────
   ext: {
+    diagnostics: {
+      snapshot: () => ipcRenderer.invoke('ext:diagnostics:snapshot'),
+      onChange: fn => {
+        const handler = (_: Electron.IpcRendererEvent, state: import('./extensions/domain/diagnostics').DiagnosticsSnapshot) => fn(state);
+        ipcRenderer.on('ext:diagnostics:changed', handler);
+        return { dispose: () => { ipcRenderer.removeListener('ext:diagnostics:changed', handler); } };
+      },
+    },
     ui: {
       snapshot: () => ipcRenderer.invoke('ext:ui:snapshot'),
       act: action => ipcRenderer.invoke('ext:ui:act', action),

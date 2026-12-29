@@ -21,7 +21,7 @@ genérico “Active”.
 
 ## Estado real al 2026-12-29
 
-Actualizada tras el [incremento 4.6](./extensions-phase4-progress.md).
+Actualizada durante el [Milestone 5](./extensions-phase5-progress.md).
 El motor declarativo cerró en el Milestone 2.
 
 | Área | Estado | Observaciones |
@@ -50,6 +50,7 @@ El motor declarativo cerró en el Milestone 2.
 | Activation events | `partial` | `*`, `onStartupFinished`, `onCommand`, `onLanguage` y `workspaceContains`. Los comandos y lenguajes contribuidos por extensiones con `main` permiten activación implícita. Forge reevalúa el arranque después de cambiar la instalación o la carpeta |
 | Text editors | `partial` | `activeTextEditor`, `visibleTextEditors`, selección (multi-cursor incluido) y sus eventos, `showTextDocument` con `preserveFocus` y `editor.edit()` |
 | Ediciones | `partial` | `WorkspaceEdit`/`TextEdit`/`applyEdit` con verificación de versión y todo-o-nada; abierto en un undo, cerrado en disco. Las operaciones de archivo del `WorkspaceEdit` (create/delete/rename) remiten a `workspace.fs` |
+| Colecciones de diagnósticos | `partial` | `DiagnosticCollection`, `getDiagnostics` y cambios de colección. Marcas en Monaco y Problemas junto al LSP nativo, con validación de versión y limpieza al deshabilitar |
 | Text documents | `partial` | `workspace.textDocuments`, `openTextDocument`, eventos con un cambio UTF-16 por revisión, `TextDocument.save` y `workspace.saveAll`. Para guardar, el documento debe estar abierto en la carpeta de confianza y coincidir con el buffer de Forge |
 | `workspace.fs` | `partial` | `stat`/`read`/`write`/`readDirectory`/`createDirectory`/`delete`/`rename`/`copy` con `FileSystemError` tipado, local y SSH por la misma abstracción; restringido a workspace, directorio de la extensión (lectura) y storage — más estricto que VS Code, a propósito |
 | File watchers / `findFiles` | `partial` | `RelativePattern`, create/change/delete, ignore flags, cancelación de búsquedas y cleanup por owner/generación. Polling serializado local/SSH, sin seguir symlinks; límites 64 watchers, 20000 entradas/64 niveles. `files.exclude` sólo booleanos; no eventos breves entre polls ni aborto del SSH en vuelo. Detalle en [progreso 4.4](./extensions-phase4-progress.md) |

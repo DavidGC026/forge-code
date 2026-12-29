@@ -35,6 +35,9 @@ export interface OpenFilePathOptions {
   /** 1-based line to reveal and select (search results, git jumps). Takes
    *  precedence over startText/endText. */
   line?: number;
+  column?: number;
+  endLine?: number;
+  endColumn?: number;
 }
 
 export interface EditorSlice {
@@ -65,6 +68,7 @@ export interface EditorSlice {
   problems: Problem[];
   updateProblemsForFile: (filePath: string, problems: Problem[]) => void;
   clearProblems: () => void;
+  replaceExtensionProblems: (problems: Problem[]) => void;
 
   openFile: (node: TreeNode) => Promise<void>;
   openFilePath: (

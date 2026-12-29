@@ -1,0 +1,14 @@
+{
+  "name": "language",
+  "displayName": "Forge · Lenguaje de prueba",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "main": "./extension.js",
+  "engines": { "vscode": "^1.85.0" },
+  "activationEvents": ["onLanguage:typescript", "onLanguage:plaintext"],
+  "contributes": {
+    "commands": [
+      { "command": "fixture.diagnostics", "title": "Consultar diagnósticos" }
+    ]
+  }
+}

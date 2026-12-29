@@ -17,6 +17,7 @@ import AIPanel from './components/AIPanel/AIPanel';
 import { Bot, Eraser, Maximize2, MessageSquare, Minimize2, RotateCcw, Terminal as TerminalIcon, X } from 'lucide-react';
 import type { ClaudeIdeEditorState } from './types';
 import { lspClient } from './lsp/client';
+import { diagnosticMarkers } from './extensions/diagnosticMarkers';
 import { contextKeys } from './extensions/contextKeys';
 import { editorResourceContext } from './extensions/menus';
 import { extensionKeybindingService } from './extensions/registry';
@@ -317,6 +318,10 @@ export default function App() {
     });
     return () => lspClient.setProblemsHandler(null);
   }, []);
+
+  useEffect(() => diagnosticMarkers.watch(
+    window.electronAPI?.ext?.diagnostics, useStore.getState().replaceExtensionProblems,
+  ), []);
 
   // Load installed VSIX/Open VSX extensions from disk.
   useEffect(() => {

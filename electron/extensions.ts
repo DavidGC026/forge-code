@@ -2,6 +2,8 @@
 import { HostSession } from './extensions/application/host-session';
 import { effectiveActivationEvents } from './extensions/domain/activation-events';
 import type { EditorRequests } from './extensions/ipc/editor-requests';
+import { DiagnosticService } from './extensions/application/diagnostic-service';
+import { publishSnapshot } from './extensions/ipc/snapshot';
 import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
 import { UI_TIMEOUT } from './extensions/domain/workbench-ui';
 import { app, dialog, net, BrowserWindow, safeStorage } from 'electron';
@@ -679,6 +681,13 @@ function activatableDescriptors(): ExtensionHostDescriptor[] {
   return activatableExtensions().map(toHostDescriptor);
 }
 
+const diagnostics: DiagnosticService = new DiagnosticService({
+  version: uri => documentMirror.get(uri)?.version ?? null,
+  changed: () => diagnosticFeed.changed(),
+  authorise: (owner, uri) => extensionFileSystem.authorise(owner, uri, 'read'),
+});
+export const diagnosticFeed = publishSnapshot('ext:diagnostics', () => diagnostics.snapshot());
+
 const extensionSecrets = new ExtensionSecrets(
   new EncryptedSecretStore(() => path.join(app.getPath('userData'), 'extension-secrets'), safeStorage),
   () => getWorkspaceTrustStatus().state === 'trusted',
@@ -702,6 +711,7 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     const owners = extensions.map(d => d.id);
     extensionUiBridge.service.begin(owners);
     extensionSecrets.begin(owners);
+    diagnostics.begin(owners);
     return {
       apiVersion: FORGE_VSCODE_API_VERSION,
       extensions,
@@ -714,6 +724,9 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
   },
   onRequest: async (envelope) => {
     if (!hostSession.current) throw new RpcError('CANCELLED', 'La generación finalizó.');
+    if (envelope.method === 'languages.diagnostics') {
+      return diagnostics.publish(envelope.extensionId ?? '', envelope.payload);
+    }
     if (envelope.method === 'storage.secrets') {
       return extensionSecrets.handle(envelope.extensionId ?? '', envelope.payload);
     }
@@ -818,6 +831,7 @@ const changedDuringStartup = new Set<string>();
 const documentMirror = new DocumentMirror({
   notifyHost: (event, document) => {
     const uri = document?.uri ?? (event as { uri?: string }).uri;
+    if (uri && (event.kind === 'change' || event.kind === 'close')) diagnostics.invalidate(uri);
     if (hostSession.current && extensionHost.state.status === 'starting' && uri) {
       changedDuringStartup.add(uri);
       return;
@@ -1108,6 +1122,7 @@ function releaseHostResources() {
   workspaceFilesService.dispose();
   extensionUiBridge.service.reset();
   extensionSecrets.begin([]);
+  diagnostics.begin([]);
   for (const id of pendingMessages.keys()) resolveExtensionMessage(id, null);
 }
 

@@ -58,7 +58,10 @@ function ProblemsView() {
       {problems.map((problem, index) => (
         <button
           key={`${problem.filePath}:${problem.startLine}:${problem.startColumn}:${index}`}
-          onClick={() => void openFilePath(problem.filePath, { line: problem.startLine })}
+          title={problem.message}
+          onClick={() => void openFilePath(problem.filePath, {
+            line: problem.startLine, column: problem.startColumn, endLine: problem.endLine, endColumn: problem.endColumn,
+          })}
           className="w-full flex items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-white/5 transition-colors"
         >
           <AlertTriangle
@@ -68,7 +71,7 @@ function ProblemsView() {
           />
           <span className="min-w-0 flex-1">
             <span className="block truncate">{problem.message}</span>
-            <span className="block text-[11px] text-forge-text/45 truncate">
+            <span className="block text-[11px] text-forge-text-dim truncate">
               {relativePath(workspacePath, problem.filePath)}:{problem.startLine}:{problem.startColumn}
               {' · '}
               {severityLabel(problem)}

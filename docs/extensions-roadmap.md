@@ -250,7 +250,9 @@ Criterios de salida:
 
 ## Milestone 5 — Language features
 
-Objetivo: ejecutar formatters, linters y proveedores IntelliSense.
+Las extensiones de lenguaje pueden publicar diagnósticos en Monaco y
+Problemas. El [progreso del Milestone 5](./extensions-phase5-progress.md)
+detalla la integración con el LSP y las pruebas de cada proveedor.
 
 Trabajo:
 
@@ -371,8 +373,8 @@ está en [la verificación](./verification-2026-10-31.md).
 
 Los incrementos 4.0–4.6 están implementados. El [progreso del Milestone 4](./extensions-phase4-progress.md)
 recoge la prueba del VSIX interactivo y del llavero, con sus límites.
-El próximo bloque es el **Milestone 5**, empezando por diagnósticos,
-selectores y cancelación de resultados obsoletos.
+El [Milestone 5](./extensions-phase5-progress.md) ya integra colecciones de
+diagnósticos. Siguen los selectores de documento y los proveedores cancelables.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).

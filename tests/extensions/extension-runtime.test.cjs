@@ -783,3 +783,28 @@ test('events restore the subscribing extension across await even if fired by a d
   assert.deepEqual(subjects, ['a', 'b']);
   assert.equal(currentExtension(), undefined);
 });
+
+test('language fixture publishes a warning and removes it on change and deactivation', async t => {
+  const owner = 'forge-tests.language';
+  const uri = '/work/review.ts';
+  const updates = [];
+  const { runtime } = createRuntime({
+    documents: [{ uri, languageId: 'typescript', content: '// FIXME', version: 1, isDirty: false }],
+    request: async (method, update, id) => { updates.push({ method, update, id }); },
+  });
+  runtime.setExtensions([descriptorFor('language')]);
+  t.after(() => runtime.deactivateAll());
+  await runtime.activate(owner);
+  const first = updates.find(e => e.method === 'languages.diagnostics');
+  assert.equal(first.id, owner);
+  assert.equal(first.update.items[0].startCharacter, 3);
+  assert.equal(first.update.items[0].code, 'FIXME');
+  runtime.documents.change(uri, { content: '// done', version: 2 });
+  await Promise.resolve();
+  assert.deepEqual(updates.at(-1).update.items, []);
+  runtime.documents.change(uri, { content: '// FIXME', version: 3 });
+  await Promise.resolve();
+  assert.equal(await runtime.executeCommand('fixture.diagnostics'), 1);
+  await runtime.deactivate(owner);
+  assert.deepEqual(updates.filter(e => e.method === 'languages.diagnostics').at(-1).update.items, []);
+});

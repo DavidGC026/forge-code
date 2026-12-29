@@ -933,6 +933,7 @@ export interface ElectronAPI {
   };
   // ── Extensions (VSIX / Open VSX) ────────────────────────────────────
   ext: {
+    diagnostics: import('../electron/extensions/domain/diagnostics').DiagnosticsApi;
     ui: import('../electron/extensions/domain/workbench-ui').ExtensionUiApi;
     onHostMessageClosed: (fn: (id: number) => void) => { dispose: () => void };
     /** Opens a file picker and installs the chosen .vsix. Returns the
@@ -1118,6 +1119,7 @@ export interface LspPublishDiagnosticsParams {
 }
 
 export interface Problem {
+  extensionId?: string;
   filePath: string;
   message: string;
   severity: 1 | 2 | 3 | 4;

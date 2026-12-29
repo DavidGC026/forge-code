@@ -10,6 +10,7 @@
 // so applyExtensions() remembers the latest payload and attachMonaco()
 // (called from the editor's beforeMount) replays it.
 
+import { diagnosticMarkers } from './diagnosticMarkers';
 import type * as MonacoNS from 'monaco-editor';
 
 type Monaco = typeof MonacoNS;
@@ -585,6 +586,7 @@ export function attachMonaco(monaco: Monaco): void {
     contributionRegistry.reset();
   }
   monacoInstance = monaco;
+  diagnosticMarkers.attach(monaco);
   contributionRegistry.sync(monaco, pendingExtensions);
   editorMenuService.attach(monaco.editor);
 }

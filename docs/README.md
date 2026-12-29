@@ -54,6 +54,8 @@ El trabajo grande del proyecto. Se lee en este orden:
 | [extensions-phase3-design.md](./extensions-phase3-design.md) | 3 — diseño del kernel del Extension Host (3.0–3.6). |
 | [extensions-phase3-trust.md](./extensions-phase3-trust.md) | 3.0 — Workspace Trust y fixtures maliciosas de instalación. |
 | [extensions-phase3-progress.md](./extensions-phase3-progress.md) | 3.1+ — utilityProcess, envelope RPC, heartbeat, reinicio. |
+| [extensions-phase4-progress.md](./extensions-phase4-progress.md) | 4 — archivos, editores, guardado, controles y llavero. |
+| [extensions-phase5-progress.md](./extensions-phase5-progress.md) | 5 — diagnósticos y proveedores de lenguaje. |
 
 ### Notas históricas
 
