@@ -4,7 +4,7 @@ import type { ManifestReader } from '../application/ports/manifest-reader';
 import type { InstalledExtensionRecord, NormalizedExtensionManifest } from '../domain/extension-manifest';
 import { EXTENSION_IDENTIFIER_PATTERN } from '../domain/extension-manifest';
 
-export const CONTRIBUTION_SCHEMA = 7;
+export const CONTRIBUTION_SCHEMA = 8;
 
 /** Installed versions are immutable. Fill in metadata added after a VSIX
  * was installed without rewriting preferences, re-installing the package,
@@ -32,7 +32,7 @@ export class InstalledContributions {
 
   extend(entry: InstalledExtensionRecord): InstalledExtensionRecord {
     const parts = new Set(entry.contributes);
-    if (!['taskDefinitions', 'problemPatterns', 'problemMatchers', 'debuggers', 'customEditors', 'authentication', 'views', 'viewsContainers', 'productIconThemes', 'icons', 'commands', 'languages', 'semanticTokenScopes'].some(k => parts.has(k))) return entry;
+    if (!['taskDefinitions', 'problemPatterns', 'problemMatchers', 'debuggers', 'customEditors', 'notebooks', 'notebookRenderer', 'authentication', 'views', 'viewsContainers', 'productIconThemes', 'icons', 'commands', 'languages', 'semanticTokenScopes'].some(k => parts.has(k))) return entry;
     const key = JSON.stringify([entry.dir, entry.id, entry.version, entry.sha256]);
     if (!this.cache.has(key)) {
       if (this.cache.size >= 512) this.cache.delete(this.cache.keys().next().value!);
@@ -57,6 +57,8 @@ export class InstalledContributions {
       ...(!entry.problemMatchers && parts.has('problemMatchers') && { problemMatchers: source.problemMatchers }),
       ...(!entry.debuggers && parts.has('debuggers') && { debuggers: source.debuggers }),
       ...(!entry.customEditors && parts.has('customEditors') && { customEditors: source.customEditors }),
+      ...(!entry.notebooks && parts.has('notebooks') && { notebooks: source.notebooks }),
+      ...(!entry.notebookRenderer && parts.has('notebookRenderer') && { notebookRenderer: source.notebookRenderer }),
       ...(!entry.authentication && parts.has('authentication') && { authentication: source.authentication }),
       ...(!entry.icons && parts.has('icons') && { icons: source.icons }),
       ...(!entry.productIconThemes && parts.has('productIconThemes') && { productIconThemes: source.productIconThemes }),

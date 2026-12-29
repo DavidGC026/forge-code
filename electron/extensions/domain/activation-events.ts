@@ -18,6 +18,7 @@ export type ActivationEvent =
   | { kind: 'star' }
   | { kind: 'uri' }
   | { kind: 'debug'; event: string }
+  | { kind: 'notebook'; type: string }
   | { kind: 'customEditor'; type: string }
   | { kind: 'webviewPanel'; type: string }
   | { kind: 'task'; type: string }
@@ -47,6 +48,7 @@ export function parseActivationEvent(raw: string): ActivationEvent {
   if (!argument) return { kind: 'unknown', raw: value };
 
   switch (prefix) {
+    case 'onNotebook': return { kind: 'notebook', type: argument };
     case 'onCustomEditor': return { kind: 'customEditor', type: argument };
     case 'onWebviewPanel': return { kind: 'webviewPanel', type: argument };
     case 'onTaskType': return { kind: 'task', type: argument };
@@ -165,6 +167,7 @@ function escapeRegExp(value: string): string {
  * views and languages. Do not assign handlers to purely declarative extensions. */
 export function effectiveActivationEvents(manifest: {
   main: string | null; activationEvents: readonly string[];
+  notebooks?: readonly { type: string }[];
   customEditors?: readonly { viewType: string }[];
   debuggers?: readonly { type: string }[];
   taskDefinitions?: readonly { type: string }[];
@@ -174,6 +177,7 @@ export function effectiveActivationEvents(manifest: {
 }): string[] {
   const events = new Set(manifest.activationEvents);
   if (manifest.main) {
+    for (const { type } of manifest.notebooks ?? []) if (type) events.add('onNotebook:' + type);
     for (const { viewType } of manifest.customEditors ?? []) if (viewType) events.add('onCustomEditor:' + viewType);
     for (const { type } of manifest.debuggers ?? []) if (type) events.add('onDebugResolve:' + type);
     for (const { type } of manifest.taskDefinitions ?? []) if (type) events.add('onTaskType:' + type);

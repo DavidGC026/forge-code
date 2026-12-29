@@ -1,4 +1,6 @@
-import { BrowserWindow, ipcMain, shell } from 'electron';
+import { NotebookBridge } from './notebooks';
+import type { NotebookOwner } from '../application/notebooks/service';
+import { BrowserWindow, ipcMain, shell, webContents } from 'electron';
 import { WebviewBridge } from './webviews/bridge';
 import type { WebOwner } from '../application/webview-service';
 import type { WebUpdate } from '../domain/webviews';
@@ -50,6 +52,7 @@ export class DesktopFeatures {
   private readonly consent = new Consent();
   readonly links: UriService;
   private webviews: WebviewBridge;
+  private notebooks: NotebookBridge;
   private debug: DebugService;
   private debugFeed = publishSnapshot('ext:debug', () => this.debug.snapshot(), 16);
   private tests: TestService;
@@ -75,6 +78,17 @@ export class DesktopFeatures {
         owner + ' solicita ejecutar ' + command + '.', 'Ejecutar'),
       send: (owner, payload) => options.host.request('features.event', { name: 'webviews', payload },
         { extensionId: owner, timeoutMs: 15_000 }),
+    });
+    this.notebooks = new NotebookBridge({
+      fs: options.fs, trusted: options.trusted, workspace: options.workspace, activate: options.activate,
+      authorise: (owner, file, mode) => options.access.authorise(owner, file, mode),
+      repository: options.webviewStorage, client: () => this.webviews.focused?.()?.id,
+      ready: id => {
+        const target = webContents.fromId(id);
+        if (target && !target.isDestroyed()) return this.webviews.ready.get(target);
+      },
+      send: (owner, payload) => options.host.request('features.event', { name: 'notebooks', payload },
+        { extensionId: owner, timeoutMs: 20_000 }),
     });
     this.debug = new DebugService({
       ...access, realpath: file => options.fs.realpath(file),
@@ -135,9 +149,10 @@ export class DesktopFeatures {
     });
   }
 
-  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner & DebugOwner & WebOwner)[]) {
+  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner & DebugOwner & WebOwner & NotebookOwner)[]) {
     this.consent.reset();
     this.webviews.service.begin(records);
+    this.notebooks.service.begin(records);
     this.terminals?.begin(records.map(record => record.id));
     this.debug.begin(records);
     this.tests.begin(records.map(record => record.id));
@@ -147,6 +162,8 @@ export class DesktopFeatures {
     this.scm.begin(records);
   }
   handle(owner: string, method: string, data: unknown) {
+    if (method === 'features.notebooks')
+      return this.notebooks.service.update(owner, data as import('../domain/notebook-protocol').BookUpdate);
     if (method === 'features.webviews.open')
       return this.webviews.service.openWith(owner, data as import('../domain/custom-editors').OpenWith);
     if (method === 'features.webviews.prepare')
@@ -167,6 +184,7 @@ export class DesktopFeatures {
 
   workspaceReady(client: Electron.WebContents, workspace: string | null) {
     this.webviews.observe(client);
+    this.notebooks.ready(client, workspace);
     if (!workspace) { this.webviews.ready.delete(client); return; }
     this.webviews.ready.set(client, workspace);
     this.restorePanels(client);
@@ -176,10 +194,12 @@ export class DesktopFeatures {
     if (!client || client.isDestroyed() || this.options.host.state.status !== 'running' ||
       this.options.host.state.restartsInWindow || this.webviews.ready.get(client) !== this.options.workspace()) return;
     void this.webviews.service.restore(client.id);
+    void this.notebooks.service.restore(client.id);
   }
 
   register() {
     this.webviews.register();
+    this.notebooks.register();
     this.debugFeed.register();
     control<DebugRequest>('ext:debug', query => this.debug.request(query));
     this.testFeed.register();

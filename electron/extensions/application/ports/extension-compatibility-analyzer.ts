@@ -26,6 +26,8 @@ export interface LoadedContributionCounts {
   problemMatchers: number;
   debuggers: number;
   customEditors: number;
+  notebooks: number;
+  notebookRenderer: number;
   authentication: number;
   views: number;
   viewsContainers: number;

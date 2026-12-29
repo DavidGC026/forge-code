@@ -166,7 +166,7 @@ export class ExtensionRuntime {
     }, options.trusted === true, options.workspacePath, {
       descriptor: owner => this.loaded.get(owner)?.descriptor,
       file: () => this.editors.activeTextEditor?.document.fileName,
-    });
+    }, this.notebooks);
     this.trees = new HostTrees({
       reveal: async (owner, event) => options.request?.('window.revealTree', event, owner),
       send: async (owner, change) => options.request?.('window.tree', change, owner),
@@ -550,8 +550,12 @@ export class ExtensionRuntime {
     const editors = this.editors;
     const theme = this.theme;
     const ui = this.uiFor(extensionId);
+    const notebookEditors = this.features.books!.editors;
     const terminals = this.features.terminals.api(extensionId);
     return {
+      ...notebookEditors.api(extensionId),
+      get activeNotebookEditor() { return notebookEditors.active; },
+      get visibleNotebookEditors() { return notebookEditors.visible; },
       ...terminals,
       get terminals() { return terminals.terminals; },
       get activeTerminal() { return terminals.activeTerminal; },
@@ -622,6 +626,7 @@ export class ExtensionRuntime {
 
   private workspaceApiFor(extensionId: string) {
     const workspace = createWorkspaceApi(this.options, this.documents, extensionId, this.notebooks, this.events);
+    Object.assign(workspace.api, this.features.books!.workspace(extensionId));
     this.workspaces.set(extensionId, workspace);
     return workspace.api;
   }

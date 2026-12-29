@@ -1,3 +1,6 @@
+import { HostNotebooks } from './notebooks/host';
+import type { NotebookRegistry } from './notebook-registry';
+import type { BookEvent } from '../extensions/domain/notebook-protocol';
 import { HostWebviews } from './webviews';
 import type { WebEvent } from '../extensions/domain/webviews';
 import { HostDebug, type DebugContext } from './debug/host';
@@ -19,13 +22,15 @@ import { HostScm } from './scm';
 export class HostFeatures {
   private auth: HostAuthentication;
   private scm: HostScm;
+  readonly books?: HostNotebooks;
   readonly webviews: HostWebviews;
   readonly uris: HostUriHandlers;
   readonly terminals: HostTerminals;
   private debug: HostDebug;
   private testing: HostTesting;
   private tasks: HostTasks;
-  constructor(ports: FeaturePorts, trusted: boolean, workspace: string | null = null, context?: DebugContext) {
+  constructor(ports: FeaturePorts, trusted: boolean, workspace: string | null = null, context?: DebugContext, registry?: NotebookRegistry) {
+    if (registry) this.books = new HostNotebooks(ports, registry);
     this.webviews = new HostWebviews(ports, trusted && !!workspace);
     this.terminals = new HostTerminals(ports, trusted);
     this.debug = new HostDebug(ports, trusted ? workspace : null, context);
@@ -44,6 +49,7 @@ export class HostFeatures {
   }
 
   accept(owner: string, event: { name: string; payload: unknown }) {
+    if (event?.name === 'notebooks') return this.books?.accept(owner, event.payload as BookEvent) ?? false;
     if (event?.name === 'webviews') return this.webviews.accept(owner, event.payload as WebEvent);
     if (event?.name === 'debug') return this.debug.accept(owner, event.payload as HostDebugRequest);
     if (event?.name === 'tests') return this.testing.accept(owner, event.payload as TestRequest);
@@ -56,6 +62,7 @@ export class HostFeatures {
   }
 
   release(owner?: string) {
+    this.books?.release(owner);
     this.webviews.release(owner);
     this.debug.release(owner);
     this.testing.release(owner);

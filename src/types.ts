@@ -943,6 +943,7 @@ export interface ElectronAPI {
     tests: import('../electron/extensions/domain/testing').TestApi;
     debug: import('../electron/extensions/domain/debug').DebugApi;
     webviews: import('../electron/extensions/domain/webviews').WebApi;
+    notebooks: import('../electron/extensions/domain/notebook-protocol').NotebookApi;
     auth: import('../electron/extensions/domain/authentication').AuthApi;
     scm: import('../electron/extensions/domain/scm').ScmApi;
     trees: import('../electron/extensions/domain/trees').TreesApi;

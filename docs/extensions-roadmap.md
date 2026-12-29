@@ -338,7 +338,7 @@ Trabajo:
 - [Paneles web aislados](./extensions-phase8-progress.md) con CSP, raíces locales y mensajería disponibles en carpetas locales de confianza.
 - Vistas laterales y recuperación con `registerWebviewPanelSerializer` disponibles.
 - Editores personalizados de texto y de solo lectura disponibles en carpetas de confianza.
-- Notebook serializers, controllers y renderers.
+- Serializadores de cuadernos disponibles en el host. Pendientes el editor visual, los controladores y las salidas de extensión.
 - Retención acotada en memoria y recuperación cifrada con el llavero del sistema.
 
 Criterios de salida:

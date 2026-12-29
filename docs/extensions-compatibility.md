@@ -78,7 +78,7 @@ El motor declarativo cerró en el Milestone 2.
 | Tema activo | `partial` | `activeColorTheme` y eventos de cambio por identidad, con variantes claras, oscuras y de alto contraste |
 | Marcas de editor | `partial` | Estilos, rangos móviles, texto virtual, ayuda y regla de desplazamiento. Sin imágenes ni CSS libre |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |
-| Notebooks | `partial` | Documentos sin título programáticos, celdas de texto y eventos en el host. Sin editor visual todavía |
+| Notebooks | `partial` | Documentos programáticos, serializadores locales, celdas de texto, selección, guardado y restauración en el host. Editor visual pendiente |
 | Árboles | `partial` | Carga por ramas, selección, casillas, eventos, control de acceso y `TreeView.reveal` mediante `getParent`. [Estado de la integración](./extensions-phase6-progress.md) |
 | Editores personalizados | `partial` | Selector **Abrir con…**, `vscode.openWith` de la propia extensión, texto con buffer compartido y documentos de solo lectura. Sin edición binaria |
 | Webviews | `partial` | Paneles de una columna, vistas laterales por proveedor, restauración cifrada con serializador, recursos locales, mensajería JSON, estado y retención limitada en carpetas de confianza. [Política y pruebas](./extensions-phase8-progress.md) |

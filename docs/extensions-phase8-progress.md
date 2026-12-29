@@ -132,3 +132,27 @@ guardado, la conmutación entre la vista y Monaco, una lectura binaria con
 cero y bytes no UTF-8, la recarga del renderer y la liberación del documento.
 También se reabrió el editor empaquetado con ambas pestañas y se probaron
 Ctrl+W y Ctrl+S con el foco dentro de la vista en Linux.
+
+## M8.5 · Serializadores de cuadernos
+
+Forge reconoce `contributes.notebooks`, activa `onNotebook:tipo` y ofrece
+`workspace.registerNotebookSerializer`. Una extensión puede abrir su archivo
+local con `openNotebookDocument`, mostrarlo con `showNotebookDocument` y
+guardar mediante `NotebookDocument.save`. Mover una celda conserva la
+identidad del documento de texto. La serialización respeta las opciones de
+salidas y metadatos transitorios.
+
+La ventana recibe las celdas y un identificador de sesión. El proceso
+principal conserva los bytes originales y vuelve a validar los permisos y el
+destino antes de guardar. Las escrituras se ordenan por documento. Un cambio
+externo produce un conflicto, incluso si aparece después de aceptar una
+sobrescritura previa. Al reiniciar el host se recuperan las celdas confirmadas
+en memoria. Al reiniciar la aplicación solo se recuperan referencias a archivos
+si el llavero del sistema está disponible.
+
+Se admiten 16 archivos locales de confianza de hasta 8 MiB, 2 000 celdas por
+archivo, cuatro millones de caracteres de texto y hasta 6 MiB de salidas en
+base64. Cada operación del serializador tiene un plazo de 12 segundos.
+`tests/extensions/notebooks.test.cjs` prueba el circuito de lectura y escritura
+con un archivo binario, una recarga inválida, cambios de confianza, conflictos,
+la identidad de los documentos, el reinicio y el aislamiento entre ventanas.

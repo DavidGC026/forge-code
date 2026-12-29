@@ -194,6 +194,8 @@ export interface NormalizedExtensionManifest {
   problemMatchers?: import('./problem-matchers').NamedMatcher[];
   debuggers?: import('./debug').DebuggerContribution[];
   customEditors?: import('./custom-editors').CustomEditorDeclaration[];
+  notebooks?: import('./notebooks').NotebookDeclaration[];
+  notebookRenderer?: import('./notebooks').RendererDeclaration[];
   authentication?: import('./authentication').AuthProvider[];
   viewsContainers?: import('./view-manifest').ViewContainer[];
   /** Where the extension declares it is willing to run (`capabilities`). */

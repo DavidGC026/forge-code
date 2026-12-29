@@ -197,6 +197,8 @@ function entryToPayload(
     problemMatchers: entry.problemMatchers?.length ?? 0,
     debuggers: entry.main ? entry.debuggers?.length ?? 0 : 0,
     customEditors: entry.customEditors?.length ?? 0,
+    notebooks: entry.notebooks?.length ?? 0,
+    notebookRenderer: entry.notebookRenderer?.length ?? 0,
     authentication: entry.authentication?.length ?? 0,
     views: entry.views?.filter(view => view.type === 'tree').length ?? 0,
     viewsContainers: entry.viewsContainers?.length ?? 0,

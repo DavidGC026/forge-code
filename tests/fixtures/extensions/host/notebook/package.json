@@ -1,0 +1,21 @@
+{
+  "name": "notebook",
+  "publisher": "forge-tests",
+  "displayName": "Forge · Cuadernos de ensayo",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "contributes": {
+    "notebooks": [{
+      "type": "forge.folio",
+      "displayName": "Cuaderno Folio",
+      "selector": [{ "filenamePattern": "*.folio", "excludeFileNamePattern": "borrador*.folio" }]
+    }],
+    "commands": [
+      { "command": "fixture.book.report", "title": "Inspeccionar cuadernos" },
+      { "command": "fixture.book.open", "title": "Abrir cuaderno" },
+      { "command": "fixture.book.save", "title": "Guardar cuaderno" },
+      { "command": "fixture.book.select", "title": "Seleccionar celda" }
+    ]
+  }
+}

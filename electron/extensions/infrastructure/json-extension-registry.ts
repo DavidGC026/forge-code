@@ -3,6 +3,8 @@ import { readTaskDefinitions } from '../domain/tasks';
 import { readProblemPatterns, readProblemMatchers } from '../domain/problem-matchers';
 import { readDebuggers } from '../domain/debug';
 import { readCustomEditors } from '../domain/custom-editors';
+import { readNotebooks } from '../domain/notebooks';
+import { readNotebookRenderers } from '../domain/notebooks';
 import { readAuthProviders } from '../domain/authentication';
 import { iconDefaults } from '../domain/product-icons';
 import { readViews, readContainers } from '../domain/view-manifest';
@@ -256,6 +258,8 @@ export function decodeInstalledExtensionRecord(
     ...(Array.isArray(raw.problemMatchers) && { problemMatchers: readProblemMatchers(raw.problemMatchers) }),
     ...(Array.isArray(raw.debuggers) && { debuggers: readDebuggers(raw.debuggers, process.platform) }),
     ...(Array.isArray(raw.customEditors) && { customEditors: readCustomEditors(raw.customEditors) }),
+    ...(Array.isArray(raw.notebooks) && { notebooks: readNotebooks(raw.notebooks) }),
+    ...(Array.isArray(raw.notebookRenderer) && { notebookRenderer: readNotebookRenderers(raw.notebookRenderer) }),
     ...(Array.isArray(raw.authentication) && { authentication: readAuthProviders(raw.authentication) }),
     ...(Array.isArray(raw.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(raw.semanticTokenScopes) }),
     menus: menus(raw.menus),

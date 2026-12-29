@@ -2,6 +2,8 @@ import { readTaskDefinitions } from '../domain/tasks';
 import { readProblemPatterns, readProblemMatchers } from '../domain/problem-matchers';
 import { readDebuggers } from '../domain/debug';
 import { readCustomEditors } from '../domain/custom-editors';
+import { readNotebooks } from '../domain/notebooks';
+import { readNotebookRenderers } from '../domain/notebooks';
 import { readAuthProviders } from '../domain/authentication';
 import { iconDefaults } from '../domain/product-icons';
 import { readViews, readContainers } from '../domain/view-manifest';
@@ -424,6 +426,8 @@ export class VscodeManifestReader implements ManifestReader {
       ...(Array.isArray(contributes.problemMatchers) && { problemMatchers: readProblemMatchers(contributes.problemMatchers) }),
       ...(Array.isArray(contributes.debuggers) && { debuggers: readDebuggers(contributes.debuggers, process.platform) }),
       ...(Array.isArray(contributes.customEditors) && { customEditors: readCustomEditors(contributes.customEditors) }),
+      ...(Array.isArray(contributes.notebooks) && { notebooks: readNotebooks(contributes.notebooks) }),
+      ...(Array.isArray(contributes.notebookRenderer) && { notebookRenderer: readNotebookRenderers(contributes.notebookRenderer) }),
       ...(Array.isArray(contributes.authentication) && { authentication: readAuthProviders(contributes.authentication) }),
       ...(Array.isArray(contributes.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(contributes.semanticTokenScopes) }),
       menus: normalizeMenus(contributes),

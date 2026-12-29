@@ -6,24 +6,47 @@ export type SaveResult = { saved: true } | { saved: false; disk: string | null }
 type Remote = { target: string; path: string };
 type Run = (host: string, command: string, input: Buffer) => Promise<Buffer>;
 
-function readCurrent(file: string): string | null {
+type Conflict<T> = { saved: true } | { saved: false; disk: T | null };
+
+function readBytes(file: string, limit?: number): Buffer | null {
   try {
-    const bytes = fs.readFileSync(file);
-    const value = bytes.toString('utf8');
-    if (!Buffer.from(value).equals(bytes)) throw new Error('El archivo no contiene texto UTF-8 válido.');
-    return value;
+    if (limit !== undefined) {
+      const stat = fs.statSync(file);
+      if (!stat.isFile() || stat.size > limit) throw new Error('Se requiere un archivo regular de tamaño permitido.');
+    }
+    return fs.readFileSync(file);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
   }
 }
 
+function readCurrent(file: string): string | null {
+  const bytes = readBytes(file);
+  if (!bytes) return null;
+  const value = bytes.toString('utf8');
+  if (!Buffer.from(value).equals(bytes)) throw new Error('El archivo no contiene texto UTF-8 válido.');
+  return value;
+}
+
+export function saveDocument(file: string, text: string, expected: string | null): SaveResult {
+  return saveRevision(file, text, expected, readCurrent, (left, right) => left === right);
+}
+
+export function saveBytes(file: string, bytes: Buffer, expected: Buffer | null, limit: number): Conflict<Buffer> {
+  if (bytes.length > limit) throw new Error('El archivo excede el límite de tamaño.');
+  return saveRevision(file, bytes, expected, target => readBytes(target, limit), (left, right) => left.equals(right));
+}
+
 /** Compare the current file with the revision actually seen by the user.
  * A null expectation is an explicit request to recreate a missing file. */
-export function saveDocument(file: string, text: string, expected: string | null): SaveResult {
-  const disk = readCurrent(file);
-  if (disk === text) return { saved: true };
-  if (disk !== expected) return { saved: false, disk };
+function saveRevision<T extends string | Buffer>(
+  file: string, text: T, expected: T | null, read: (file: string) => T | null, equal: (left: T, right: T) => boolean,
+): Conflict<T> {
+  const matches = (disk: T | null) => expected === null || disk === null ? disk === expected : equal(disk, expected);
+  const disk = read(file);
+  if (disk !== null && equal(disk, text)) return { saved: true };
+  if (!matches(disk)) return { saved: false, disk };
   if (disk === null) {
     fs.writeFileSync(file, text, { flag: 'wx', encoding: 'utf8' });
     return { saved: true };
@@ -50,8 +73,8 @@ export function saveDocument(file: string, text: string, expected: string | null
     } finally {
       fs.closeSync(fd);
     }
-    const latest = readCurrent(file);
-    if (latest !== expected || fs.realpathSync(file) !== target) return { saved: false, disk: latest };
+    const latest = read(file);
+    if (!matches(latest) || fs.realpathSync(file) !== target) return { saved: false, disk: latest };
     fs.renameSync(tmp, target);
     return { saved: true };
   } finally {
