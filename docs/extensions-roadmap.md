@@ -259,6 +259,7 @@ permite renombrar símbolos con revisión de cambios entre archivos.
 Hay proveedores de enlaces, colores, pistas y edición vinculada. El
 resaltado semántico recibe resultados completos, por rango o incrementales
 y conserva la gramática de las regiones sin clasificación.
+Las sugerencias pueden resolver documentación e importaciones al seleccionarlas.
 Se verificaron [Prettier y ESLint](./extensions-public-corpus.md) en Linux. El [progreso del Milestone 5](./extensions-phase5-progress.md)
 detalla la integración con el LSP y las pruebas de cada proveedor.
 

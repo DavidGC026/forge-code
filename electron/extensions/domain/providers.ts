@@ -58,6 +58,8 @@ export type Signature = {
 };
 export type Suggestion = {
   label: string; kind: number; detail?: string; documentation?: string;
+  handle?: number; labelDetail?: string; description?: string; deprecated?: boolean;
+  keepWhitespace?: boolean; replaceRange?: Span;
   text: string; snippet?: boolean; range?: Span; sortText?: string; filterText?: string;
   preselect?: boolean; additionalEdits?: TextEditPayload[]; commitCharacters?: string[];
 };

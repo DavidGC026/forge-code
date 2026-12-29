@@ -1,10 +1,6 @@
-import type { IDisposable, languages } from 'monaco-editor';
+import type { IDisposable } from 'monaco-editor';
 import { markdown, rangeOf, textEdit, toPosition, toSpan, type ProviderBinding } from './binding';
-
-// VS Code and Monaco assign different ordinals to their completion kinds.
-const completionKinds: languages.CompletionItemKind[] = [
-  18, 0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 13, 15, 17, 28, 19, 20, 21, 23, 16, 14, 6, 10, 11, 24, 25, 26,
-];
+import { completions } from './completions';
 
 export function primary(binding: ProviderBinding): IDisposable | undefined {
   const { monaco, entry, selector } = binding;
@@ -36,30 +32,7 @@ export function primary(binding: ProviderBinding): IDisposable | undefined {
           return value ? { contents: value.contents.map(markdown), range: value.range && rangeOf(value.range) } : null;
         },
       });
-    case 'completion':
-      return api.registerCompletionItemProvider(selector, {
-        triggerCharacters: entry.triggers,
-        provideCompletionItems: async (model, p, context, token) => {
-          const range = model.getWordUntilPosition(p);
-          const value = await binding.request('completion', model, token, {
-            position: toPosition(p), triggerKind: context.triggerKind, triggerCharacter: context.triggerCharacter,
-          });
-          if (!value) return null;
-          const suggestions: languages.CompletionItem[] = value.items.map(item => ({
-            label: item.label, kind: completionKinds[item.kind] ?? api.CompletionItemKind.Text,
-            detail: item.detail, documentation: item.documentation ? markdown(item.documentation) : undefined,
-            insertText: item.text, insertTextRules: item.snippet ? api.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
-            range: item.range ? rangeOf(item.range) : {
-              startLineNumber: p.lineNumber, endLineNumber: p.lineNumber,
-              startColumn: range.startColumn, endColumn: p.column,
-            },
-            sortText: item.sortText, filterText: item.filterText,
-            preselect: item.preselect, additionalTextEdits: item.additionalEdits?.map(textEdit),
-            commitCharacters: item.commitCharacters,
-          }));
-          return { suggestions, incomplete: value.incomplete };
-        },
-      });
+    case 'completion': return completions(binding);
     case 'signature':
       return api.registerSignatureHelpProvider(selector, {
         signatureHelpTriggerCharacters: entry.triggers,

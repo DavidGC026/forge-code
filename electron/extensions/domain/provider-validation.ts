@@ -56,12 +56,12 @@ export function validInput(kind: ProviderKind, input: ProviderInput) {
     !!p && [p.line, p.character].every(n => Number.isSafeInteger(n) && n >= 0 && n < 0x7fffffff);
   if (position && !validPosition(position)) return false;
   if (input.includeDeclaration !== undefined && typeof input.includeDeclaration !== 'boolean') return false;
-  if (input.resolve !== undefined && (!ticket(input.resolve) || (kind !== 'links' && kind !== 'inlays'))) return false;
+  if (input.resolve !== undefined && (!ticket(input.resolve) || (kind !== 'links' && kind !== 'inlays' && kind !== 'completion'))) return false;
   if (input.previous !== undefined && (kind !== 'semantic' || typeof input.previous !== 'string' ||
       !/^\d{1,16}$/.test(input.previous))) return false;
   if (kind === 'semantic') return true;
   if (kind === 'semanticRange') return !!range;
-  if (kind === 'links') return true;
+  if (kind === 'links' || (kind === 'completion' && input.resolve !== undefined)) return true;
   if (kind === 'inlays') return !!range || !!input.resolve;
   if (kind === 'colors') return input.color === undefined ? !range : !!range && validColor(input.color);
   if (kind === 'rename') return !!position && (input.newName === undefined ||
@@ -137,7 +137,17 @@ export function validOutput(kind: ProviderKind, output: ProviderOutput | null, l
       && (!output.value.range || validSpan(output.value.range));
     case 'completion': return Array.isArray(output.value?.items) && output.value.items.length <= 2000 &&
       output.value.items.every(item => item && typeof item.label === 'string' && typeof item.text === 'string'
-        && (!item.range || validSpan(item.range)) && (!item.additionalEdits || item.additionalEdits.every(validEdit)));
+        && (item.handle === undefined || ticket(item.handle))
+        && [item.labelDetail, item.description, item.documentation, item.detail, item.filterText, item.sortText]
+          .every(value => value === undefined || typeof value === 'string')
+        && [item.keepWhitespace, item.snippet, item.deprecated, item.preselect]
+          .every(value => value === undefined || typeof value === 'boolean')
+        && (!item.range || validSpan(item.range))
+        && (!item.replaceRange || (!!item.range && validSpan(item.replaceRange)
+          && item.range.startLine === item.range.endLine && item.range.startLine === item.replaceRange.startLine
+          && item.range.startLine === item.replaceRange.endLine && item.range.startCharacter === item.replaceRange.startCharacter
+          && item.range.endCharacter <= item.replaceRange.endCharacter))
+        && (!item.additionalEdits || (Array.isArray(item.additionalEdits) && item.additionalEdits.every(validEdit))));
     case 'signature': return Array.isArray(output.value?.signatures) &&
       output.value.signatures.every(s => typeof s.label === 'string' && Array.isArray(s.parameters));
   }

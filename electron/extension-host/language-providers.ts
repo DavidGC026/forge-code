@@ -198,6 +198,10 @@ export class LanguageProviders {
     try {
       const method = entry.provider[methods[entry.kind]] as (...args: unknown[]) => unknown;
       const { kind } = entry;
+      if (kind === 'completion' && input.resolve !== undefined) {
+        return await Promise.race([cancelled, asExtension(owner, () =>
+          this.features.resolveCompletion(entry.provider, query, document, source.token))]);
+      }
       if (kind === 'semantic' || kind === 'semanticRange') {
         return await Promise.race([cancelled, asExtension(owner, () => this.semantic.provide(
           kind, entry.provider, entry.legend!, query, document, source.token,
@@ -230,6 +234,9 @@ export class LanguageProviders {
       if (kind === 'actions' || kind === 'lenses') {
         return await Promise.race([cancelled, asExtension(owner, () => this.actions.collect(
           kind, owner, entry.provider, document, query, result, source.token, versions))]);
+      }
+      if (kind === 'completion' && typeof entry.provider.resolveCompletionItem === 'function') {
+        return this.features.completion(query, document, result);
       }
       return serializeProviderOutput(entry.kind, result, uri);
     } catch (err) {

@@ -11,9 +11,17 @@ function suggestion(item: CompletionItem): Suggestion | null {
   const insert = item.textEdit?.newText ?? item.insertText;
   const snippet = typeof insert === 'object' && typeof insert?.value === 'string';
   const range = item.textEdit?.range || item.range;
+  const parts = typeof item.label === 'string' ? undefined : item.label;
+  const replacement = range && 'replacing' in range ? span(range.replacing) : undefined;
+  const insertion = span(range && 'inserting' in range ? range.inserting : range);
+  const compatible = replacement && insertion && insertion.startLine === insertion.endLine &&
+    insertion.endLine === replacement.startLine && replacement.startLine === replacement.endLine &&
+    insertion.startCharacter === replacement.startCharacter && insertion.endCharacter <= replacement.endCharacter;
   const value = text(typeof insert === 'object' ? insert?.value : insert, 65_536) ?? label;
   return {
-    label, text: value, snippet, range: span(range && 'inserting' in range ? range.inserting : range),
+    label, text: value, snippet, range: insertion, replaceRange: compatible ? replacement : undefined,
+    keepWhitespace: item.keepWhitespace === true, deprecated: Array.isArray(item.tags) && item.tags.includes(1),
+    labelDetail: text(parts?.detail), description: text(parts?.description),
     kind: Number.isInteger(item.kind) ? item.kind! : 0, detail: text(item.detail),
     documentation: markdown(item.documentation), sortText: text(item.sortText), filterText: text(item.filterText),
     preselect: item.preselect === true, additionalEdits: edits(item.additionalTextEdits) ?? undefined,
@@ -24,7 +32,8 @@ function suggestion(item: CompletionItem): Suggestion | null {
 
 const index = (value: number) => Number.isInteger(value) && value >= 0 ? value : 0;
 
-export function serializeProviderOutput(kind: ProviderKind, data: unknown, uri?: string): ProviderOutput | null {
+export function serializeProviderOutput(kind: ProviderKind, data: unknown, uri?: string,
+  keep?: (item: CompletionItem) => number): ProviderOutput | null {
   if (data == null) return null;
   switch (kind) {
     default: return navigationOutput(kind, data, uri);
@@ -61,6 +70,7 @@ export function serializeProviderOutput(kind: ProviderKind, data: unknown, uri?:
         if (!item) continue;
         size += JSON.stringify(item).length;
         if (size > 2 * 1024 * 1024) break;
+        if (keep) item.handle = keep(input);
         items.push(item);
       }
       return { kind, value: { items, incomplete: (!Array.isArray(list) && !!list.isIncomplete) || items.length < entries.length } };

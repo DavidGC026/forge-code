@@ -161,8 +161,10 @@ export class LanguageService {
       const output = await this.ports.request(provider.owner, { id: provider.id, requestId, uri, version, input });
       if (this.pending.get(key) !== entry || this.ports.version(uri) !== version ||
           !validOutput(provider.kind, output, provider.legend) || JSON.stringify(output).length > 4 * 1024 * 1024) return null;
-      if (output?.kind === 'links' || output?.kind === 'inlays') {
-        for (const item of output.value) {
+      const details = output?.kind === 'completion' ? output.value.items :
+        output?.kind === 'links' || output?.kind === 'inlays' ? output.value : [];
+      if (details.length) {
+        for (const item of details) {
           if (item.handle === undefined) continue;
           if (this.details.size >= 8192) this.details.delete(this.details.keys().next().value!);
           this.details.set(item.handle, { ...entry, version });

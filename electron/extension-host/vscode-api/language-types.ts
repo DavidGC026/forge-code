@@ -65,6 +65,8 @@ export class Hover {
 }
 
 export class CompletionItem {
+  tags?: number[];
+  keepWhitespace?: boolean;
   detail?: string;
   documentation?: string | MarkdownString;
   insertText?: string | SnippetString;

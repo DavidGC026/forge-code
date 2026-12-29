@@ -203,3 +203,76 @@ test('refreshing decorations while the HTTPS prompt is open preserves a still-va
   await ask();
   assert.equal(await service.reveal(7, { ...ref(), target: web }), web);
 });
+
+test('completion resolution is lazy and keeps the original item, owner, sender and revision', async t => {
+  const { api, host, ask, service } = setup(t);
+  const item = {
+    label: { label: 'test', detail: '()', description: 'util' }, tags: [1], keepWhitespace: true,
+    range: { inserting: new Range(0, 0, 0, 2), replacing: range }, privateField: () => 'ayuda',
+  };
+  let calls = 0;
+  api.registerCompletionItemProvider('*', {
+    provideCompletionItems: () => [item],
+    async resolveCompletionItem(original, token) {
+      assert.equal(original, item);
+      assert.equal(currentExtension(), 'one');
+      assert.equal(token.isCancellationRequested, false);
+      calls++;
+      original.documentation = original.privateField();
+      original.additionalTextEdits = [TextEdit.insert(new Position(0, 0), 'import ayuda\n')];
+      return original;
+    },
+  });
+  host.api('two').registerCompletionItemProvider('*', {
+    provideCompletionItems: assert.fail, resolveCompletionItem: assert.fail,
+  });
+  const first = (await ask({ position })).items[0];
+  assert.equal(first.labelDetail, '()');
+  assert.equal(first.description, 'util');
+  assert.equal(first.keepWhitespace, true);
+  assert.equal(first.deprecated, true);
+  assert.equal(first.range.endCharacter, 2);
+  assert.deepEqual(first.replaceRange, selection);
+  assert.equal(first.privateField, undefined);
+  assert.equal(calls, 0);
+  const input = { resolve: first.handle };
+  assert.equal(await ask(input, 8), undefined);
+  assert.equal(await ask(input, 7, 1), undefined);
+  const resolved = (await ask(input)).items[0];
+  assert.equal(resolved.documentation, 'ayuda');
+  assert.equal(resolved.additionalEdits[0].newText, 'import ayuda\n');
+  assert.equal(resolved.handle, undefined);
+  service.invalidate(uri);
+  assert.equal(await ask(input), undefined);
+  assert.equal(calls, 1);
+});
+
+test('a cancelled completion resolution cannot add an import after a change', async t => {
+  const { api, ask, service } = setup(t);
+  let cancelled = false;
+  api.registerCompletionItemProvider('*', {
+    provideCompletionItems: () => [{ label: 'word' }],
+    resolveCompletionItem: (item, token) => new Promise(resolve => {
+      token.onCancellationRequested(() => { cancelled = true; resolve(item); });
+    }),
+  });
+  const { handle } = (await ask({ position })).items[0];
+  const waiting = ask({ resolve: handle });
+  service.invalidate(uri);
+  assert.equal(await waiting, undefined);
+  assert.equal(cancelled, true);
+});
+
+test('simple completion providers allocate no handle and reject malformed resolutions', async t => {
+  const { api, ask } = setup(t);
+  api.registerCompletionItemProvider('*', {
+    provideCompletionItems: () => [{ label: 'test', range: { inserting: range, replacing: new Range(0, 1, 0, 8) } }],
+  });
+  const item = (await ask({ position })).items[0];
+  assert.equal(item.replaceRange, undefined);
+  assert.equal(item.handle, undefined);
+  assert.equal(validInput('completion', { resolve: -1 }), false);
+  for (const data of [{ handle: 0 }, { labelDetail: {} }, { replaceRange: {} }, { additionalEdits: 1 }]) {
+    assert.equal(validOutput('completion', { kind: 'completion', value: { items: [{ ...item, ...data }] } }), false);
+  }
+});

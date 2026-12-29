@@ -4,7 +4,9 @@ module.exports = context => {
   const { languages, commands, Range, TextEdit } = vscode;
   const selector = [{ scheme: 'file', language: 'plaintext' }, { language: 'typescript', pattern: '**/*.ts' }];
   let cancellations = 0;
+  let resolutions = 0;
   context.subscriptions.push(
+    commands.registerCommand('fixture.resolutions', () => resolutions),
     commands.registerCommand('fixture.cancellations', () => cancellations),
     languages.registerHoverProvider(selector, {
       async provideHover(document, position, token) {
@@ -19,11 +21,20 @@ module.exports = context => {
       },
     }),
     languages.registerCompletionItemProvider(selector, {
-      provideCompletionItems() {
+      provideCompletionItems(document) {
         const item = new vscode.CompletionItem('forgeSuma', vscode.CompletionItemKind.Function);
         item.detail = 'Suma dos números';
+        item.needsImport = document.fileName.endsWith('/lazy.txt');
         item.insertText = new vscode.SnippetString('forgeSuma(').appendPlaceholder('a').appendText(', ').appendPlaceholder('b').appendText(')');
         return new vscode.CompletionList([item]);
+      },
+      resolveCompletionItem(item) {
+        resolutions++;
+        item.documentation = new vscode.MarkdownString('**Suma** dos números y devuelve el resultado.');
+        if (item.needsImport) {
+          item.additionalTextEdits = [TextEdit.insert(new vscode.Position(0, 0), "import { forgeSuma } from 'forge';\n")];
+        }
+        return item;
       },
     }, '.'),
     languages.registerSignatureHelpProvider(selector, {

@@ -1,5 +1,7 @@
 import { safeWebLink, validColor, type Hint, type Link, type Presentation } from '../extensions/domain/document-features';
 import type { HostProviderQuery, ProviderOutput } from '../extensions/domain/providers';
+import type { CompletionItem } from './vscode-api/language-types';
+import { serializeProviderOutput } from './vscode-api/language-output';
 import type { TextDocument } from './vscode-api/text-document';
 import { Color, type ColorInformation, type ColorPresentation, type DocumentLink, type InlayHint } from './vscode-api/action-types';
 import { Position, Range, type CancellationToken } from './vscode-api/primitives';
@@ -9,8 +11,8 @@ import { resourcePath } from './vscode-api/resource-uri';
 import type { LinkedEditingRanges } from './vscode-api/symbol-types';
 
 type Entry = {
-  id: number; document: TextDocument; version: number; kind: 'links' | 'inlays';
-  item: DocumentLink | InlayHint;
+  id: number; document: TextDocument; version: number; kind: 'links' | 'inlays' | 'completion';
+  item: DocumentLink | InlayHint | CompletionItem;
 };
 type Kind = 'colors' | 'links' | 'inlays' | 'linked';
 const tooltip = (value: unknown) => markdown(value)?.slice(0, 4096);
@@ -75,6 +77,24 @@ export class DocumentFeatures {
     const handle = this.next++;
     this.cache.set(handle, entry);
     return handle;
+  }
+
+  completion(query: HostProviderQuery, document: TextDocument, data: unknown) {
+    const { id, version } = query;
+    return serializeProviderOutput('completion', data, query.uri, item =>
+      this.keep({ id, document, version, item, kind: 'completion' }));
+  }
+
+  async resolveCompletion(provider: Record<string, unknown>, query: HostProviderQuery,
+    doc: TextDocument, token: CancellationToken): Promise<ProviderOutput | null> {
+    const handle = query.input.resolve;
+    const entry = handle && this.cache.get(handle);
+    if (!entry || entry.kind !== 'completion' || entry.document !== doc || entry.id !== query.id ||
+        entry.version !== query.version || typeof provider.resolveCompletionItem !== 'function') return null;
+    const item = await provider.resolveCompletionItem(entry.item, token);
+    if (token.isCancellationRequested || doc.isClosed || doc.version !== entry.version ||
+        this.cache.get(handle!) !== entry) return null;
+    return serializeProviderOutput('completion', [item ?? entry.item], query.uri);
   }
 
   async provide(kind: Kind, provider: Record<string, unknown>, query: HostProviderQuery,

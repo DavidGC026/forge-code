@@ -61,7 +61,7 @@ petición al host es de diez segundos.
 El completado admite texto, snippets, ediciones adicionales y listas
 incompletas. Se limita a 2000 sugerencias por respuesta. La documentación
 se muestra sin privilegios de comandos ni HTML y convierte imágenes Markdown
-en enlaces. La resolución diferida de sugerencias queda pendiente.
+en enlaces. La sección 5.8 explica la resolución diferida.
 
 En el editor empaquetado para Linux, el VSIX `language` formateó
 `total=3`, convirtió la selección en mayúsculas y añadió un espacio al
@@ -260,3 +260,23 @@ mientras que el comentario y la cadena mantuvieron el color de la gramática.
 Al elegir **Mirador noche** la declaración pasó a `#FBB65D` y la variable
 heredó `#BCD7FB` del tema base. Se comprobó la vuelta a Forge Dark sin
 volver a abrir el archivo.
+
+## 5.8 — Detalles de las sugerencias
+
+Al destacar una opción, Monaco puede pedir `resolveCompletionItem` al
+proveedor. El objeto original permanece en el host. Solo se actualizan
+la documentación, los detalles y las ediciones adicionales. El texto
+ofrecido, su etiqueta, el orden y los rangos de inserción y reemplazo
+quedan fijados al construir la lista. También se admiten las etiquetas
+con descripción, la marca de obsolescencia y `keepWhitespace`.
+
+La petición pertenece a la misma ventana, proveedor, archivo y revisión.
+El host mantiene hasta 8192 referencias compartidas con enlaces y pistas.
+Cambiar el contenido cancela una respuesta pendiente. Las sugerencias
+sin resolutor no ocupan entradas en ese registro.
+
+Con el VSIX `language` de prueba en Linux se abrió `lazy.txt` con
+`// prueba` y `forge` en dos líneas. Ctrl+Espacio produjo una consulta de
+detalles para `forgeSuma`. Tab insertó la importación al principio del
+archivo y el fragmento con el primer argumento seleccionado. Ctrl+Z
+restauró el texto original en un paso.
