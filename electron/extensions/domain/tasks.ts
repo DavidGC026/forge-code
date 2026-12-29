@@ -1,3 +1,6 @@
+export const ShellQuoting = Object.freeze({ Escape: 1, Strong: 2, Weak: 3 });
+export type Argument = string | { value: string; quoting: number };
+
 export const taskLimit = { providers: 64, items: 256, running: 24, history: 24 };
 export const taskType = (value: unknown): value is string =>
   typeof value === 'string' && /^[\w.-]{1,128}$/.test(value);
@@ -19,7 +22,7 @@ export type TaskStatus = 'starting' | 'running' | 'success' | 'failed' | 'cancel
 export type TaskRun = TaskCard & {
   status: TaskStatus; code?: number; problems?: number; started: number; ended?: number;
 };
-export type TaskSnapshot = { revision: number; available: boolean; loading: boolean; tasks: TaskCard[]; runs: TaskRun[]; error?: string };
+export type TaskSnapshot = { revision: number; generation?: number; available: boolean; loading: boolean; tasks: TaskCard[]; runs: TaskRun[]; error?: string };
 export type TaskRequest = { action: 'refresh' } | { action: 'run' | 'stop'; key: number };
 export type TaskApi = {
   snapshot(): Promise<TaskSnapshot>;

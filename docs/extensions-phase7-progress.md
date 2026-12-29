@@ -65,9 +65,9 @@ se bloquea la ejecución por identificador y desde la interfaz.
 
 Se admiten `ProcessExecution`, `ShellExecution` y `CustomExecution` con
 pseudoterminal. Se sustituyen las variables de carpeta y nombre de carpeta.
-Cada ejecución dispone de su propia terminal. Quedan fuera la importación
-de `tasks.json`, las dependencias entre tareas, las reglas de comillas
-personalizadas y la reutilización de paneles.
+Cada ejecución dispone de su propia terminal. El incremento 7.8 añade las
+tareas de proyecto. Las reglas de comillas personalizadas y la reutilización
+de paneles siguen pendientes.
 
 En Linux, el VSIX `tasks` verificó una lista cargada bajo demanda, argumentos
 literales y con espacios, un intérprete con entorno propio, código 4 en una
@@ -193,6 +193,42 @@ pausa, reinicio y cierre, un hilo auxiliar, la segunda posición de la pila,
 una variable anidada, el historial de consola y ambos adaptadores de ensayo.
 Los puntos conservan su línea durante la generación del host. No se
 persisten tras recargar ni se reajustan al editar el archivo.
+
+## 7.8 — Tareas del proyecto
+
+En una carpeta local de confianza, **Ejecutar → Tareas** lee
+`.vscode/tasks.json` aunque no haya extensiones instaladas. Si existe
+`.forge/tasks.json`, tiene prioridad como archivo completo. Si el elegido
+es inválido se muestra un aviso. El botón **Actualizar tareas** vuelve a
+leerlo e invalida las claves anteriores. La aplicación nunca inicia tareas
+por abrir una carpeta, incluso si el archivo declara `runOn: folderOpen`.
+El modo seguro y la revocación de confianza impiden iniciar tareas.
+
+Se admite el formato 2.0.0 en JSONC con `process`, `shell`, etiquetas,
+grupos, opciones por sistema, entorno, directorio de trabajo, presentación
+básica y nombres de analizadores de problemas. Los argumentos admiten
+variables de carpeta y archivo activo. En comandos de intérprete, coloca
+las rutas variables en `args` para que cada valor se cite por separado.
+Los comandos sin argumentos ni sustituciones se pasan al intérprete tal
+cual. Una tarea puede ejecutar código local con los permisos del usuario.
+
+`dependsOn` acepta una etiqueta o varias. Por defecto las tareas previas
+se inician en paralelo. Con `dependsOrder: "sequence"` se espera el éxito
+de cada paso. Un grupo sin comando también puede reunir varias tareas.
+Se rechazan los ciclos antes de iniciar procesos y cada dependencia común
+se ejecuta una vez por plan. Cancelar un paso detiene el conjunto.
+Los comandos y variables de entorno no se envían al panel.
+
+El archivo admite hasta 1 MiB y 256 tareas. Los planes se limitan a
+64 tareas y 16 niveles con 24 ejecuciones simultáneas, incluidos los
+grupos. Las tareas de fondo, las entradas interactivas y los analizadores
+en línea quedan fuera. Una clave de grupo no resuelve nombres repetidos.
+
+En Linux, `tests/smoke/project-tasks.cjs` verifica un perfil sin
+extensiones, el rechazo de ciclos, el orden de dos comandos, un aviso
+de GCC, la cancelación y la revocación de permisos. La suite contractual
+incluye rutas con comillas y espacios, carpetas enlazadas y cambios de
+proyecto durante una ejecución.
 
 ## Verificación del ejecutable de Linux
 

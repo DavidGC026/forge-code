@@ -1,3 +1,5 @@
+import { projectTaskOwner, type ProjectTask } from '../domain/project-tasks';
+import { ProjectTaskService, type ProjectTaskOptions } from './project-task-service';
 import {
   taskLabel, taskLimit, taskType, type TaskCard, type TaskDeclaration, type TaskRequest, type TaskRun,
   type TaskOffer, type TaskSnapshot, type TaskUpdate, type HostTaskRequest,
@@ -9,13 +11,14 @@ export type TaskOwner = ProblemContributions & { id: string; taskDefinitions?: r
 type Options = {
   trusted(): boolean;
   workspace(): string | null;
+  project?: ProjectTaskOptions;
   problems?: TaskProblems;
   changed(): void;
   activate(owner: string, reason: string): Promise<void>;
   send(owner: string, request: HostTaskRequest): Promise<unknown>;
 };
 type Registration = { owner: string; type: string; registration: number };
-type Entry = { card: TaskCard; source: Registration; ticket: number };
+type Entry = { card: TaskCard } & ({ source: Registration; ticket: number } | { project: ProjectTask });
 type Run = { card: TaskRun; id: number; attached?: boolean; watch?: (cwd: string) => TaskMonitor };
 const positive = (id: number) => Number.isSafeInteger(id) && id > 0;
 
@@ -31,10 +34,26 @@ export class TaskService {
   private runs = new Map<number, Run>();
   private loading = false;
   private error?: string;
-  constructor(private options: Options) {}
+  private generation = 0;
+  private project?: ProjectTaskService;
+  constructor(private options: Options) {
+    if (options.project) this.project = new ProjectTaskService({
+      ...options.project, trusted: options.trusted, workspace: options.workspace,
+      update: (owner, event) => this.apply(owner, event),
+      error: message => { this.error = message; this.changed(); },
+    });
+  }
+  runNamed(name: string, signal: AbortSignal) {
+    return this.project?.named(name, signal) ?? Promise.resolve(false);
+  }
 
   begin(records: TaskOwner[]) {
-    this.options.problems?.begin(records);
+    this.generation++;
+    this.project?.reset();
+    this.options.problems?.begin(this.project ? [...records, { id: projectTaskOwner,
+      problemMatchers: records.flatMap(record => record.problemMatchers ?? []).slice(0, 512),
+      problemPatterns: records.flatMap(record => record.problemPatterns ?? []).slice(0, 512),
+    }] : records);
     this.owners = new Set(records.map(record => record.id));
     this.declarations = [];
     for (const record of records) {
@@ -57,16 +76,20 @@ export class TaskService {
 
   snapshot(): TaskSnapshot {
     const allowed = this.allowed();
-    const available = allowed && !!(this.declarations.length || this.providers.size);
+    const available = allowed && !!(this.project || this.declarations.length || this.providers.size);
     return {
-      revision: this.revision, available, loading: this.loading, error: allowed ? this.error : undefined,
+      revision: this.revision, generation: this.generation, available, loading: this.loading, error: allowed ? this.error : undefined,
       tasks: allowed ? Array.from(this.catalog.values(), entry => entry.card) : [],
       runs: allowed ? Array.from(this.runs.values(), entry => ({ ...entry.card })).reverse() : [],
     };
   }
 
   update(owner: string, data: TaskUpdate) {
-    if (!this.owners.has(owner) || !data || !this.allowed()) return false;
+    return owner !== projectTaskOwner && this.owners.has(owner) && this.apply(owner, data);
+  }
+
+  private apply(owner: string, data: TaskUpdate) {
+    if (!data || !this.allowed()) return false;
     if (data.kind === 'register' || data.kind === 'remove') {
       const { type, registration } = data;
       if (!taskType(type) || !positive(registration)) return false;
@@ -74,7 +97,7 @@ export class TaskService {
       if (data.kind === 'remove') {
         if (current?.registration !== registration) return false;
         this.providers.delete(current);
-        for (const [key, entry] of this.catalog) if (entry.source === current) this.catalog.delete(key);
+        for (const [key, entry] of this.catalog) if ('source' in entry && entry.source === current) this.catalog.delete(key);
       } else {
         if (current || this.providers.size >= taskLimit.providers) return false;
         this.providers.add({ owner, type, registration });
@@ -127,6 +150,8 @@ export class TaskService {
     const generation = this.owners;
     const valid = () => this.owners === generation && this.allowed();
     try {
+      const project = await this.project?.list();
+      if (!valid()) return false;
       const pending = new Map(this.declarations.map(item => [item.owner, item.type]));
       const loaded = await Promise.allSettled([...pending].map(([owner, type]) =>
         this.options.activate(owner, 'onTaskType:' + type)));
@@ -139,6 +164,13 @@ export class TaskService {
       }));
       if (!valid()) return false;
       this.catalog.clear();
+      for (const item of project?.tasks ?? []) {
+        const label = taskLabel(item.label);
+        if (!label) continue;
+        const key = this.next++;
+        this.catalog.set(key, { project: item, card: { ...label, key, owner: projectTaskOwner } });
+      }
+      if (project?.warnings.length) this.error = project.warnings.join(' ');
       for (const list of lists) {
         if (list.status === 'rejected' || !this.providers.has(list.value.source)) continue;
         const { source, offers } = list.value;
@@ -168,10 +200,13 @@ export class TaskService {
       if (query.action === 'stop') {
         const entry = this.runs.get(query.key);
         if (!entry || entry.card.ended !== undefined) return false;
+        if (entry.card.owner === projectTaskOwner) return this.project?.stop(entry.id) ?? false;
         sent = await this.options.send(entry.card.owner, { action: 'stop', run: entry.id }) === true;
       } else if (query.action === 'run') {
         const entry = this.catalog.get(query.key);
-        if (this.loading || !entry || !this.providers.has(entry.source)) return false;
+        if (this.loading || !entry) return false;
+        if ('project' in entry) return this.project?.run(entry.project) ?? false;
+        if (!this.providers.has(entry.source)) return false;
         sent = await this.options.send(entry.source.owner,
           { action: 'run', registration: entry.source.registration, ticket: entry.ticket }) === true;
       } else return false;

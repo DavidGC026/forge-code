@@ -76,7 +76,7 @@ export class ExtensionTerminals {
     if (reason === 'extension') this.present({ kind: 'remove', id: entry.id, owner: entry.owner }, entry.client);
   }
 
-  private async create(owner: string, handle: number, raw: TerminalLaunch, taskRun?: number): Promise<TerminalStarted | null> {
+  private async create(owner: string, handle: number, raw: TerminalLaunch, taskRun?: number, signal?: AbortSignal): Promise<TerminalStarted | null> {
     const key = owner + ':' + handle;
     const root = this.options.workspace();
     const launch = readLaunch(raw);
@@ -92,7 +92,7 @@ export class ExtensionTerminals {
       const cwd = launch.cwd ?? root;
       if (/^[a-z][\w+.-]*:\/\//i.test(cwd)) return null;
       const real = await this.options.authorise(owner, path.resolve(root, cwd));
-      if (entry.ended || !this.options.trusted() || this.options.workspace() !== root || client.isDestroyed()) return null;
+      if (signal?.aborted || entry.ended || !this.options.trusted() || this.options.workspace() !== root || client.isDestroyed()) return null;
       const monitor = taskRun === undefined ? undefined : this.options.monitor?.(owner, taskRun, real);
       if (monitor === null) return null;
       const child = entry.virtual ? this.virtual(entry) : this.options.start({
@@ -124,10 +124,10 @@ export class ExtensionTerminals {
     finally { if (!entry.id && this.sessions.get(key) === entry) this.sessions.delete(key); }
   }
 
-  async handle(owner: string, query: TerminalAction) {
+  async handle(owner: string, query: TerminalAction, signal?: AbortSignal) {
     if (!this.owners.has(owner) || !this.options.trusted() || !Number.isSafeInteger(query?.handle) || query.handle < 1)
       return false;
-    if (query.action === 'create') return this.create(owner, query.handle, query.options, query.taskRun);
+    if (query.action === 'create') return this.create(owner, query.handle, query.options, query.taskRun, signal);
     const entry = this.sessions.get(owner + ':' + query.handle);
     if (!entry?.id || entry.ended) return false;
     const { id, client } = entry;

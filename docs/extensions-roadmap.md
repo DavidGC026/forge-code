@@ -319,7 +319,7 @@ confianza. Se probaron una consola, un proceso breve y una pseudoterminal.
 
 Trabajo:
 
-- Proveedores, ejecuciones y patrones de problemas disponibles al finalizar.
+- Proveedores, tareas de proyecto, dependencias y patrones de problemas al finalizar.
 - Terminal API sobre el servicio PTY persistente.
 - Controladores de pruebas y panel de resultados disponibles. Falta cobertura visual.
 - Proveedores, adaptadores y observadores de depuración en el host local.

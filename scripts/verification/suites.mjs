@@ -7,7 +7,7 @@ const areas = {
   'Configuración y documentos': 'configuration documents document-features editor-sync host-configuration workspace-edit workspace-files workspace-fs',
   'Lenguajes y diagnósticos': 'diagnostics grammars json-schemas language-actions language-providers navigation semantic-tokens',
   'Vistas y acciones': 'commands-keybindings contribution-readers contribution-registry decorations editor-menu file-icons menus product-icons scm trees window-ui',
-  'Terminal, tareas, pruebas y depuración': 'dap-session debug-api task-problems tasks terminals testing',
+  'Terminal, tareas, pruebas y depuración': 'dap-session debug-api project-tasks task-problems tasks terminals testing',
   'Vistas web, editores y cuadernos': 'custom-editors notebook-registry notebooks webview-history webviews',
   'Worker y documentos virtuales': 'browser-host host-placement routed-host virtual-documents',
   'SSH': 'remote-file-system-observer remote-permissions ssh-adapter ssh-host',
@@ -28,7 +28,7 @@ const portable = new Set((
 ).split(' '));
 
 export const smoke = {
-  schemas: 'Validación JSON',
+  schemas: 'Validación JSON', 'project-tasks': 'Tareas de proyecto',
   execution: 'Tareas, pruebas y depuración', webviews: 'Vistas web', recovery: 'Restauración de paneles',
   editors: 'Editores personalizados', notebooks: 'Cuadernos', browser: 'Web Worker',
   virtual: 'Documentos virtuales', marketplace: 'Tienda y perfiles', health: 'Diagnóstico y recuperación',

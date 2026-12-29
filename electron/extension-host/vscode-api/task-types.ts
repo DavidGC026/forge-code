@@ -1,10 +1,11 @@
+import type { Argument } from '../../extensions/domain/tasks';
+export { ShellQuoting, type Argument } from '../../extensions/domain/tasks';
 import type { PseudoTerminal } from '../terminals';
 import type { Uri } from './primitives';
 
 export const TaskScope = Object.freeze({ Global: 1, Workspace: 2 });
 export const TaskRevealKind = Object.freeze({ Always: 1, Silent: 2, Never: 3 });
 export const TaskPanelKind = Object.freeze({ Shared: 1, Dedicated: 2, New: 3 });
-export const ShellQuoting = Object.freeze({ Escape: 1, Strong: 2, Weak: 3 });
 
 export class TaskGroup {
   static readonly Clean = new TaskGroup('clean');
@@ -18,7 +19,6 @@ export type Definition = { type: string; [key: string]: unknown };
 type Scope = number | { uri: Uri; name: string; index: number };
 type ProcessOptions = { cwd?: string; env?: Record<string, string> };
 type ShellOptions = ProcessOptions & { executable?: string; shellArgs?: string[] };
-export type Argument = string | { value: string; quoting: number };
 
 export class ProcessExecution {
   args: string[];

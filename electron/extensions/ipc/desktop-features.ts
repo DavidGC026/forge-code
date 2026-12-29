@@ -13,6 +13,10 @@ import type { TestRequest, TestUpdate } from '../domain/testing';
 import { TaskProblems } from '../application/task-problems';
 import { OutputParser } from '../infrastructure/parse-task-output';
 import type { DiagnosticGroup } from '../domain/diagnostics';
+import { ProjectTerminal } from '../application/project-terminal';
+import { projectTaskOwner } from '../domain/project-tasks';
+import { projectLaunch } from '../infrastructure/project-task-launch';
+import { projectTaskFile } from '../infrastructure/project-task-file';
 import { TaskService, type TaskOwner } from '../application/task-service';
 import type { TaskRequest, TaskUpdate } from '../domain/tasks';
 import { ExtensionTerminals } from '../application/extension-terminals';
@@ -37,6 +41,8 @@ type Options = {
   taskDiagnostics(groups: DiagnosticGroup[]): void;
   trusted(): boolean;
   workspace(): string | null;
+  activeFile(): string | null;
+  allowProjectTasks(): boolean;
   activate(owner: string, reason: string): Promise<void>;
   access: ExtensionFileSystem;
   fs: ExtensionFileSystemPort;
@@ -59,6 +65,7 @@ export class DesktopFeatures {
   private debugFeed = publishSnapshot('ext:debug', () => this.debug.snapshot(), 16);
   private tests: TestService;
   private testFeed = publishSnapshot('ext:tests', () => this.tests.snapshot(), 24);
+  private projectTerminal = new ProjectTerminal(async (id, request, signal) => this.terminals?.handle(id, request, signal));
   private tasks: TaskService;
   private taskFeed = publishSnapshot('ext:tasks', () => this.tasks.snapshot(), 16);
   private auth: AuthenticationService;
@@ -105,11 +112,16 @@ export class DesktopFeatures {
     });
     const parser = new OutputParser();
     this.tasks = new TaskService({
+      project: {
+        read: projectTaskFile, activeFile: options.activeFile, prepare: projectLaunch,
+        launch: (run, launch, signal) => this.projectTerminal.run(run, launch, signal),
+      },
       problems: new TaskProblems({
         ...access, publish: options.taskDiagnostics,
         parse: (input, signal) => parser.parse(input, signal),
       }),
-      trusted: options.trusted, workspace: options.workspace, activate: options.activate,
+      trusted: () => options.trusted() && options.allowProjectTasks(),
+      workspace: options.workspace, activate: options.activate,
       changed: () => this.taskFeed.changed(),
       send: (owner, payload) => options.host.request('features.event', { name: 'tasks', payload },
         { extensionId: owner, timeoutMs: 25_000 }),
@@ -146,16 +158,20 @@ export class DesktopFeatures {
         if (client && !client.isDestroyed()) bridge.observe(client);
         return client;
       },
-      send: (owner, payload) => this.options.host.request('features.event', { name: 'terminal', payload },
-        { extensionId: owner, timeoutMs: 15_000 }),
+      send: async (owner, payload) => owner === projectTaskOwner
+        ? this.projectTerminal.accept(payload)
+        : this.options.host.request('features.event', { name: 'terminal', payload },
+          { extensionId: owner, timeoutMs: 15_000 }),
     });
+    this.terminals.begin([projectTaskOwner]);
+    this.tasks.begin([]);
   }
 
   begin(records: FeatureOwner[], renderers?: NotebookOwner[], desktop = records) {
     this.consent.reset();
     this.webviews.service.begin(desktop);
     this.notebooks.service.begin(records, renderers);
-    this.terminals?.begin(desktop.map(record => record.id));
+    this.terminals?.begin([projectTaskOwner, ...desktop.map(record => record.id)]);
     this.debug.begin(desktop);
     this.tests.begin(records.map(record => record.id));
     this.tasks.begin(desktop);
