@@ -17,6 +17,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
   commandPaletteOpen: false,
 
   // Quick Open initial state
+  groupLock: null,
   quickOpenOpen: false,
   quickOpenMode: 'files',
 

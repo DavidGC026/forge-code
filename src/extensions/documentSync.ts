@@ -1,3 +1,5 @@
+import type { Tab } from '../types';
+import type { PanelTab } from '../../electron/extensions/domain/editor-tabs';
 // ── Buffer mirroring for the Extension Host (renderer) ──────────────────
 //
 // Keeps main's `DocumentMirror` in step with what the user is actually
@@ -217,6 +219,7 @@ export interface EditorLayoutSelection {
 }
 
 export interface EditorLayoutEntry {
+  panel?: PanelTab;
   options?: { tabSize: number; insertSpaces: boolean; indentSize: number };
   uri: string;
   viewColumn: number;
@@ -288,6 +291,35 @@ export function buildEditorLayout(
       ? activePath
       : null,
   };
+}
+
+function panelFor(tab: Tab): PanelTab | undefined {
+  const label = tab.name;
+  if (tab.webview) return { kind: 'webview', type: tab.webview.type, label, dirty: false };
+  const file = tab.path;
+  if (tab.notebook) return { kind: 'notebook', file, type: tab.notebook.type, label, dirty: tab.notebook.dirty };
+  if (tab.custom) return { kind: 'custom', file, type: tab.custom.type, label, dirty: tab.isUnsaved };
+  if (tab.imageDataUrl) return { kind: 'custom', file, type: 'forge.image', label, dirty: false };
+  if (tab.gitDiff) {
+    const { staged, commitHash, provider } = tab.gitDiff;
+    return { kind: 'diff', file, label, dirty: false, base: commitHash ? commitHash + '^' :
+      provider ? 'original' : staged ? 'HEAD' : 'index', modified: commitHash ?? (staged ? 'index' : undefined) };
+  }
+}
+
+export function withPanelTabs(layout: EditorLayout, tabs: Tab[], active: string | null): EditorLayout {
+  const text = new Map(layout.editors.map(entry => [entry.uri, entry]));
+  const out: EditorLayout = { editors: [], activeUri: null };
+  for (const tab of tabs) {
+    if (tab.extension) continue;
+    const panel = panelFor(tab);
+    const item = panel ? { uri: 'forge-tab:' + tab.id, panel, pinned: !!tab.pinned, selections: [], viewColumn: 1 }
+      : text.get(tab.path);
+    if (!item) continue;
+    out.editors.push(item);
+    if (tab.id === active) out.activeUri = item.uri;
+  }
+  return out;
 }
 
 // ── Applying edits off-screen ───────────────────────────────────────────

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { declaredNonce } from './webview-nonce';
 import { fileURLToPath } from 'node:url';
 import type { ExtensionFileSystemPort } from './extension-file-system';
 import { viewLimits, viewOrigin, viewToken, viewType, type WebOptions } from '../domain/webviews';
@@ -10,8 +11,11 @@ const media = new Map(Object.entries({
   '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
 }));
 
-export function webPolicy(scripts: boolean, nonce: string) {
-  const sources = scripts && viewToken(nonce) ? "'self' 'nonce-" + nonce + "'" : "'none'";
+export function webPolicy(scripts: boolean, nonce: string, html = '', token = '') {
+  const extra = scripts && viewToken(nonce) ? declaredNonce(html, token) : undefined;
+  const sources = scripts && viewToken(nonce)
+    ? "'self' 'nonce-" + nonce + "'" + (extra && extra !== nonce ? " 'nonce-" + extra + "'" : '')
+    : "'none'";
   return [
     "default-src 'none'", "base-uri 'none'", "object-src 'none'", "frame-src 'none'",
     "frame-ancestors 'none'", "form-action 'none'", "worker-src 'none'", "connect-src 'self'",

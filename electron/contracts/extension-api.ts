@@ -40,6 +40,7 @@ export interface EditorSyncPayload {
     uri: string;
     viewColumn: number;
     pinned?: boolean;
+    panel?: import('../extensions/domain/editor-tabs').PanelTab;
     options?: { tabSize: number; insertSpaces: boolean; indentSize: number };
     selections: {
       anchorLine: number;
@@ -201,6 +202,9 @@ export type ExtensionApi = {
   prepareSave: (uri: string, version: number, reason: 1 | 2 | 3) => Promise<string | null | false>;
   syncDocument: (event: DocumentSyncPayload) => void;
   /** Publishes the editor layout for `window.activeTextEditor`. */
+  onEditorCommand(callback: (request: import('../extensions/domain/editor-commands').EditorCommandRequest) => void):
+    { dispose(): void };
+  respondEditorCommand(id: number, success: boolean): void;
   syncEditors: (payload: EditorSyncPayload) => void;
   /** Extensions asking to reveal a document (`showTextDocument`). */
   onShowDocument: (

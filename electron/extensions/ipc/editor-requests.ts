@@ -1,3 +1,4 @@
+import type { EditorCommand } from '../domain/editor-commands';
 import type { VirtualPresentation } from '../domain/virtual-documents';
 import type { TreeReveal } from '../domain/trees';
 import { webContents, type WebContents } from 'electron';
@@ -18,7 +19,7 @@ export class EditorRequests {
 
   register(web: Electron.WebContents) {
     const ipcMain = web.ipc;
-    for (const channel of ['shown', 'editsApplied', 'saved', 'closed', 'treeShown']) {
+    for (const channel of ['shown', 'editsApplied', 'saved', 'closed', 'treeShown', 'commandDone']) {
       ipcMain.on('ext:editor:' + channel, (event, id: number, ok: boolean) => {
         const entry = this.pending.get(id);
         if (entry?.window === event.sender && entry.channel === channel && event.senderFrame === event.sender.mainFrame) {
@@ -67,6 +68,9 @@ export class EditorRequests {
 
   revealTree = (tree: TreeReveal) =>
     this.send('', 'revealTree', 'treeShown', { tree }, this.focused());
+
+  command = (command: EditorCommand, owner: string) =>
+    this.send('', 'command', 'commandDone', { command, owner }, this.focused());
 
   prepare = (client: number, uri: string) => {
     const window = webContents.fromId(client);

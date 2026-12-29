@@ -968,3 +968,20 @@ test('una respuesta de error tardía conserva el propietario sin copiar el mensa
   assert.equal(errors[0][2], 'sample.test');
   assert.doesNotMatch(JSON.stringify(errors), /PRIVATE/);
 });
+
+test('trusted workbench commands are reserved, bound to an active extension and drop arguments', async t => {
+  const asked = [];
+  const { runtime } = createRuntime({ trusted: true, request: async (...args) => { asked.push(args); return true; } });
+  runtime.setExtensions([descriptorFor('commanding')]);
+  t.after(() => runtime.deactivateAll());
+  await runtime.activate('forge-tests.commanding');
+  const api = require('node:module')._load('vscode', { filename: path.join(FIXTURES, 'commanding', 'out', 'extension.js') }, false);
+  const command = 'workbench.action.lockEditorGroup';
+  assert.ok((await api.commands.getCommands()).includes(command));
+  assert.throws(() => api.commands.registerCommand(command, () => false), /reservado/);
+  await api.commands.executeCommand(command, { path: 'do not relay', owner: 'other' });
+  assert.deepEqual(asked, [['editors.command', { command }, 'forge-tests.commanding']]);
+  await runtime.deactivate('forge-tests.commanding');
+  await assert.rejects(api.commands.executeCommand(command), { code: 'CANCELLED' });
+  assert.equal(asked.length, 1);
+});

@@ -59,6 +59,7 @@ export interface EditorSlice {
   openExtensionDetail: (ext: InstalledExtension | MarketplaceExtension) => void;
 
   // ── Quick Open (Ctrl+P) ─────────────────────────────────────────────
+  groupLock: string | null;
   quickOpenOpen: boolean;
   quickOpenMode: 'files' | import('../../electron/extensions/domain/project-symbols').ProjectKind;
   setQuickOpenOpen: (open: boolean, mode?: EditorSlice['quickOpenMode']) => void;

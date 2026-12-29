@@ -4,7 +4,7 @@ import { virtualTabs } from '../../extensions/virtualDocuments';
 import { useStore } from '../../store';
 import { lspClient, getLspLanguageId } from '../../lsp/client';
 import { documentSyncService, editorSyncService } from '../../extensions/registry';
-import { applyEditsToText, buildEditorLayout } from '../../extensions/documentSync';
+import { applyEditsToText, buildEditorLayout, withPanelTabs } from '../../extensions/documentSync';
 
 /** Preserve the editor and extension document lifecycle independently of chrome. */
 export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor | null>) {
@@ -47,7 +47,8 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
       options[active.path] = { tabSize, insertSpaces, indentSize };
     }
     editorSyncService.publish(
-      buildEditorLayout(tabs, active?.path ?? null, selectionsRef.current, options),
+      withPanelTabs(buildEditorLayout(tabs, active?.path ?? null, selectionsRef.current, options),
+        openTabsRef.current, activeTabIdRef.current),
     );
   }, []);
 
@@ -223,13 +224,13 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
       void (async () => {
         let shown = false;
         try {
-          // `preserveFocus` decides whether the tab comes to the front: an
-          // extension revealing a document in the background must not steal
-          // the user's caret.
+          const current = useStore.getState();
+          const preserve = request.preserveFocus || !!(current.groupLock && current.activeTabId &&
+            !current.openTabs.some(tab => tab.path === request.uri));
           let success: boolean;
           if (request.virtual) {
             const state = useStore.getState();
-            const next = virtualTabs(state.openTabs, state.activeTabId, request.uri, request.virtual, request.preserveFocus);
+            const next = virtualTabs(state.openTabs, state.activeTabId, request.uri, request.virtual, preserve);
             if (next) {
               useStore.setState(next);
               if (request.virtual.action === 'change') {
@@ -241,7 +242,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
             success = !!next;
           } else {
             success = (await openFilePath(request.uri, {
-              makeFrontmost: !request.preserveFocus, asText: request.asText,
+              makeFrontmost: !preserve, asText: request.asText,
             })).success;
           }
           if (request.virtual?.action === 'close') shown = success;

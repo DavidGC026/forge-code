@@ -38,6 +38,7 @@ function readOptions(value?: EditorOptions): EditorOptions {
 }
 
 export interface EditorState {
+  panel?: import('../extensions/domain/editor-tabs').PanelTab;
   options?: EditorOptions;
   uri: string;
   /** Editor group, 1-based, as `vscode.ViewColumn`. */
@@ -140,6 +141,7 @@ export class EditorRegistry {
     let selectionChanged: TextEditorLike | null = null;
 
     for (const state of states) {
+      if (state.panel) continue;
       const document = this.documents.get(state.uri);
       // No document, no editor: `editor.document` has to be the same object
       // the extension already has.
@@ -198,7 +200,7 @@ export class EditorRegistry {
     const nextActive = activeUri && this.editors.has(activeUri) ? activeUri : null;
     const activeChanged = nextActive !== this.activeUri;
     this.activeUri = nextActive;
-    this.options.layout?.(states, nextActive);
+    this.options.layout?.(states, activeUri);
 
     for (const textEditor of changedOptions) this.onOptions.fire({ textEditor, options: { ...textEditor.options } });
     if (visibleChanged) this.onVisible.fire(this.visibleTextEditors);

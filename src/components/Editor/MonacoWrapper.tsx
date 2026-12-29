@@ -13,6 +13,7 @@ import { lspClient, getLspLanguageId, pathToFileUri } from '../../lsp/client';
 import { documentSyncService, attachMonaco as attachExtensionMonaco, isThemeAvailable } from '../../extensions/registry';
 import { runEditorAIAction, type EditorAIActionKind } from '../../ai/quickActions';
 import { defineForgeTheme } from './forgeTheme';
+import { useEditorCommands } from './useEditorCommands';
 import { useEditorSync } from './useEditorSync';
 import WelcomeScreen from '../WelcomeScreen';
 import ImageViewer from '../ImageViewer';
@@ -43,6 +44,7 @@ export default function MonacoWrapper() {
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const [mounted, setMounted] = useState<{ editor: editor.IStandaloneCodeEditor; file: string }>();
 
+  useEditorCommands(editorRef);
   const { selectionsRef, publishEditorLayout } = useEditorSync(editorRef);
 
   const activeTab = openTabs.find((t) => t.id === activeTabId);

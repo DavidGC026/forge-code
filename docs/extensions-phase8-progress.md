@@ -226,3 +226,23 @@ incorporada. La prueba de escritorio carga el módulo y una importación relativ
 comprueba la comunicación en ambos sentidos y verifica la recuperación tras
 un error de dibujo. Las pruebas unitarias cubren rutas fuera de la extensión,
 mensajes de otra extensión, recorte de la vista y liberación del resultado.
+
+### Pestañas, grupo del editor y scripts de paneles
+
+- `window.tabGroups` conserva el orden y la identidad de texto, diffs,
+  imágenes, editores personalizados, notebooks y paneles. Cambiar de título
+  o de estado de guardado notifica un cambio. Los datos de celdas, el HTML
+  y los permisos de recursos se quedan fuera de los eventos. Con un panel
+  seleccionado no se inventa un editor de texto activo.
+- El grupo único puede bloquearse para que al abrir un documento nuevo
+  desde una extensión se conserve el foco. Se puede desbloquear desde el
+  editor. La lista de acciones admitidas está en `domain/editor-commands.ts`.
+  Requieren confianza, propietario activo y una solicitud de la misma
+  ventana. Los argumentos de la extensión no viajan al renderer.
+- Un panel que habilite scripts puede declarar un nonce propio en la CSP
+  al principio de la cabecera, con origen de ese panel y política restrictiva.
+  Forge conserva su CSP y la del autor sigue vigente. Etiquetas de script,
+  contenido del cuerpo y comentarios no conceden permiso.
+- Cubierto en las pruebas de sincronización, runtime, CSP y en
+  `tests/smoke/webviews.cjs` con dos ventanas. El cierre programático del
+  grupo se rechaza si contiene paneles. No hay grupos divididos.

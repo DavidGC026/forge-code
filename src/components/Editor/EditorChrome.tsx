@@ -174,6 +174,7 @@ function TabContextMenu({
 }
 
 export function TabBar() {
+  const lock = useStore(s => s.groupLock);
   const openTabs = useStore((s) => s.openTabs);
   const activeTabId = useStore((s) => s.activeTabId);
   const setActiveTab = useStore((s) => s.setActiveTab);
@@ -189,6 +190,9 @@ export function TabBar() {
 
   return (
     <div role="tablist" aria-label="Archivos abiertos" className="h-[36px] shrink-0 bg-forge-tabbar border-b border-forge-border/70 flex items-end overflow-x-auto sidebar-scroll select-none">
+      {lock && <button className="sticky left-0 z-10 shrink-0 h-full px-2 text-forge-gold bg-forge-tabbar hover:text-forge-text"
+        aria-label="Desbloquear grupo de editores" title={'Bloqueado por ' + lock + '. Desbloquear grupo de editores'}
+        onClick={() => useStore.setState({ groupLock: null })}><LockKeyhole size={14} /></button>}
       {openTabs.map((tab, index) => {
         const isActive = tab.id === activeTabId;
         const isDragTarget = dragOverId === tab.id && dragSourceIdRef.current !== tab.id;

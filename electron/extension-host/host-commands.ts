@@ -1,3 +1,4 @@
+import { isEditorCommand } from '../extensions/domain/editor-commands';
 /**
  * `vscode.commands` inside the host.
  *
@@ -52,7 +53,7 @@ export class HostCommandRegistry {
     if (typeof commandId !== 'string' || !commandId) {
       throw new Error('registerCommand requiere un id de comando no vacío.');
     }
-    if (commandId === 'setContext' || commandId === 'vscode.openWith') throw new Error(commandId + ' está reservado por Forge.');
+    if (isEditorCommand(commandId) || commandId === 'setContext' || commandId === 'vscode.openWith') throw new Error(commandId + ' está reservado por Forge.');
     if (typeof handler !== 'function') {
       throw new Error(`El handler de "${commandId}" debe ser una función.`);
     }

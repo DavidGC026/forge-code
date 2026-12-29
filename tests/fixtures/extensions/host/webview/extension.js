@@ -6,6 +6,16 @@ exports.activate = function (context) {
   const log = { messages: [], events: [], commands: [], disposed: 0 };
   const register = (name, run) => context.subscriptions.push(vscode.commands.registerCommand('fixture.webview.' + name, run));
   register('report', () => log);
+  register('lock', () => vscode.commands.executeCommand('workbench.action.lockEditorGroup'));
+  register('showText', async () => {
+    const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'ejemplo.txt');
+    const editor = await vscode.window.showTextDocument(uri);
+    return editor.document.uri.fsPath;
+  });
+  register('tabs', () => vscode.window.tabGroups.activeTabGroup.tabs.map(t => [
+    t.label, t.isActive, t.input instanceof vscode.TabInputWebview ? t.input.viewType :
+      t.input instanceof vscode.TabInputText ? 'text' : 'other',
+  ]));
   register('send', value => current.webview.postMessage(value));
   register('choose', value => { log.commands.push(value); });
   register('open', (scripts = true, retain = false) => {

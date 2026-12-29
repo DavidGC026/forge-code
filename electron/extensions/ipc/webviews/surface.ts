@@ -27,7 +27,7 @@ function partition(options: SurfaceOptions) {
     if (!options.live() || !pathname || (!head && request.method !== 'GET')) return new Response(null, { status: 403 });
     if (pathname === '/index.html') return new Response(head ? null : options.html, {
       headers: { ...noCache, 'Content-Type': 'text/html;charset=utf-8',
-        'Content-Security-Policy': webPolicy(options.scripts, options.nonce),
+        'Content-Security-Policy': webPolicy(options.scripts, options.nonce, options.html, options.token),
         'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), usb=(), payment=(), fullscreen=()' },
     });
     const file = await options.resource(pathname);

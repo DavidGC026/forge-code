@@ -285,3 +285,24 @@ test('desconectar durante la activación y rechazar el proveedor no deja paneles
   assert.equal(service.update(owner, { kind: 'create', token: 'a'.repeat(32), nonce: 'b'.repeat(32),
     type: 'book', title: 'Notas', options: { scripts: true, commands: [], forms: false, retain: false }, resolved: true }), false);
 });
+
+test('a webview may reuse its explicit nonce only in a strict policy tied to its own origin', () => {
+  const panel = 'a'.repeat(32), base = 'b'.repeat(32), custom = 'xYz0'.repeat(8);
+  const prefix = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"> <!-- policy -->';
+  const meta = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src forge-view://v' +
+    panel + ' data:; script-src \'nonce-' + custom + '\';">';
+  const html = prefix + meta + '</head><body></body></html>';
+  assert.ok(webPolicy(true, base, html, panel).includes("'nonce-" + custom + "'"));
+  for (const invalid of [
+    '<script nonce="' + custom + '">alert(1)</script>',
+    html.replace(panel, base), html.replace('<!-- policy -->', '</head><body>'),
+    html.replace(meta, '<!-- ' + meta + ' -->'), html.replace('<head>', '<script>'),
+    html.replace("default-src 'none'", "default-src *"),
+    html.replace('script-src', "script-src 'unsafe-inline'"), html.replace('script-src', "script-src *; script-src"),
+    html.replace('script-src', 'script-src-elem *; script-src'),
+    html.replace(custom, custom + "' 'unsafe-eval"),
+    html.replace(custom, 'short'), prefix + '<title>' + meta + '</title>',
+  ]) assert.equal(webPolicy(true, base, invalid, panel), webPolicy(true, base));
+  assert.equal(webPolicy(false, base, html, panel), webPolicy(false, base));
+  assert.equal(webPolicy(true, '', html, panel), webPolicy(false, base));
+});

@@ -1,3 +1,4 @@
+import { isEditorCommand } from './extensions/domain/editor-commands';
 import { bindMounts } from './extensions/ipc/virtual-files';
 import { inMount, type VirtualFileUpdate } from './extensions/domain/virtual-files';
 import { virtualDocuments } from './extensions/ipc/virtual-documents';
@@ -291,6 +292,12 @@ export function createExtensionRuntime(
         }
         return result;
       }
+      if (envelope.method === 'editors.command') {
+        const command = (envelope.payload as { command?: unknown })?.command;
+        if (!editorRequests || !envelope.extensionId || !hostSession.current || !isEditorCommand(command) ||
+            getWorkspaceTrustStatus().state !== 'trusted' || safeModeService.active) return false;
+        return editorRequests.command(command, envelope.extensionId);
+      }
       if (envelope.method === 'editors.close') {
         const { uri, version } = (envelope.payload ?? {}) as { uri?: unknown; version?: unknown };
         if (!editorRequests || !envelope.extensionId || getWorkspaceTrustStatus().state !== 'trusted' ||
@@ -460,7 +467,7 @@ export function createExtensionRuntime(
     });
   }
 
-  let editorRequests: Pick<EditorRequests, 'revealTree' | 'show' | 'prepare' | 'save' | 'close' | 'apply' | 'cancel'> | undefined;
+  let editorRequests: Pick<EditorRequests, 'command' | 'revealTree' | 'show' | 'prepare' | 'save' | 'close' | 'apply' | 'cancel'> | undefined;
   type SaveWorkspaceFile = (file: string, text: string, expected: string) => Promise<{ saved: boolean }>;
   let saveWorkspaceFile: SaveWorkspaceFile | undefined;
 

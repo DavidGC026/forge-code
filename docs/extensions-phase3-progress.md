@@ -327,10 +327,9 @@ no-op.
 - **`vscode.commands`** en la facade: `registerCommand`, `executeCommand` y
   `getCommands`, ligados a la extensión que hace el `require`, de modo que un
   registro es atribuible sin que el llamante tenga que decir quién es. Los
-  comandos propios del workbench todavía no son invocables desde una
-  extensión: `executeCommand` responde `COMMAND_NOT_FOUND` y lo reporta,
-  en vez de resolver `undefined` y dejar que la extensión actúe sobre algo
-  que nunca corrió.
+  comandos del workbench fuera de la lista admitida responden con
+  `COMMAND_NOT_FOUND` y se reportan. La fase 8 detalla las acciones del
+  editor y del grupo que se pueden ejecutar en una ventana de confianza.
 - **`commands.register` / `unregister` son notificaciones, no requests.** El
   host ya decidió (el duplicado revienta localmente) y main veta no cargando
   la extensión, nunca comando a comando. Además un request anidado dentro de

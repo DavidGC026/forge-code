@@ -1,3 +1,4 @@
+import { validPanel } from '../extensions/domain/editor-tabs';
 import { isExtensionHostDescriptor, type ExtensionHostDescriptor } from '../extensions/domain/rpc-protocol';
 
 /** Validates one editor at the edge: an editor without a uri, or with
@@ -15,6 +16,7 @@ export function isEditorState(value: unknown): value is {
   if (value === null || typeof value !== 'object') return false;
   const state = value as Record<string, unknown>;
   if (typeof state.uri !== 'string' || !state.uri) return false;
+  if (state.panel !== undefined && (!state.uri.startsWith('forge-tab:') || !validPanel(state.panel))) return false;
   if (!Array.isArray(state.selections)) return false;
   return state.selections.every((selection) => (
     selection !== null

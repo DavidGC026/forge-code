@@ -4,12 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { desktop } = require('./desktop.cjs');
 
-async function run({ evaluate, wait, click }) {
+async function run({ evaluate, wait, click, secondWindow }) {
   const invoke = (command, ...args) => evaluate('electronAPI.ext.executeCommand("fixture.webview.' + command + '",' + JSON.stringify(args) + ')');
   const report = 'electronAPI.ext.executeCommand("fixture.webview.report",[]).then(r=>r.result)';
   await wait('la carpeta', '[...document.querySelectorAll("aside *")].some(node => node.textContent === "ejemplo.txt")');
   assert.equal((await invoke('open')).result, true);
   await wait('el script y el mensaje de apertura', report + '.then(s=>s.messages.length === 2)');
+  const tabs = 'electronAPI.ext.executeCommand("fixture.webview.tabs",[]).then(r=>r.result)';
+  await wait('la pestaña web activa', tabs + '.then(s=>s?.some(t=>t[1] && t[2]==="fixture.webview"))');
   const { messages } = await evaluate(report);
   assert.deepEqual(messages.find(m => m.kind === 'ready'), {
     kind: 'ready', count: 1, single: true, own: true, outside: false, network: false,
@@ -19,9 +21,22 @@ async function run({ evaluate, wait, click }) {
   assert.equal(await evaluate('typeof window.acquireVsCodeApi'), 'undefined');
   assert.equal(await evaluate('document.body.innerText.includes("FORGE / LAB")'), false);
   console.log('Aislamiento, CSP, rutas y mensajes de la vista OK');
+  assert.equal((await invoke('lock')).ok, true);
+  const lock = `document.querySelector('[aria-label="Desbloquear grupo de editores"]')`;
+  await wait('el candado del grupo', '!!' + lock);
+  assert.equal((await invoke('showText')).ok, true);
+  await wait('la pestaña de texto en segundo plano', tabs +
+    '.then(s=>s?.some(t=>!t[1] && t[2]==="text") && s.some(t=>t[1] && t[2]==="fixture.webview"))');
+  const other = await secondWindow();
+  try { assert.equal(await other.evaluate('!!' + lock), false); }
+  finally { await other.evaluate('electronAPI.close();void 0').catch(()=>undefined); other.close(); }
+  await click('Desbloquear grupo de editores');
+  await wait('desbloqueo', '!' + lock);
+  console.log('Grupo bloqueado por extensión, pestañas tipadas y aislamiento por ventana OK');
   await evaluate('[...document.querySelectorAll("aside *")].reverse().find(node => node.textContent === "ejemplo.txt").click()');
   await wait('la pestaña de texto', '!!window.monaco?.editor.getEditors()[0]?.getModel()');
   await wait('la ocultación de la vista', report + '.then(s=>s.events.some(e=>!e[0] && !e[1]))');
+  await wait('cambio de pestaña activa', tabs + '.then(s=>s?.some(t=>t[1] && t[2]==="text") && s.some(t=>!t[1] && t[2]==="fixture.webview"))');
   assert.equal((await invoke('send', 'oculto')).result, false);
   await click('Muestras · 1');
   await wait('la recuperación del estado', report + '.then(s=>s.messages.some(m=>m.count === 2))');

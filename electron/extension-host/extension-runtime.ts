@@ -1,3 +1,4 @@
+import { editorCommands, isEditorCommand } from '../extensions/domain/editor-commands';
 /**
  * Loading and activation of extension code, host side.
  *
@@ -507,23 +508,21 @@ export class ExtensionRuntime {
         if (commandId === 'vscode.openWith' && this.features.webviews) return this.features.webviews.custom.openWith(extensionId, args);
         if (commandId === 'setContext') return this.uiFor(extensionId).setContext(args[0], args[1]);
         if (this.commands.has(commandId)) return this.commands.execute(commandId, args);
-        // Workbench commands (`workbench.action.*`, `editor.action.*`) live
-        // in the renderer and reaching them from here needs the reverse
-        // route, which is a later increment. Saying so beats resolving to
-        // `undefined` and letting the extension act on a command that
-        // never ran.
+        if (isEditorCommand(commandId) && this.options.request) {
+          if (!this.options.trusted || !this.loaded.get(extensionId)?.context)
+            throw new RpcError('CANCELLED', 'El comando requiere una extensión activa y una carpeta de confianza.');
+          if (await this.options.request('editors.command', { command: commandId }, extensionId) === true) return;
+          throw new RpcError('CANCELLED', 'El comando no se pudo ejecutar en esta ventana.');
+        }
         this.options.reportUnsupportedApi('commands.executeCommand', extensionId);
         throw new RpcError(
           'COMMAND_NOT_FOUND',
-          `"${commandId}" no está registrado por ninguna extensión. Los comandos `
-          + 'propios del workbench todavía no son invocables desde una extensión.',
+          `"${commandId}" no está disponible en esta ventana ni registrado por una extensión.`,
         );
       },
 
-      // VS Code returns every command it knows; Forge can only speak for the
-      // host's own, and saying which ones those are is more useful than
-      // refusing the call outright.
-      getCommands: async () => ['setContext', 'vscode.openWith', ...this.commands.ids()],
+      getCommands: async () => ['setContext', 'vscode.openWith', ...this.commands.ids(),
+        ...(this.options.trusted && this.options.request ? editorCommands : [])],
     };
   }
 

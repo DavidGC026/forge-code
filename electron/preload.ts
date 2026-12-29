@@ -476,6 +476,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     notifyLanguage: (language: string) => ipcRenderer.send('ext:activate:language', language),
     prepareSave: (uri, version, reason) => ipcRenderer.invoke('ext:documents:prepareSave', uri, version, reason),
     syncDocument: (event: DocumentSyncPayload) => ipcRenderer.send('ext:documents:sync', event),
+    onEditorCommand: callback => {
+      const handle = (_: unknown, payload: import('./extensions/domain/editor-commands').EditorCommandRequest) => callback(payload);
+      ipcRenderer.on('ext:editor:command', handle);
+      return { dispose: () => ipcRenderer.removeListener('ext:editor:command', handle) };
+    },
+    respondEditorCommand: (id, ok) => ipcRenderer.send('ext:editor:commandDone', id, ok),
     syncEditors: (payload: EditorSyncPayload) => ipcRenderer.send('ext:editors:sync', payload),
     onShowDocument: (callback: (request: EditorShowRequest) => void) => {
       const handler = (_event: unknown, payload: EditorShowRequest) => {

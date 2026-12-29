@@ -66,3 +66,63 @@ test('active editor options follow Monaco, fire on changes and reset invalid wid
   assert.deepEqual(changes, [{ insertSpaces: true, tabSize: 2, indentSize: 2 }]);
   editors.dispose();
 });
+
+test('panels in tabGroups mirror the UI without exposing grants, cell data or treating a panel as text', async () => {
+  const { HostTabs } = require('../../dist-electron/extension-host/vscode-api/tab-groups.js');
+  const { OwnedEvents } = require('../../dist-electron/extension-host/vscode-api/owned-events.js');
+  const { validPanel } = require('../../dist-electron/extensions/domain/editor-tabs.js');
+  const inputs = require('../../dist-electron/extension-host/vscode-api/tab-inputs.js');
+  const documents = new DocumentRegistry();
+  const editors = new EditorRegistry(documents);
+  const tabs = new HostTabs(documents);
+  const events = new OwnedEvents();
+  const closed = [], changes = [];
+  const api = tabs.api('test', events, uri => { closed.push(uri); return true; });
+  api.onDidChangeTabs(e => changes.push(e));
+  const uri = '/w/a.js';
+  documents.open({ uri, languageId: 'javascript', version: 1, content: 'excluded', isDirty: false });
+  const layout = sync.buildEditorLayout([{ path: uri }], uri, {}, {});
+  const items = [
+    { id: '1', name: 'a.js', path: uri },
+    { id: '2', name: 'Chat', webview: { type: 'chat.main', token: 'excluded' } },
+    { id: '3', name: 'Diff', path: uri, gitDiff: { staged: true, original: 'excluded' } },
+    { id: '4', name: 'Draw', path: '/w/a.xy', custom: { type: 'draw' }, isUnsaved: false },
+    { id: '5', name: 'Book', path: '/w/a.nb', notebook: { type: 'nb', dirty: false, cells: ['excluded'] } },
+  ];
+  function send(active) {
+    const next = sync.withPanelTabs(layout, items, active);
+    assert.equal(JSON.stringify(next).includes('excluded'), false);
+    for (const { panel } of next.editors.slice(1)) assert.equal(validPanel(panel), true);
+    next.editors.push({ uri: 'forge-tab:invalid', panel: { ...next.editors[4].panel, file: 'ssh://%zz/test' } });
+    tabs.sync(next.editors, next.activeUri);
+    editors.sync(next.editors, next.activeUri);
+  }
+  send('2');
+  const group = api.activeTabGroup;
+  const [text, chat, diff, custom, book] = group.tabs;
+  assert.equal(group.tabs.length, 5);
+  assert.equal(group.activeTab, chat);
+  assert.equal(editors.activeTextEditor, undefined);
+  assert.ok(text.input instanceof inputs.TabInputText);
+  assert.ok(chat.input instanceof inputs.TabInputWebview);
+  assert.equal(chat.input.viewType, 'chat.main');
+  assert.ok(diff.input instanceof inputs.TabInputTextDiff);
+  assert.equal(diff.input.original.query, 'ref=HEAD');
+  assert.equal(diff.input.modified.query, 'ref=index');
+  assert.ok(custom.input instanceof inputs.TabInputCustom);
+  assert.ok(book.input instanceof inputs.TabInputNotebook);
+  items[1].name = 'New chat';
+  items[4].notebook.dirty = true;
+  send('1');
+  assert.equal(group.tabs[1], chat);
+  assert.equal(chat.label, 'New chat');
+  assert.equal(book.isDirty, true);
+  assert.equal(changes.at(-1).opened.length, 0);
+  assert.ok(changes.at(-1).changed.includes(book));
+  assert.equal(editors.activeTextEditor.document.fileName, uri);
+  assert.equal(await api.close(group), false);
+  assert.deepEqual(closed, []);
+  assert.equal(validPanel({ kind: 'webview', type: 'x', dirty: true, label: 'bad\n' }), false);
+  assert.equal(validPanel({ kind: 'notebook', type: 'x', dirty: false, label: 'a' }), false);
+  events.release(); tabs.dispose(); editors.dispose(); documents.dispose();
+});
