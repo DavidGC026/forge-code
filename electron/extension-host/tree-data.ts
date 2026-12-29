@@ -1,3 +1,4 @@
+import { utf8Size } from './bytes';
 import { TREE_LIMITS, type TreeBranch, type TreeNode } from '../extensions/domain/trees';
 import { nodeFor, type TreeDataProvider, type TreeItem } from './vscode-api/tree-item';
 import { CancellationTokenSource } from './vscode-api/primitives';
@@ -62,7 +63,7 @@ export class TreeData {
       if (this.token.token.isCancellationRequested) return null;
       for (const entry of items) {
         if (!entry) continue;
-        bytes += Buffer.byteLength(JSON.stringify(entry.node));
+        bytes += utf8Size(JSON.stringify(entry.node));
         if (bytes > 768 * 1024) break;
         staged.push(entry);
       }

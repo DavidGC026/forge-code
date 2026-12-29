@@ -110,9 +110,12 @@ import {
   ClaudeIdeServer,
 } from './claude-ide';
 
+import { workerScheme } from './extensions/infrastructure/hosts/browser-package';
 import { viewScheme } from './extensions/domain/webviews';
 
 protocol.registerSchemesAsPrivileged([{
+  scheme: workerScheme, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+}, {
   scheme: viewScheme, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
 }]);
 

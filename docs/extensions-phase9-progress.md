@@ -44,3 +44,31 @@ cómo arrancar el proceso, cómo cargar código y qué solicitudes admite. Las
 pruebas de `routed-host.test.cjs` usan lanzadores simulados para comprobar
 la separación de descriptores, la activación única, la propagación de cambios,
 el rechazo de otra identidad y el cierre de un proceso aislado.
+
+## M9.3 · Extensiones web
+
+Forge carga la entrada `browser` desde un único archivo CommonJS `.js` o
+`.cjs` de hasta 32 MiB. Se verifica la ruta real dentro del paquete. Cada
+extensión tiene su propio Worker de Chromium, una sesión temporal y un
+origen aleatorio. La página vacía, el arranque de Forge y el bundle son
+los únicos recursos. Se bloquean las conexiones de red directas, descargas,
+permisos del dispositivo, navegación y creación de otros Workers.
+
+`require('vscode')` da acceso a la API compartida de documentos, comandos,
+configuración, proveedores de lenguaje, árboles y otros controles. El
+proceso principal valida las operaciones de archivos y los identificadores.
+El estado global y por proyecto se limita a 1 MiB de JSON por ámbito. Si
+dos comandos asíncronos coinciden, un diálogo solo extiende el plazo del
+comando cuyo origen se puede determinar.
+
+No hay módulos de Node, cargas por fragmentos, ESM, terminales, tareas,
+depuradores ni creación de webviews desde el Worker. Un paquete con código
+para Node puede usar esas API cuando se elige la entrada `main`.
+
+- `scripts/build-web-host.mjs` empaqueta el runtime y rechaza importaciones
+  de módulos nativos fuera de la lista de adaptadores.
+- `tests/extensions/browser-host.test.cjs` verifica rutas, límites,
+  propietarios, permisos, persistencia y concurrencia de solicitudes.
+- `node tests/smoke/browser.cjs` instala dos VSIX en un perfil temporal del
+  ejecutable Linux. Comprueba el Worker real, comandos de Node, ayuda al
+  editar, archivos binarios, recuperación y revocación de confianza.

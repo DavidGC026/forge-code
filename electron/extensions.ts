@@ -1,4 +1,5 @@
 // Composition root for installation, contributions and isolated extension hosts.
+import { webWorkerHost } from './extensions/infrastructure/hosts/web-worker';
 import { HostSession } from './extensions/application/host-session';
 import { effectiveActivationEvents } from './extensions/domain/activation-events';
 import type { EditorRequests } from './extensions/ipc/editor-requests';
@@ -686,7 +687,7 @@ export function uninstallExtension(id: string): boolean {
 function placementFor(entry: InstalledExtensionRecord, trust: 'trusted' | 'restricted', safeMode = false) {
   return placeExtension(entry, {
     trust, workspace: workspaceProvider(), safeMode,
-    worker: false, remote: false,
+    worker: true, remote: false,
   });
 }
 
@@ -764,7 +765,10 @@ function runtimeSnapshot() {
 
 const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
   snapshot: runtimeSnapshot,
-  separate: () => { throw new RpcError('HOST_UNAVAILABLE', 'No hay adaptador para ese entorno.'); },
+  separate: descriptor => {
+    if (descriptor.target === 'web') return webWorkerHost(descriptor);
+    throw new RpcError('HOST_UNAVAILABLE', 'No hay adaptador para ese entorno.');
+  },
   launcher: createUtilityProcessLauncher({
     // Emitted by tsc next to this file's output, and copied by the packer.
     entryPoint: path.join(__dirname, 'extension-host', 'bootstrap.js'),
@@ -774,7 +778,12 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
   initialize: () => {
     hostSession.initializing();
     const records = activatableExtensions();
-    const extensions = records.map(toHostDescriptor);
+    const trust = getWorkspaceTrustStatus().state;
+    const extensions = records.map(entry => {
+      const placement = placementFor(entry, trust);
+      if (!executable(placement)) throw new RpcError('HOST_UNAVAILABLE', placement.reason);
+      return { ...toHostDescriptor(entry), target: placement.target, main: placement.entry };
+    });
     const renderers = safeModeService.active || !localWorkspaceDir() || getWorkspaceTrustStatus().state !== 'trusted'
       ? [] : extensionRegistry.list().filter(entry => entry.enabled && !!entry.notebookRenderer?.length);
     desktopFeatures.begin(records, renderers);

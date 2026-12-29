@@ -353,7 +353,7 @@ Objetivo: respetar `browser`, `extensionKind` y workspaces remotos.
 
 Trabajo:
 
-- Host Web Worker con loader compatible para bundles web.
+- [Web Worker por extensión](./extensions-phase9-progress.md) con una entrada CommonJS empaquetada y pruebas en Electron.
 - Host remoto desplegable sobre SSH.
 - [Selección de ubicación](./extensions-phase9-progress.md) por entradas y preferencias, con motivo en la ficha.
 - Virtual workspace capability y schemes no-file.
@@ -403,7 +403,9 @@ y los indicadores por lenguaje, los árboles, los menús, las marcas, los
 temas, Git, los enlaces y las cuentas de extensiones. El
 [Milestone 7](./extensions-phase7-progress.md) cubre ejecución, pruebas y
 depuración. El [Milestone 8](./extensions-phase8-progress.md) añade las vistas
-web, los editores personalizados y los cuadernos. La matriz indica las limitaciones vigentes.
+web, los editores personalizados y los cuadernos. El
+[Milestone 9](./extensions-phase9-progress.md) selecciona el entorno y ejecuta
+extensiones de navegador. La matriz indica las limitaciones vigentes.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).

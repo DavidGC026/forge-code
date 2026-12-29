@@ -142,6 +142,6 @@ function staticEnv(options: VscodeFacadeOptions): Record<string, unknown> {
     // shipping a real machine id would be gratuitous fingerprinting.
     machineId: 'forge-local',
     sessionId: `forge-${options.extensionId}`,
-    shell: process.env.SHELL ?? '',
+    shell: typeof process === 'undefined' ? '' : process.env.SHELL ?? '',
   };
 }

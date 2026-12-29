@@ -145,6 +145,8 @@ export function methodFamily(method: string): string {
  */
 export interface ExtensionHostDescriptor {
   target?: import('./host-placement').HostTarget;
+  /** Initial snapshot for a host that cannot access local disk directly. */
+  mementos?: Record<'global' | 'workspace', Record<string, unknown>>;
   id: string;
   version: string;
   /** Absolute install directory. The entrypoint may not resolve outside it. */

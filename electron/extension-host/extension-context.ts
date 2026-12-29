@@ -26,7 +26,7 @@ export interface MementoStore {
     scope: 'global' | 'workspace',
     descriptor: ExtensionHostDescriptor,
     state: MementoState,
-  ): void;
+  ): void | Promise<void>;
 }
 
 export interface Memento {
@@ -40,6 +40,7 @@ export interface Memento {
 
 class StoredMemento implements Memento {
   private state: MementoState;
+  private committed: MementoState;
 
   constructor(
     private readonly scope: 'global' | 'workspace',
@@ -55,7 +56,7 @@ class StoredMemento implements Memento {
       // state is recoverable, an extension that cannot start is not.
       this.onErrorSafe(err);
     }
-    this.state = { ...loaded };
+    this.committed = this.state = { ...loaded };
   }
 
   private onErrorSafe(err: unknown): void {
@@ -80,9 +81,14 @@ class StoredMemento implements Memento {
     const next = { ...this.state, [key]: value };
     if (value === undefined) delete next[key];
     try {
-      this.store.write(this.scope, this.descriptor, next);
+      // RPC serialises writes in order. Keep synchronous reads live while
+      // waiting for main, and never undo a newer update on an older failure.
+      const write = this.store.write(this.scope, this.descriptor, next);
       this.state = next;
+      if (write) await write;
+      this.committed = next;
     } catch (err) {
+      if (this.state === next) this.state = this.committed;
       this.onErrorSafe(err);
       throw err;
     }

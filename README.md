@@ -51,6 +51,11 @@ celda de código. **Detener ejecución** cancela la solicitud.
 **Ver con** abre una vista interactiva de la salida si hay una extensión
 compatible.
 
+La ficha de cada extensión indica [dónde se ejecuta](./docs/extensions-phase9-progress.md)
+y explica la elección. Las extensiones que aportan un único paquete de
+navegador pueden activar comandos, acceder a documentos y ofrecer ayuda
+al editar desde un Web Worker aislado.
+
 Con un depurador instalado, marca una línea con **F9**, elige una
 configuración en **Ejecutar** e inicia con **F5**. En pausa puedes
 avanzar con **F10**, consultar variables y usar la consola de depuración.
@@ -108,8 +113,9 @@ El AppImage incluye Monaco y TypeScript. Se pueden abrir documentos y
 consultar símbolos TS/JS sin red y sin instalar dependencias en el proyecto.
 Las pruebas del editor están en `tests/editor/` y las de extensiones en
 `tests/extensions/`. Después de empaquetar, `pnpm test:desktop` verifica las
-[tareas, pruebas y depuración](./docs/extensions-phase7-progress.md)
-y los [paneles web, editores y cuadernos](./docs/extensions-phase8-progress.md)
+[tareas, pruebas y depuración](./docs/extensions-phase7-progress.md),
+los [paneles web, editores y cuadernos](./docs/extensions-phase8-progress.md)
+y las [extensiones de navegador](./docs/extensions-phase9-progress.md)
 en una sesión gráfica de Linux. Se puede usar `xvfb-run -a pnpm test:desktop`
 cuando no haya una pantalla física.
 

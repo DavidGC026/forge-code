@@ -1,3 +1,4 @@
+import { utf8Size } from './bytes';
 import { currentExtension } from './owner';
 import type { TextDocument } from './vscode-api/text-document';
 import type { Range } from './vscode-api/primitives';
@@ -58,7 +59,7 @@ export class HostDecorations {
         ...(Array.isArray(hover) && hover.length && { hover }),
         ...(instance?.renderOptions && { render: renderOptions(instance.renderOptions) }),
       };
-      bytes += Buffer.byteLength(JSON.stringify(mark));
+      bytes += utf8Size(JSON.stringify(mark));
       if (bytes > 960 * 1024) break;
       marks.push(mark);
     }

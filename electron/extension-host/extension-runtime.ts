@@ -476,7 +476,7 @@ export class ExtensionRuntime {
       ) => this.commands.register(extensionId, commandId, handler, thisArg),
 
       executeCommand: async (commandId: string, ...args: unknown[]) => {
-        if (commandId === 'vscode.openWith') return this.features.webviews.custom.openWith(extensionId, args);
+        if (commandId === 'vscode.openWith' && this.features.webviews) return this.features.webviews.custom.openWith(extensionId, args);
         if (commandId === 'setContext') return this.uiFor(extensionId).setContext(args[0], args[1]);
         if (this.commands.has(commandId)) return this.commands.execute(commandId, args);
         // Workbench commands (`workbench.action.*`, `editor.action.*`) live
@@ -551,15 +551,15 @@ export class ExtensionRuntime {
     const theme = this.theme;
     const ui = this.uiFor(extensionId);
     const notebookEditors = this.features.books!.editors;
-    const terminals = this.features.terminals.api(extensionId);
+    const terminals = this.features.terminals?.api(extensionId);
     return {
       ...notebookEditors.api(extensionId),
       get activeNotebookEditor() { return notebookEditors.active; },
       get visibleNotebookEditors() { return notebookEditors.visible; },
       ...terminals,
-      get terminals() { return terminals.terminals; },
-      get activeTerminal() { return terminals.activeTerminal; },
-      ...this.features.webviews.api(extensionId),
+      get terminals() { return terminals?.terminals ?? []; },
+      get activeTerminal() { return terminals?.activeTerminal; },
+      ...this.features.webviews?.api(extensionId),
       ...this.features.uris.window(extensionId),
       ...this.trees.api(extensionId),
       get activeColorTheme() { return theme.current; },

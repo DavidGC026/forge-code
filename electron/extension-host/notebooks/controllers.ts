@@ -8,6 +8,8 @@ import { viewTitle, viewType } from '../../extensions/domain/webviews';
 import { ExecutionBatch } from './execution';
 import type { BookEntry } from './host';
 
+const defer = typeof setImmediate === 'function' ? setImmediate : setTimeout;
+
 type Handler = (cells: Cell[], notebook: HostNotebook, controller: Controller) => void | PromiseLike<void>;
 type Context = { notebook: HostNotebook; selected: boolean };
 
@@ -86,7 +88,7 @@ export class HostControllers {
   changed(owner: string) {
     if (this.pending.has(owner)) return;
     this.pending.add(owner);
-    setImmediate(() => {
+    defer(() => {
       if (!this.pending.delete(owner)) return;
       const entries = [...this.all].filter(item => item.owner === owner)
         .flatMap(item => item.info([...this.books.values()]) ?? []);
@@ -132,7 +134,7 @@ export class HostControllers {
     const batch = new ExecutionBatch(entry, controller, cells, query.run, this.registry,
       data => this.publish(owner, data), () => { if (this.running.get(key) === batch) this.running.delete(key); });
     this.running.set(key, batch);
-    setImmediate(() => { void asExtension(owner, () => batch.execute()); });
+    defer(() => { void asExtension(owner, () => batch.execute()); });
     return true;
   }
 

@@ -1,3 +1,4 @@
+import { fromBase64, toBase64 } from '../bytes';
 /**
  * `vscode.workspace.fs` and `FileSystemError`, host side.
  *
@@ -113,7 +114,7 @@ export function createFileSystemApi(request: FileSystemRequest): Record<string, 
         uri: pathOf(uri),
         // Base64 survives every transport, including the JSON-flattening
         // ones; a raw typed array does not.
-        content: Buffer.from(content ?? new Uint8Array(0)).toString('base64'),
+        content: toBase64(content ?? new Uint8Array(0)),
       });
     },
     async readDirectory(uri: Uri | string): Promise<[string, number][]> {
@@ -152,7 +153,7 @@ export function createFileSystemApi(request: FileSystemRequest): Record<string, 
 function asBytes(value: unknown): Uint8Array {
   if (value instanceof Uint8Array) return value;
   if (Array.isArray(value)) return Uint8Array.from(value as number[]);
-  if (typeof value === 'string') return new Uint8Array(Buffer.from(value, 'base64'));
+  if (typeof value === 'string') return fromBase64(value);
   if (value && typeof value === 'object' && Array.isArray((value as { data?: unknown }).data)) {
     return Uint8Array.from((value as { data: number[] }).data);
   }

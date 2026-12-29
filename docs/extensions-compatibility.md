@@ -50,7 +50,7 @@ El motor declarativo cerró en el Milestone 2.
 | Menús | `partial` | `explorer/context`, `editor/context`, `editor/title`, `view/title` y `view/item/context` con condiciones, grupos e iconos de producto. Sin submenús |
 | Context keys / `when` | `partial` | `setContext` con propiedad por extensión, comparaciones, `in` y `not in`. Sin expresiones regulares |
 | Extension `main` | `partial` | Se carga y se ejecuta en el host: entrypoint contenido por realpath, `require('vscode')` por dueño y `activate`/`deactivate` con aislamiento de fallos |
-| Extension `browser` | `metadata` | No existe Web Extension Host |
+| Extensión `browser` | `partial` | [Web Worker](./extensions-phase9-progress.md) por extensión para un bundle CommonJS. Comandos, documentos, proveedores, archivos por RPC y estado persistente. Sin Node, red directa ni módulos adicionales |
 | Activation events | `partial` | `*`, `onStartupFinished`, `onCommand`, `onLanguage`, `onView`, `onUri`, `onAuthenticationRequest` y `workspaceContains`. Las vistas, los comandos y los lenguajes contribuidos por extensiones con `main` permiten activación implícita. Forge reevalúa el arranque después de cambiar la instalación o la carpeta |
 | Text editors | `partial` | `activeTextEditor`, `visibleTextEditors`, selección (multi-cursor incluido) y sus eventos, `showTextDocument` con `preserveFocus` y `editor.edit()` |
 | Ediciones | `partial` | `WorkspaceEdit`/`TextEdit`/`applyEdit` con validación previa del conjunto. Los cambios en el editor activo se pueden deshacer y los archivos cerrados se guardan en disco. Un error de escritura puede dejar cambios parciales. Las operaciones de archivo del `WorkspaceEdit` (create/delete/rename) remiten a `workspace.fs` |

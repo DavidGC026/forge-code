@@ -451,7 +451,7 @@ function hostDescriptor(name) {
 
 /** Responder wired to a runtime that loads the fixtures for real, with a
  *  fresh `require` cache so protocol tests do not see runtime tests' state. */
-function createLoadingResponder() {
+function createLoadingResponder(onOutbound) {
   const notifications = [];
   const warnings = [];
   let clock = 0;
@@ -460,7 +460,10 @@ function createLoadingResponder() {
     nodeVersion: '20.11.0',
     exit: () => {},
     warn: (message) => warnings.push(message),
-    notify: (envelope) => notifications.push(envelope),
+    notify: (envelope) => {
+      notifications.push(envelope);
+      if (envelope.kind === 'request' && onOutbound) onOutbound(envelope);
+    },
     createRuntime: (input) => new ExtensionRuntime({
       apiVersion: input.apiVersion,
       workspacePath: input.workspacePath,
@@ -1317,7 +1320,7 @@ test('a refactor across two files applies whole, and a stale version rejects it 
     },
   });
 
-  const host = createLoadingResponder();
+  const host = createLoadingResponder(serveOutbound);
   const descriptor = hostDescriptor('editing');
   await host.request('lifecycle.initialize', {
     protocol: 1,
@@ -1334,40 +1337,34 @@ test('a refactor across two files applies whole, and a stale version rejects it 
 
   // The host talks to main through `hostRequest`; answer its calls as the
   // composition root would.
-  const serveOutbound = async () => {
-    for (;;) {
-      await new Promise((resolve) => setImmediate(resolve));
-      const outbound = host.lastOutbound();
-      if (!outbound || outbound.answered) return;
-      outbound.answered = true;
-      let payload;
-      if (outbound.method === 'documents.open') {
-        const uri = outbound.payload.uri;
-        payload = mirror.get(uri) ?? {
-          uri,
-          languageId: 'typescript',
-          version: 1,
-          content: disk[uri] ?? '',
-          isDirty: false,
-        };
-      } else if (outbound.method === 'workspace.applyEdit') {
-        payload = await edits.apply(outbound.payload, descriptor.id);
-      } else {
-        payload = {};
-      }
-      host.send({
-        v: 1,
-        gen: 7,
-        id: outbound.id,
-        kind: 'response',
-        method: outbound.method,
-        payload,
-      });
+  // Web Crypto can finish on a later tick. Answer the actual request.
+  async function serveOutbound(outbound) {
+    let payload;
+    if (outbound.method === 'documents.open') {
+      const uri = outbound.payload.uri;
+      payload = mirror.get(uri) ?? {
+        uri,
+        languageId: 'typescript',
+        version: 1,
+        content: disk[uri] ?? '',
+        isDirty: false,
+      };
+    } else if (outbound.method === 'workspace.applyEdit') {
+      payload = await edits.apply(outbound.payload, descriptor.id);
+    } else {
+      payload = {};
     }
-  };
+    host.send({
+      v: 1,
+      gen: 7,
+      id: outbound.id,
+      kind: 'response',
+      method: outbound.method,
+      payload,
+    });
+  }
 
   const running = fixture.renameAcrossFiles(['/w/abierto.ts', '/w/cerrado.ts']);
-  await serveOutbound();
   assert.equal(await running, true, 'the refactor applied');
 
   assert.equal(disk['/w/cerrado.ts'], 'const nuevo = 2;', 'the closed file was rewritten');
