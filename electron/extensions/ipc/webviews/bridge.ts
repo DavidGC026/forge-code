@@ -32,6 +32,10 @@ export class WebviewBridge {
       this.observing.add(wc);
       const id = wc.id;
       wc.once('destroyed', () => this.service.disconnect(id));
+      wc.on('render-process-gone', () => this.service.disconnect(id));
+      wc.on('did-finish-load', () => {
+        if (windowFor(wc)) void this.service.restore(id);
+      });
       wc.on('did-start-navigation', (_event, _url, sameDocument, mainFrame) => {
         if (mainFrame && !sameDocument) this.service.disconnect(id);
       });

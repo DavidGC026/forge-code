@@ -336,10 +336,10 @@ Objetivo: habilitar extensiones con superficies complejas sin exponer Forge.
 Trabajo:
 
 - [Paneles web aislados](./extensions-phase8-progress.md) con CSP, raíces locales y mensajería disponibles en carpetas locales de confianza.
-- Vistas laterales con activación por visibilidad disponibles. Continúa la restauración con serializers.
+- Vistas laterales y recuperación con `registerWebviewPanelSerializer` disponibles.
 - Custom text editors y custom readonly editors.
 - Notebook serializers, controllers y renderers.
-- Retención/revival con límites de memoria.
+- Retención acotada en memoria y recuperación cifrada con el llavero del sistema.
 
 Criterios de salida:
 

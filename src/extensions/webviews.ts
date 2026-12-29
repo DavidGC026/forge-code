@@ -57,7 +57,7 @@ export function watchWebviews() {
       if (closing.has(panel.key)) continue;
       const tab = makeTab(panel);
       openTabs.push(tab);
-      if ((!panel.preserve || !activeTabId) && panel.reveal > reveal) {
+      if (!activeTabId || (!panel.preserve && panel.reveal > reveal)) {
         activeTabId = tab.id;
         reveal = panel.reveal;
       }

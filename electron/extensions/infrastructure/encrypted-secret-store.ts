@@ -65,7 +65,8 @@ export class EncryptedSecretStore implements SecretRepository {
   write(owner: string, values: ReadonlyMap<string, string>) {
     const file = this.location(owner);
     if (!values.size) {
-      fs.unlinkSync(file);
+      try { fs.unlinkSync(file); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
       return;
     }
     const json = JSON.stringify({ v: 1, owner, entries: Array.from(values) });

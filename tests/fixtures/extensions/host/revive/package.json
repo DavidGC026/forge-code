@@ -1,0 +1,15 @@
+{
+  "name": "revive",
+  "version": "1.0.0",
+  "publisher": "forge-tests",
+  "displayName": "Forge · Panel recuperable",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onWebviewPanel:fixture.revive"],
+  "contributes": {
+    "commands": [
+      { "command": "fixture.revive.open", "title": "Crear libreta" },
+      { "command": "fixture.revive.report", "title": "Revisar libreta" }
+    ]
+  }
+}

@@ -67,3 +67,30 @@ cierre. Al contraer se conserva el estado JSON. El VSIX de prueba
 Explorador y el regreso a la vista sin alterar la pestaña seleccionada.
 También se verificó la presentación simultánea de un panel de editor y
 una vista del Explorador en Linux.
+
+## 8.3 — Recuperación de paneles
+
+Una extensión que declara `onWebviewPanel:tipo` y registra
+`window.registerWebviewPanelSerializer` puede reconstruir sus paneles al
+reiniciar el host, recargar la interfaz o volver a abrir el mismo proyecto.
+`deserializeWebviewPanel` recibe el nuevo panel y el último estado JSON.
+La vista lateral recibe su estado al resolverla. Cerrar una pestaña
+explícitamente elimina su registro. El modo restringido impide recuperar
+las vistas. Tras una caída automática del proceso se omite la recuperación
+de paneles para evitar un ciclo de fallos.
+
+`WebviewHistory` separa cada grupo por carpeta, propietario y directorio de
+instalación. Incluye título, tipo, identificador, clase y estado. La extensión
+vuelve a generar el HTML, las raíces y las opciones en un origen nuevo.
+El límite es de 16 entradas y 900 KiB serializados por grupo. Los cambios se
+agrupan durante 200 ms y se vacían al cerrar la ventana o cambiar de host.
+
+El almacenamiento usa `safeStorage` y un directorio privado propio. Si el
+llavero falla o Linux usa el backend básico, la recuperación solo funciona
+en memoria durante la sesión. El estado de la vista sigue siendo accesible
+para su extensión. Los secretos corresponden a `context.secrets`.
+
+`tests/smoke/recovery.cjs` verifica el reinicio del host y el cierre explícito
+sin llavero. Con un llavero temporal de GNOME se comprobó también el retorno
+de la libreta en otro proceso de Forge, la recarga del renderer y la eliminación
+del archivo cifrado al cerrar el último panel.

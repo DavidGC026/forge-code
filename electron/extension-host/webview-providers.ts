@@ -4,6 +4,9 @@ import type { Panel } from './webviews';
 
 type PanelOptions = { retainContextWhenHidden?: boolean };
 type Create = (owner: string, request: WebResolution, options: PanelOptions) => Promise<Panel>;
+type Serializer = {
+  deserializeWebviewPanel(panel: Panel['panel'], state: unknown): unknown;
+};
 type SidebarProvider = {
   resolveWebviewView(view: ReturnType<typeof sidebar>, context: { state: unknown }, token: CancellationToken): unknown;
 };
@@ -39,11 +42,20 @@ function sidebar(entry: Panel, title: string) {
 }
 
 export class WebviewProviders {
+  private serializers = new Map<string, Map<string, Serializer>>();
   private views = new Map<string, Map<string, Registration>>();
   constructor(private create: Create) {}
 
   api(owner: string) {
     return {
+      registerWebviewPanelSerializer: (type: string, provider: Serializer) => {
+        const owned = this.serializers.get(owner) ?? new Map<string, Serializer>();
+        if (!viewType(type) || owned.has(type) || owned.size >= 64 || typeof provider?.deserializeWebviewPanel !== 'function')
+          throw new TypeError('Serializador de panel no válido o duplicado.');
+        owned.set(type, provider);
+        this.serializers.set(owner, owned);
+        return new Disposable(() => { if (owned.get(type) === provider) owned.delete(type); });
+      },
       registerWebviewViewProvider: (type: string, provider: SidebarProvider, options?: { webviewOptions?: PanelOptions }) => {
         const owned = this.views.get(owner) ?? new Map<string, Registration>();
         if (!viewType(type) || owned.has(type) || owned.size >= 64 || typeof provider?.resolveWebviewView !== 'function')
@@ -66,6 +78,22 @@ export class WebviewProviders {
   async resolve(owner: string, request: WebResolution) {
     if (!viewToken(request.token) || !viewType(request.type) ||
       (request.state !== undefined && !webJSON(request.state, viewLimits.state))) return false;
+    if (request.role === 'panel') {
+      const serializers = this.serializers.get(owner);
+      const serializer = serializers?.get(request.type);
+      if (!serializer) return false;
+      let entry: Panel | undefined;
+      try {
+        entry = await this.create(owner, request, {});
+        if (this.serializers.get(owner)?.get(request.type) !== serializer) {
+          entry.panel.dispose();
+          return false;
+        }
+        await serializer.deserializeWebviewPanel(entry.panel, request.state ? JSON.parse(request.state) : undefined);
+        return await entry.flush();
+      } catch { entry?.panel.dispose(); return false; }
+    }
+    if (request.role !== 'sidebar') return false;
     const registration = this.views.get(owner)?.get(request.type);
     if (!registration) return false;
     const source = new CancellationTokenSource();
@@ -92,6 +120,8 @@ export class WebviewProviders {
   }
 
   release(owner?: string) {
+    if (owner) this.serializers.delete(owner);
+    else this.serializers.clear();
     for (const [id, registrations] of this.views) {
       if (owner && id !== owner) continue;
       for (const registration of registrations.values()) registration.dispose();

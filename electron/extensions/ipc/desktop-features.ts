@@ -27,6 +27,7 @@ import type { ScmRequest, ScmUpdate } from '../domain/scm';
 import { publishSnapshot } from './snapshot';
 
 type Options = {
+  webviewStorage?: import('../application/extension-secrets').SecretRepository;
   host: ExtensionHost;
   taskDiagnostics(groups: DiagnosticGroup[]): void;
   trusted(): boolean;
@@ -67,7 +68,7 @@ export class DesktopFeatures {
       file: async (target: string) => ((await options.fs.stat(target)).type & 1) === 1,
     };
     this.webviews = new WebviewBridge({
-      ...access, fs: options.fs, activate: options.activate,
+      ...access, fs: options.fs, activate: options.activate, repository: options.webviewStorage,
       open: (value, owner) => this.links.open(value, owner),
       approve: (owner, command) => this.consent.approve('¿Ejecutar el comando de la vista?',
         owner + ' solicita ejecutar ' + command + '.', 'Ejecutar'),
@@ -158,6 +159,8 @@ export class DesktopFeatures {
     if (method === 'features.scm') return this.scm.update(owner, data as ScmUpdate);
     return false;
   }
+
+  restorePanels() { return this.webviews.service.restore(); }
 
   register() {
     this.webviews.register();

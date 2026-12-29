@@ -1186,6 +1186,7 @@ const activationService = new ExtensionActivationService({
 });
 
 export const desktopFeatures = new DesktopFeatures({
+  webviewStorage: new EncryptedSecretStore(() => path.join(app.getPath('userData'), 'extension-webviews'), safeStorage),
   taskDiagnostics: groups => editorOverlays.taskDiagnostics(groups),
   workspace: localWorkspaceDir,
   host: extensionHost, trusted: () => getWorkspaceTrustStatus().state === 'trusted',
@@ -1243,6 +1244,7 @@ extensionHost.onEvent((event) => {
   activationService.handleHostEvent(event);
   if (event.type === 'state' && event.state.status === 'running' && hostSession.current) {
     reconcileStartupBuffers();
+    if (!event.state.restartsInWindow) void desktopFeatures.restorePanels();
     updateHostTheme();
     // Also applies to manual restarts and recovery from process death.
     void activationService.fire({ kind: 'startupFinished' });

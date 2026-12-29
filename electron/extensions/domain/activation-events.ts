@@ -18,6 +18,7 @@ export type ActivationEvent =
   | { kind: 'star' }
   | { kind: 'uri' }
   | { kind: 'debug'; event: string }
+  | { kind: 'webviewPanel'; type: string }
   | { kind: 'task'; type: string }
   | { kind: 'authentication'; provider: string }
   | { kind: 'startupFinished' }
@@ -45,6 +46,7 @@ export function parseActivationEvent(raw: string): ActivationEvent {
   if (!argument) return { kind: 'unknown', raw: value };
 
   switch (prefix) {
+    case 'onWebviewPanel': return { kind: 'webviewPanel', type: argument };
     case 'onTaskType': return { kind: 'task', type: argument };
     case 'onAuthenticationRequest': return { kind: 'authentication', provider: argument };
     case 'onCommand':

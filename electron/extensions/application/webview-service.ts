@@ -4,6 +4,8 @@ import {
 } from '../domain/webviews';
 import type { ViewManifest } from '../domain/view-manifest';
 import { readOptions } from '../domain/trees';
+import { WebviewHistory, type SavedPanel } from './webview-history';
+import type { SecretRepository } from './extension-secrets';
 import { WebviewResolver } from './webview-resolver';
 import { webCommand, webResource } from './webview-resources';
 
@@ -25,8 +27,9 @@ export type WebSurface = {
   post(message: string): void;
   dispose(): void;
 };
-export type WebOwner = { id: string; dir: string; views?: readonly ViewManifest[] };
+export type WebOwner = { id: string; dir: string; activationEvents?: readonly string[]; views?: readonly ViewManifest[] };
 type Options = Parameters<typeof webResource>[0] & {
+  repository?: SecretRepository;
   activate?(owner: string, reason: string): Promise<void>;
   trusted(): boolean;
   workspace(): string | null;
@@ -38,7 +41,7 @@ type Options = Parameters<typeof webResource>[0] & {
   send(owner: string, payload: WebEvent): Promise<unknown>;
 };
 type Panel = {
-  model: WebPanel; client: number; token: string; nonce: string; workspace: string; dir: string; owner: string;
+  saved?: SavedPanel; model: WebPanel; client: number; token: string; nonce: string; workspace: string; dir: string; owner: string;
   html: string; options: WebOptions; state?: string; surface?: WebSurface; bounds?: WebBounds; covered?: boolean;
   ready: boolean; queue: string[]; sending: number; hidden: number; generation: number;
 };
@@ -48,9 +51,13 @@ export class WebviewService {
   private panels = new Map<number, Panel>();
   private nextKey = 1;
   private revision = 0;
+  private history: WebviewHistory;
   readonly resolver: WebviewResolver;
   constructor(private options: Options) {
+    this.history = new WebviewHistory(options.repository);
     this.resolver = new WebviewResolver({
+      workspace: options.workspace, history: this.history,
+      restored: slot => [...this.panels.values()].some(item => item.saved?.id === slot),
       activate: options.activate, deliver: options.send, live: () => options.trusted() && !!options.workspace(),
       exists: (client, owner, type) => [...this.panels.values()].some(item => item.client === client &&
         item.owner === owner && item.model.sidebar && item.model.type === type && this.live(item)),
@@ -62,14 +69,20 @@ export class WebviewService {
   }
 
   begin(owners: WebOwner[]) {
+    this.history.end();
     this.resolver.begin(owners);
     for (const item of this.panels.values()) this.remove(item, false);
     this.owners = new Map(owners.map(record => [record.id, record]));
   }
 
   disconnect(client: number) {
+    this.history.flush();
     this.resolver.disconnect(client);
     for (const item of this.panels.values()) if (item.client === client) this.remove(item, true);
+  }
+
+  restore(client = this.options.client()) {
+    if (client) return this.resolver.restore(client);
   }
 
   snapshot(client: number): WebSnapshot {
@@ -99,19 +112,23 @@ export class WebviewService {
       };
       const panel: Panel = {
         model, owner, client, dir: record.dir, workspace, token: change.token, nonce: change.nonce,
+        state: ticket?.request.state,
+        saved: this.history.bind(workspace, record, model.sidebar ? 'sidebar' : 'panel', change.type, ticket?.slot),
         options, html: '', ready: false, queue: [], sending: 0, hidden: 0, generation: 0,
       };
       this.panels.set(model.key, panel);
+      panel.saved?.save(title, panel.state);
       this.changed(panel);
       return true;
     }
     if (!item || item.owner !== owner || !this.live(item)) return false;
     switch (change.kind) {
-      case 'dispose': this.remove(item, false); break;
+      case 'dispose': this.remove(item, false, true); break;
       case 'title': {
         const title = viewTitle(change.title);
         if (!title) return false;
         item.model.title = title;
+        item.saved?.save(title, item.state);
         this.changed(item);
         break;
       }
@@ -158,7 +175,7 @@ export class WebviewService {
     const item = this.panels.get(query?.key);
     if (!item || item.client !== client || !this.live(item)) return false;
     switch (query.action) {
-      case 'close': this.remove(item, true); break;
+      case 'close': this.remove(item, true, true); break;
       case 'retry':
         if (!item.bounds || !item.model.error) return false;
         this.mount(item);
@@ -214,10 +231,13 @@ export class WebviewService {
           for (const text of item.queue.splice(0)) item.surface.post(text);
           this.changed(item);
         },
-        close: () => { if (live() && !item.model.sidebar) this.remove(item, true); },
+        close: () => { if (live() && !item.model.sidebar) this.remove(item, true, true); },
         state: () => live() ? item.state : undefined,
         save: value => {
-          if (live() && item.options.scripts && (value === '' || webJSON(value, viewLimits.state))) item.state = value || undefined;
+          if (live() && item.options.scripts && (value === '' || webJSON(value, viewLimits.state))) {
+            item.state = value || undefined;
+            item.saved?.save(item.model.title, item.state);
+          }
         },
         message: message => {
           if (!live() || !item.options.scripts || !webJSON(message) || item.sending >= viewLimits.queue) return;
@@ -246,7 +266,8 @@ export class WebviewService {
     item.surface = undefined;
   }
 
-  private remove(item: Panel, notify: boolean) {
+  private remove(item: Panel, notify: boolean, explicit = false) {
+    if (explicit && !item.model.sidebar) item.saved?.forget();
     this.panels.delete(item.model.key);
     this.unmount(item);
     if (notify) this.send(item, { kind: 'dispose', token: item.token });

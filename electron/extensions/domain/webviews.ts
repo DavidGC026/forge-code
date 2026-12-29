@@ -39,7 +39,7 @@ export type WebUpdate = { token: string } & (
   | { kind: 'dispose' }
 );
 export type WebResolution = {
-  kind: 'resolve'; role: 'sidebar'; token: string; type: string; title: string; state?: string;
+  kind: 'resolve'; role: 'sidebar' | 'panel'; token: string; type: string; title: string; state?: string;
 };
 export type WebEvent = WebResolution | { token: string } & (
   | { kind: 'visibility'; visible: boolean; active: boolean }

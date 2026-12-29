@@ -1,12 +1,16 @@
 import { randomBytes } from 'node:crypto';
 import { viewType, type WebResolution } from '../domain/webviews';
+import type { WebviewHistory } from './webview-history';
 import type { WebOwner } from './webview-service';
 
-type Ticket = { owner: string; request: WebResolution; client: number };
+type Ticket = { slot?: string; owner: string; request: WebResolution; client: number };
 type Ports = {
   activate?(owner: string, reason: string): Promise<void>;
   deliver(owner: string, request: WebResolution): Promise<unknown>;
   live(): boolean;
+  history: WebviewHistory;
+  workspace(): string | null;
+  restored(slot: string): boolean;
   exists(client: number, owner: string, type: string): boolean;
   discard(token: string): void;
 };
@@ -16,6 +20,7 @@ type Ports = {
 export class WebviewResolver {
   private records = new Map<string, WebOwner>();
   private pending = new Map<string, Promise<boolean>>();
+  private reviving = new Map<number, symbol>();
   private tickets = new Map<string, Ticket>();
   constructor(private ports: Ports) {}
 
@@ -23,9 +28,11 @@ export class WebviewResolver {
     this.records = new Map(owners.map(record => [record.id, record]));
     this.pending.clear();
     this.tickets.clear();
+    this.reviving.clear();
   }
 
   disconnect(client: number) {
+    this.reviving.delete(client);
     for (const [key, ticket] of this.tickets) if (ticket.client === client) this.tickets.delete(key);
   }
 
@@ -33,18 +40,44 @@ export class WebviewResolver {
     return this.tickets.get(token);
   }
 
+  async restore(client: number) {
+    const workspace = this.ports.workspace();
+    if (!workspace || !this.ports.live() || this.reviving.has(client)) return;
+    const generation = Symbol();
+    const valid = () => this.reviving.get(client) === generation && this.ports.live() && this.ports.workspace() === workspace;
+    this.reviving.set(client, generation);
+    try {
+      for (const owner of this.records.values()) {
+        if (!valid()) return;
+        for (const entry of this.ports.history.panels(workspace, owner)) {
+          if (!valid()) return;
+          if (this.ports.restored(entry.id)) continue;
+          const request: WebResolution = {
+            token: randomBytes(16).toString('hex'), kind: 'resolve', type: entry.type,
+            title: entry.title, role: 'panel', state: entry.state,
+          };
+          await this.open({ owner: owner.id, request, client, slot: entry.id }, 'onWebviewPanel:' + entry.type);
+        }
+      }
+    } finally {
+      if (this.reviving.get(client) === generation) this.reviving.delete(client);
+    }
+  }
+
   sidebar(client: number, owner: string, type: string) {
     const record = this.records.get(owner);
     const view = record?.views?.find(item => item.type === 'webview' && item.id === type);
-    if (!view || !viewType(type) || !this.ports.live()) return Promise.resolve(false);
+    const workspace = this.ports.workspace();
+    if (!workspace || !record || !view || !viewType(type) || !this.ports.live()) return Promise.resolve(false);
     if (this.ports.exists(client, owner, type)) return Promise.resolve(true);
     const key = JSON.stringify([client, owner, type]);
     const current = this.pending.get(key);
     if (current) return current;
+    const saved = this.ports.history.sidebar(workspace, record, type);
     const request: WebResolution = {
-      token: randomBytes(16).toString('hex'), kind: 'resolve', type, title: view.name, role: 'sidebar',
+      state: saved?.state, token: randomBytes(16).toString('hex'), kind: 'resolve', type, title: view.name, role: 'sidebar',
     };
-    const job = this.open({ owner, request, client }, 'onView:' + type).finally(() => {
+    const job = this.open({ owner, request, client, slot: saved?.id }, 'onView:' + type).finally(() => {
       if (this.pending.get(key) === job) this.pending.delete(key);
     });
     this.pending.set(key, job);

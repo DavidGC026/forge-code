@@ -38,7 +38,8 @@ o un caso, revisar fallos con sus valores y abrir el código correspondiente.
 Las extensiones pueden abrir [paneles web](./docs/extensions-phase8-progress.md)
 en una carpeta local de confianza. La cabecera identifica al autor de la vista.
 Forge pide confirmación antes de abrir un enlace externo o ejecutar un comando
-desde ella.
+desde ella. Los paneles recuperables reaparecen al volver al proyecto cuando
+el llavero del sistema está disponible.
 
 Con un depurador instalado, marca una línea con **F9**, elige una
 configuración en **Ejecutar** e inicia con **F5**. En pausa puedes
