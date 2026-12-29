@@ -197,7 +197,7 @@ reservan los esquemas del sistema y se limitan las cargas a 64 documentos
 y 1 048 576 unidades de texto UTF-16 por documento, con 8 388 608 en total.
 Las consultas deben conservar el mismo URI, incluidos consulta y fragmento.
 
-La prueba `node tests/smoke/virtual.cjs` usa dos VSIX. Un Worker ofrece
+La prueba `node tests/smoke/virtual.cjs` usa dos proveedores y un VSIX de estado. Un Worker ofrece
 un informe, Node lo lee y el editor verifica cambios visibles y en segundo
 plano, protección de escritura y cierre al cambiar de proveedor o confianza.
 `tests/extensions/virtual-documents.test.cjs` comprueba además cancelación,

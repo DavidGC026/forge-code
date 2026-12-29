@@ -1,3 +1,4 @@
+import { extensionCard } from '../../extensions/extensionSearch';
 import { customResource } from '../../../electron/extensions/domain/virtual-documents.ts';
 import { openWith } from '../../extensions/openWith';
 import { mergeProblems } from '../../extensions/diagnosticMarkers';
@@ -62,7 +63,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
       savedContent: '',
       language: 'plaintext',
       isUnsaved: false,
-      extension: ext as MarketplaceExtension,
+      extension: extensionCard(ext),
     };
     set((state) => ({
       openTabs: [...state.openTabs, newTab],

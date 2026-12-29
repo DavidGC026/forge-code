@@ -123,3 +123,29 @@ Las pruebas cubren paginación, normalización, errores de red, respuestas
 fuera de orden, recursos de otra versión y documentos demasiado grandes.
 En Electron se verificaron las dos primeras páginas de la búsqueda de
 Prettier y los README de las versiones 11.0.3 y 10.4.0.
+
+## M10.6 · Panel y ficha local
+
+El panel abre el inventario sin consultar el catálogo. **Instaladas** y
+**Open VSX** mantienen separadas la búsqueda local y la pública. Se admiten
+`@installed`, `@enabled`, `@disabled`, `@updates` y `@builtin` desde el campo
+o el menú de filtros. **Integradas** ofrece el tema Forge Dark y el
+formateador de Monaco, ambos incluidos con el editor.
+
+La ficha instalada muestra ubicación de ejecución, estado, duración,
+origen del VSIX, SHA-256, contribuciones, comandos, ajustes y dependencias.
+La ficha permite habilitar, deshabilitar y revertir. La confirmación de
+desinstalación menciona las extensiones dependientes. Los formateadores
+registrados se pueden elegir directamente. La barra muestra las secciones
+que corresponden al paquete.
+
+**Versiones y documentación** consulta Open VSX al abrirla. La instalación
+usa la versión seleccionada, incluidos los canales preliminares si se elige
+uno. La interfaz distingue la API de VS Code solicitada y la versión que
+emula Forge. Un requisito satisfecho no garantiza todas las funciones.
+
+La prueba de escritorio `marketplace.cjs` verifica filtros, estado,
+cancelación de la desinstalación, comandos y fichas locales sin red. En un
+perfil desechable con modo seguro se verificó la búsqueda pública, la
+segunda página, la selección de Prettier 10.4.0, su actualización a 11.0.3 y
+la reversión. El paquete incompatible 12.4.0 aparecía sin opción de instalar.

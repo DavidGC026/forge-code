@@ -26,8 +26,8 @@ El motor declarativo cerró en el Milestone 2.
 
 | Área | Estado | Observaciones |
 | --- | --- | --- |
-| Open VSX search/detail | `partial` | Búsqueda (size 1–50, sin offset), detalle y README; sin paginación ni selector de versiones. Search/detail siguen en la facade, no en `ExtensionCatalog` |
-| Instalación Open VSX | `compatible` | Transaccional con staging, hash y provenance; deps resueltas por adelantado |
+| Open VSX search/detail | `partial` | [Búsqueda paginada y ficha por versión](./extensions-phase10-progress.md). Filtros locales, plataforma, API de destino y documentación. Se acota el historial consultado y el README |
+| Instalación Open VSX | `compatible` | Control de versión, identidad y procedencia. Verificación de SHA-256 y firma del archivo cuando se publican. Dependencias declaradas en el registro y el VSIX antes de activar. Paquetes opcionales por separado |
 | VSIX local | `partial` | [Validación de ZIP](./extensions-phase10-progress.md), rutas y cuotas antes de extraer. SHA-256 local. Sin origen de catálogo ni instalación automática de dependencias |
 | Uninstall | `partial` | Retira la extensión del registro, reinicia los procesos afectados y limpia archivos huérfanos si el inventario se puede verificar |
 | Update/rollback | `compatible` | [Reversión](./extensions-phase10-progress.md) a la versión anterior, incluso tras reinstalar. Los errores de escritura restauran el paquete previo |

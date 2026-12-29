@@ -225,6 +225,8 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
       set({
         openTabs: refreshTabLanguages(get().openTabs, getLanguageFromPath),
         installedExtensions: extensions,
+        extensionUpdates: Object.fromEntries(Object.entries(get().extensionUpdates).filter(([id, version]) =>
+          extensions.some(ext => ext.id === id && ext.version !== version))),
         // The list is produced against the trust state main resolved, so it
         // travels with it: the panel never shows extensions and trust from
         // two different moments.
@@ -291,7 +293,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
       await get().refreshExtensions();
       // Convenience: if the extension ships themes, apply the first one so
       // the user sees the result immediately.
-      const firstTheme = installed.themes[0];
+      const firstTheme = installed.enabled && installed.themes[0];
       if (firstTheme) {
         await get().setColorTheme(firstTheme.id);
       }
@@ -336,23 +338,27 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
   },
 
   uninstallExtension: async (id: string) => {
+    set({ extBusy: true, extError: null });
     try {
       await window.electronAPI.ext.uninstall(id);
     } catch (err) {
-      console.warn('[forge] uninstallExtension failed:', (err as Error).message);
+      set({ extError: cleanIpcError((err as Error).message || 'No se pudo desinstalar la extensión.') });
+    } finally {
+      await get().refreshExtensions();
+      set({ extBusy: false });
     }
-    await get().refreshExtensions();
   },
 
   setExtensionEnabled: async (id: string, enabled: boolean) => {
+    set({ extBusy: true, extError: null });
     try {
       await window.electronAPI.ext.setEnabled(id, enabled);
     } catch (err) {
-      console.warn('[forge] setExtensionEnabled failed:', (err as Error).message);
+      set({ extError: cleanIpcError((err as Error).message || 'No se pudo cambiar el estado de la extensión.') });
+    } finally {
+      await get().refreshExtensions();
+      set({ extBusy: false });
     }
-    // Re-list so themes/snippets/icon themes apply or retire immediately;
-    // the refresh also falls back when the active theme came from `id`.
-    await get().refreshExtensions();
   },
 
   rollbackExtension: async (id: string) => {
@@ -388,7 +394,8 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
   },
 
   updateExtension: async (id: string) => {
-    const message = await get().installExtensionById(id);
+    const version = get().extensionUpdates[id];
+    const message = await get().installExtensionById(id, version ? { version } : undefined);
     if (message === null) {
       set((state) => {
         const { [id]: _updated, ...rest } = state.extensionUpdates;

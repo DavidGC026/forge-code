@@ -28,10 +28,10 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     const key = `${keyPrefix}-${i++}`;
     if (token.startsWith('![')) {
       const m = token.match(/^!\[([^\]]*)\]\(([^)\s]+)/);
-      if (m && /^https:\/\//i.test(m[2])) {
+      if (m && m[1].trim() && /^https:\/\//i.test(m[2])) {
         nodes.push(
           <button key={key} title={m[2]} onClick={() => openExternal(m[2])}
-            className="text-forge-text-dim hover:underline">{m[1] || 'Ver imagen'}</button>,
+            className="text-forge-text-dim hover:underline">{m[1]}</button>,
         );
       }
     } else if (token.startsWith('[')) {

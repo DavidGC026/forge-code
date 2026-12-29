@@ -7,10 +7,10 @@ import type { InstalledExtension } from '../types';
 /** Surfaces where a command shows up, in the wording of the UI rather than
  *  the raw menu id (unknown ids fall back to the id itself). */
 const MENU_LABELS: Record<string, string> = {
-  'explorer/context': 'Explorer menu',
-  'editor/context': 'Editor menu',
-  'editor/title': 'Editor title',
-  commandPalette: 'Command palette',
+  'explorer/context': 'Menú del explorador',
+  'editor/context': 'Menú del editor',
+  'editor/title': 'Título del editor',
+  commandPalette: 'Paleta de comandos',
 };
 
 /**
@@ -37,8 +37,8 @@ export default function ExtensionContributionsSection({
 
   return (
     <div className="mb-5">
-      <div className="text-[11px] uppercase tracking-wide text-forge-text/50 mb-1">
-        Commands ({commands.length})
+      <div className="text-[11px] uppercase tracking-wide text-forge-text-dim mb-1">
+        Comandos ({commands.length})
       </div>
       {commands.map((summary) => {
         const surfaces = extension.menus
@@ -60,7 +60,7 @@ export default function ExtensionContributionsSection({
                   {summary.keybindings.map((binding, index) => (
                     <span
                       key={`${binding.chord}-${index}`}
-                      title={binding.when ? `when: ${binding.when}` : undefined}
+                      title={binding.when ? `Condición · ${binding.when}` : undefined}
                       className={`flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] ${
                         binding.label
                           ? 'border-forge-border/60 bg-forge-input text-forge-text/75'
@@ -68,25 +68,25 @@ export default function ExtensionContributionsSection({
                       }`}
                     >
                       <Keyboard size={9} />
-                      {binding.label ?? `${binding.chord} (unsupported)`}
+                      {binding.label ?? `${binding.chord} (no compatible)`}
                     </span>
                   ))}
                 </span>
               )}
             </div>
-            <code className="block mt-0.5 text-[10px] text-forge-text/40 break-all">
+            <code className="block mt-0.5 text-[10px] text-forge-text-dim break-all">
               {summary.command}
             </code>
-            <div className="mt-0.5 text-[10px] text-forge-text/35">
-              {surfaces.length > 0 ? surfaces.join(' · ') : 'Command palette'}
-              {!runnable && ' · no handler registered'}
+            <div className="mt-0.5 text-[10px] text-forge-text-dim">
+              {surfaces.length > 0 ? surfaces.join(' · ') : 'Paleta de comandos'}
+              {!runnable && ' · pendiente de registro'}
             </div>
             {summary.enablement && (
               <div
-                className="mt-0.5 text-[10px] text-forge-text/30 truncate"
+                className="mt-0.5 text-[10px] text-forge-text-dim truncate"
                 title={summary.enablement}
               >
-                when: {summary.enablement}
+                Condición · {summary.enablement}
               </div>
             )}
           </div>

@@ -49,27 +49,27 @@ function SettingRow({ setting }: { setting: ExtensionConfigurationValue }) {
 
   return (
     <div className="py-2 border-b border-forge-border/30 last:border-b-0">
-      <div className="flex items-center justify-between gap-2">
-        <code className="text-[12px] text-forge-text-strong">{setting.key}</code>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <code className="text-[12px] text-forge-text-strong break-all">{setting.key}</code>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {(setting.effectiveSource === 'user' || setting.effectiveSource === 'workspace') && (
             <button
-              title={editScope === 'workspace' ? 'Clear workspace value' : 'Reset to default'}
+              title={editScope === 'workspace' ? 'Borrar valor de la carpeta' : 'Restablecer valor'}
               onClick={() => void submit(undefined)}
-              className="w-5 h-5 flex items-center justify-center rounded text-forge-text/50 hover:text-forge-text hover:bg-white/10"
+              className="w-5 h-5 flex items-center justify-center rounded text-forge-text-dim hover:text-forge-text hover:bg-white/10"
             >
               <RotateCcw size={11} />
             </button>
           )}
           {setting.type === 'boolean' ? (
-            <input
+            <input aria-label={setting.key}
               type="checkbox"
               checked={setting.effectiveValue === true}
               onChange={(e) => void submit(e.target.checked)}
-              className="accent-[var(--forge-accent,#4ec9b0)]"
+              className="accent-forge-accent"
             />
           ) : setting.enum ? (
-            <select
+            <select aria-label={setting.key}
               value={formatValue(setting.effectiveValue)}
               onChange={(e) => {
                 const chosen = setting.enum!.find(
@@ -86,7 +86,7 @@ function SettingRow({ setting }: { setting: ExtensionConfigurationValue }) {
               ))}
             </select>
           ) : (
-            <input
+            <input aria-label={setting.key}
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -104,18 +104,18 @@ function SettingRow({ setting }: { setting: ExtensionConfigurationValue }) {
         </div>
       </div>
       {setting.description && (
-        <p className="mt-0.5 text-[11px] leading-snug text-forge-text/50">
+        <p className="mt-0.5 text-[11px] leading-snug text-forge-text-dim">
           {setting.description}
         </p>
       )}
-      <div className="mt-0.5 text-[10px] text-forge-text/35">
+      <div className="mt-0.5 text-[10px] text-forge-text-dim">
         {setting.effectiveSource === 'workspace'
-          ? 'Set in this workspace (.forge/settings.json)'
+          ? 'Definido en .forge/settings.json'
           : setting.effectiveSource === 'user'
-            ? 'Modified by you'
+            ? 'Modificado por ti'
             : setting.effectiveSource === 'extension-override'
-              ? 'Default overridden by another extension'
-              : 'Default value'}
+              ? 'Valor definido por otra extensión'
+              : 'Valor predeterminado'}
       </div>
       {error && <p className="mt-1 text-[11px] text-red-400/90">{error}</p>}
     </div>
@@ -138,8 +138,8 @@ export default function ExtensionSettingsSection({ extensionId }: { extensionId:
 
   return (
     <div className="mb-5">
-      <div className="text-[11px] uppercase tracking-wide text-forge-text/50 mb-1">
-        Settings ({owned.length})
+      <div className="text-[11px] uppercase tracking-wide text-forge-text-dim mb-1">
+        Configuración ({owned.length})
       </div>
       {owned.map((setting) => (
         <SettingRow key={setting.key} setting={setting} />
