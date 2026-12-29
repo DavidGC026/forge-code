@@ -1,5 +1,8 @@
 import { testLimits, testOutput, type TestState } from '../extensions/domain/testing';
-import { CancellationTokenSource } from './vscode-api/primitives';
+import { TestCoverage } from './test-coverage';
+import type { CoverageRun, FileCoverage } from './vscode-api/test-coverage';
+import { coverageLimits } from '../extensions/domain/test-coverage';
+import { CancellationTokenSource, EventEmitter } from './vscode-api/primitives';
 import type { Location } from './vscode-api/diagnostics';
 import type { RunProfile, TestItem, TestMessage, TestRunRequest } from './vscode-api/test-types';
 import type { TestTree } from './test-tree';
@@ -11,8 +14,25 @@ export class TestRuns {
   private invocation?: TestRunRequest;
   private cancelled = new WeakSet<TestRunRequest>();
   private runs = new Set<() => void>();
+  private results = new Map<CoverageRun, EventEmitter<void>>();
+  readonly coverage = new TestCoverage(() => this.changed());
   output = '';
   constructor(private tree: TestTree, private changed: () => void, private error: (text: string) => void) {}
+
+  private forget(run: CoverageRun) {
+    const listeners = this.results.get(run);
+    if (!listeners || !this.results.delete(run)) return;
+    this.coverage.release(run);
+    listeners.fire();
+    listeners.dispose();
+  }
+
+  clear() {
+    this.output = '';
+    this.coverage.cancel();
+    for (const run of [...this.results.keys()]) this.forget(run);
+    this.coverage.release();
+  }
 
   get watching() { return this.invocation?.continuous ? this.invocation.profile : undefined; }
   get active() { return !!this.handler || this.runs.size > 0; }
@@ -21,7 +41,7 @@ export class TestRuns {
     const source = new CancellationTokenSource();
     this.handler = source;
     this.invocation = request;
-    this.output = '';
+    this.clear();
     this.tree.clear(request.include);
     void Promise.resolve().then(() => {
       if (!source.token.isCancellationRequested) return profile.runHandler(request, source.token);
@@ -43,6 +63,7 @@ export class TestRuns {
   create(request: TestRunRequest, name?: string, persist = true) {
     if (this.cancelled.has(request)) throw new Error('La ejecución se ha cancelado.');
     if (this.runs.size >= 16) throw new Error('Demasiadas ejecuciones de pruebas.');
+    if (request.continuous && !this.runs.size && this.results.size) this.clear();
     const source = new CancellationTokenSource();
     const pending = new Set<TestItem>();
     let done = false;
@@ -65,8 +86,12 @@ export class TestRuns {
     const cancel = () => { source.cancel(); end(); };
     this.runs.add(cancel);
     this.changed();
-    return {
-      name, isPersisted: persist, token: source.token,
+    const listeners = new EventEmitter<void>();
+    const run = {
+      name, isPersisted: persist, token: source.token, onDidDispose: listeners.event,
+      addCoverage: (file: FileCoverage) => {
+        if (!done && this.results.has(run)) this.coverage.add(file, run, request.profile ?? this.invocation?.profile);
+      },
       enqueued: (item: TestItem) => update(item, 'queued'),
       started: (item: TestItem) => update(item, 'running'),
       skipped: (item: TestItem) => update(item, 'skipped'),
@@ -80,8 +105,12 @@ export class TestRuns {
       },
       end,
     };
+    if (this.results.size >= coverageLimits.runs) this.forget(this.results.keys().next().value!);
+    this.results.set(run, listeners);
+    return run;
   }
   cancel() {
+    this.coverage.cancel();
     const handler = this.handler;
     if (this.invocation) this.cancelled.add(this.invocation);
     this.invocation = undefined;

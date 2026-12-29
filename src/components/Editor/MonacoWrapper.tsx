@@ -5,6 +5,7 @@ import type { editor } from 'monaco-editor';
 import { useStore } from '../../store';
 import { WebviewSurface } from '../Extensions/WebviewSurface';
 import { useDebug } from '../../extensions/debug';
+import { attachCoverageMarks } from '../../extensions/coverageMarks';
 import { attachDebugMarks } from '../../extensions/debugMarks';
 import { renames } from '../../extensions/language/rename';
 import { lspClient, getLspLanguageId, pathToFileUri } from '../../lsp/client';
@@ -93,7 +94,10 @@ export default function MonacoWrapper() {
   }, []);
 
   const handleMount: OnMount = useCallback((editor, monaco) => {
-    if (!activeTabRef.current?.virtual) attachDebugMarks(editor, monaco);
+    if (!activeTabRef.current?.virtual) {
+      attachDebugMarks(editor, monaco);
+      attachCoverageMarks(editor, monaco);
+    }
     editorRef.current = editor;
     if (!activeTabRef.current?.virtual) renames.attach(editor);
     if (activeTabRef.current) setMounted({ editor, file: activeTabRef.current.path });

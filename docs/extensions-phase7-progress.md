@@ -287,6 +287,37 @@ El ensayo de escritorio edita un documento con un caso seleccionado,
 comprueba la repetición de ese caso, detiene el perfil y deshace la edición
 sin que se cree otra ejecución.
 
+## 7.12 — Cobertura de pruebas
+
+En **Ejecutar → Pruebas** elige un perfil que publique cobertura y pulsa
+el botón de ejecución. Cada archivo muestra el porcentaje de instrucciones
+cubiertas y, si el proveedor los aporta, los recuentos de ramas y
+declaraciones. Los totales se suman por instrucciones y se redondean al
+entero más próximo. Se reserva el 100 % para una cobertura completa.
+Los archivos sin instrucciones se identifican con un guion.
+
+Seleccionar un archivo pide los detalles a la extensión. Forge comprueba
+la ruta real dentro de la carpeta antes de abrirla. La primera ubicación
+pendiente recibe el foco. Monaco colorea la línea de inicio en verde
+cuando se cubrieron todas sus ubicaciones, en oro si faltan algunas y en
+carmín si faltan todas. El texto al pasar el cursor indica la proporción.
+El botón de cierre quita las marcas. También desaparecen al editar,
+limpiar los resultados, retirar el perfil o salir de la vista.
+
+Es un subconjunto adicional de la
+[API de cobertura estabilizada en VS Code 1.88](https://code.visualstudio.com/updates/v1_88#_test-coverage-api).
+El objetivo anunciado y el filtro de `engines.vscode` siguen en 1.85.
+El [proveedor de pruebas](https://code.visualstudio.com/api/extension-guides/testing)
+puede usar `TestCoverageCount`, `FileCoverage.fromDetails`, los tipos
+de ubicación y `TestRun.addCoverage`. Se conservan los objetos originales
+para `loadDetailedCoverage` y se libera el resultado con `onDidDispose`.
+Quedan fuera la cobertura por caso y la persistencia al reiniciar.
+
+Por controlador se conservan hasta 32 resultados y 256 archivos. Cada
+consulta acepta hasta 2 048 ubicaciones y espera 12 segundos. La interfaz
+avisa del recorte. La prueba de escritorio `coverage.cjs` comprueba
+totales, carga diferida, foco, las tres clases de marcas y su retirada.
+
 ## Verificación del ejecutable de Linux
 
 Después de `pnpm package`, ejecuta `pnpm test:desktop` con Node 22.12

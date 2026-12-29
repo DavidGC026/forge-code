@@ -240,3 +240,86 @@ test('continuous requests must be opt-in and obey changes to the capability', as
   assert.equal((await wait()).running, false);
   assert.equal(count, 1);
 });
+
+const { FileCoverage, TestCoverageCount, StatementCoverage, BranchCoverage, DeclarationCoverage } =
+  require('../../dist-electron/extension-host/vscode-api/test-types.js');
+const { Position } = require('../../dist-electron/extension-host/vscode-api/primitives.js');
+const coverageUri = Uri.file(path.join(root, 'prueba.js'));
+
+test('coverage is lazy, preserves provider object identity and rechecks access before returning locations', async t => {
+  const { c, state, request, wait } = setup(t);
+  const data = [
+    new StatementCoverage(true, new Position(0, 1)),
+    new StatementCoverage(2, new Range(1, 3, 1, 6), [new BranchCoverage(0, undefined, 'falsa')]),
+    new DeclarationCoverage('letra', false, new Position(2, 3)),
+  ];
+  const file = FileCoverage.fromDetails(coverageUri, data);
+  let loaded = 0, run, released = 0;
+  const profile = c.createRunProfile('Cobertura', 3, value => {
+    run = c.createTestRun(value);
+    run.onDidDispose(() => released++);
+    run.addCoverage(file);
+    run.end();
+    run.addCoverage(new FileCoverage(Uri.file(path.join(root, 'tarde.js')), new TestCoverageCount(1, 1)));
+  });
+  profile.loadDetailedCoverage = (execution, report, token) => {
+    assert.equal(execution, run);
+    assert.equal(report, file);
+    assert.equal(token.isCancellationRequested, false);
+    loaded++;
+    return data;
+  };
+  assert.ok(await request({ action: 'run', profile: (await wait()).profiles[0].key }));
+  const view = await wait();
+  assert.equal(view.coverage.length, 1);
+  assert.equal(JSON.stringify(view.coverage).includes(root), false);
+  const summary = view.coverage[0];
+  assert.deepEqual(summary.statements, { covered: 2, total: 2 });
+  assert.deepEqual(summary.branches, { covered: 0, total: 1 });
+  assert.deepEqual(summary.declarations, { covered: 0, total: 1 });
+  assert.equal(loaded, 0);
+  const open = () => request({ action: 'coverage', file: summary.key });
+  const target = await open();
+  assert.equal(loaded, 1);
+  assert.equal(target.path, coverageUri.fsPath);
+  assert.equal(target.startLine, 1);
+  assert.equal(target.startCharacter, 3);
+  assert.deepEqual(target.coverage.points.map(p => p.kind), ['statement', 'statement', 'branch', 'declaration']);
+  state.access = async file => file === root ? file : path.resolve(root, '../outside.js');
+  assert.equal(await open(), false);
+  assert.equal(await request({ action: 'clear' }), true);
+  assert.equal(released, 1);
+  assert.deepEqual((await wait()).coverage, []);
+  assert.equal(await open(), false);
+});
+
+test('dropping the controller aborts a stalled coverage request and makes its key unusable', async t => {
+  const { c, request, wait, host } = setup(t);
+  let token;
+  const profile = c.createRunProfile('Detalle', 3, () => {});
+  profile.loadDetailedCoverage = (_run, _file, value) => { token = value; return new Promise(() => {}); };
+  const run = c.createTestRun(new TestRunRequest(undefined, undefined, profile));
+  run.addCoverage(new FileCoverage(coverageUri, new TestCoverageCount(2, 3)));
+  run.end();
+  const file = (await wait()).coverage[0].key;
+  const result = request({ action: 'coverage', file });
+  assert.equal(token.isCancellationRequested, false);
+  host.release(owner);
+  assert.equal(await result, false);
+  assert.equal(token.isCancellationRequested, true);
+});
+
+test('coverage summaries restrict names, counts, duplicate ids and detail sizes before display', () => {
+  const { coverageLimits, coverageFiles, coverageReport } = require('../../dist-electron/extensions/domain/test-coverage.js');
+  const value = { label: 'demo.js', key: 1, statements: { covered: 2, total: 2 } };
+  const list = coverageFiles([null, { ...value, label: '../outside' }, { ...value, key: 0 },
+    { ...value, statements: { covered: 3, total: 2 } }, { ...value, statements: { covered: -1, total: 4 } },
+    value, value, { ...value, key: 2, branches: { covered: 0, total: Number.MAX_VALUE } }]);
+  assert.equal(list.length, 2);
+  assert.equal(list[1].branches, undefined);
+  const point = { kind: 'branch', hits: 0, startLine: 1, endLine: 1, startCharacter: 0, endCharacter: 3 };
+  assert.deepEqual(coverageReport({ points: [{ ...point, hits: -2 }, { ...point, startLine: 2 }, null] }).points, []);
+  const report = coverageReport({ points: Array(coverageLimits.points + 50).fill(point) });
+  assert.equal(report.points.length, coverageLimits.points);
+  assert.equal(report.truncated, true);
+});

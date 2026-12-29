@@ -1,0 +1,6 @@
+.monaco-editor .forge-coverage-hit { background: rgba(52, 211, 153, .075); }
+.monaco-editor .forge-coverage-miss { background: rgba(224, 90, 104, .13); }
+.monaco-editor .forge-coverage-partial { background: rgba(197, 165, 114, .12); }
+.monaco-editor .forge-coverage-mark-hit { border-right: 3px solid #43ae87; }
+.monaco-editor .forge-coverage-mark-miss { border-right: 3px solid #e05a68; }
+.monaco-editor .forge-coverage-mark-partial { border-right: 3px solid #c5a572; }

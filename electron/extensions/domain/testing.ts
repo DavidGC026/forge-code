@@ -1,10 +1,11 @@
+import { coverageFiles, type CoverageFile, type CoverageReport } from './test-coverage';
 import type { Span } from './diagnostics';
 
 export const testLimits = {
   controllers: 32, items: 1500, depth: 32, profiles: 24, messages: 8, output: 65536, content: 512 * 1024,
 };
 export type TestState = 'idle' | 'queued' | 'running' | 'skipped' | 'passed' | 'failed' | 'errored' | 'cancelled';
-export type TestTarget = Span & { path: string };
+export type TestTarget = Span & { path: string; coverage?: CoverageReport };
 export type TestResultMessage = { text: string; expected?: string; actual?: string };
 export type TestNode = {
   key: number; parent?: number; label: string; detail?: string; error?: string;
@@ -15,6 +16,7 @@ export type TestProfile = { key: number; label: string; kind: number; continuous
 export type Controller = {
   key: number; owner: string; label: string; resolved: boolean; refresh: boolean;
   busy: boolean; running: boolean; watching?: number; output: string; error?: string;
+  coverage?: CoverageFile[]; coverageTruncated?: boolean;
   profiles: TestProfile[]; items: TestNode[]; truncated: boolean;
 };
 export type TestUpdate = { handle: number; revision: number; data?: Omit<Controller, 'key' | 'owner'> };
@@ -22,6 +24,7 @@ export type TestSnapshot = { revision: number; controllers: Controller[] };
 export type TestAction =
   | { action: 'refresh' | 'cancel' | 'clear' }
   | { action: 'resolve' | 'open'; item: number }
+  | { action: 'coverage'; file: number }
   | { action: 'configure'; profile: number }
   | { action: 'run'; item?: number; profile: number; continuous?: boolean };
 export type TestRequest = { controller: number } & TestAction;
@@ -83,6 +86,7 @@ export function readTestView(input: TestUpdate['data']): TestUpdate['data'] {
   if (!label) return;
   const watching = input.running === true && profiles.some(p => p.key === input.watching && p.continuous)
     ? input.watching : undefined;
-  return { label, items, profiles, watching, resolved: !!input.resolved, refresh: !!input.refresh, running: !!input.running,
+  return { label, items, profiles, watching, coverageTruncated: input.coverageTruncated === true,
+    coverage: coverageFiles(input.coverage), resolved: !!input.resolved, refresh: !!input.refresh, running: !!input.running,
     busy: !!input.busy, output: testOutput(input.output), error: testText(input.error, 1024), truncated: !!input.truncated };
 }

@@ -1,3 +1,5 @@
+import type { CoverageDetail, CoverageRun, FileCoverage } from './test-coverage';
+export { FileCoverage, TestCoverageCount, StatementCoverage, BranchCoverage, DeclarationCoverage } from './test-coverage';
 import type { Location } from './diagnostics';
 import type { CancellationToken, Range, Uri } from './primitives';
 
@@ -31,6 +33,8 @@ export interface TestItems extends Iterable<[string, TestItem]> {
 export interface RunProfile {
   label: string; readonly kind: number; isDefault: boolean; supportsContinuousRun: boolean;
   tag?: TestTag; configureHandler?: () => void;
+  loadDetailedCoverage?(run: CoverageRun, file: FileCoverage, token: CancellationToken):
+    readonly CoverageDetail[] | PromiseLike<readonly CoverageDetail[]>;
   runHandler(request: TestRunRequest, token: CancellationToken): void | PromiseLike<void>;
   dispose(): void;
 }

@@ -48,7 +48,8 @@ class Controller {
   }
   private publish() {
     this.options.notify({ handle: this.handle, revision: ++this.revision, data: {
-      ...this.tree.snapshot(), label: testText(this.label) || this.id,
+      ...this.tree.snapshot(), coverage: this.runs.coverage.snapshot(), coverageTruncated: this.runs.coverage.truncated,
+      label: testText(this.label) || this.id,
       busy: !!this.refreshing, running: this.runs.active, resolved: this.resolved || !this.resolve,
       watching: [...this.profiles].find(([, profile]) => profile === this.runs.watching)?.[0],
       refresh: !!this.refresh || !!this.resolve, error: this.error, output: this.runs.output,
@@ -83,6 +84,7 @@ class Controller {
           label, kind, tag, runHandler: fn, isDefault: preferred, supportsContinuousRun: continuous,
           dispose: () => {
             if (!this.profiles.delete(key)) return;
+            this.runs.coverage.release(undefined, profile);
             if (this.runs.watching === profile) this.runs.cancel();
             this.schedule();
           },
@@ -127,11 +129,12 @@ class Controller {
     if (query.action === 'clear') {
       if (this.runs.active) return false;
       this.error = undefined;
-      this.runs.output = '';
+      this.runs.clear();
       this.tree.clear();
       return true;
     }
     if (query.action === 'refresh') return this.load();
+    if (query.action === 'coverage') return this.runs.coverage.open(query.file);
     const item = 'item' in query && query.item !== undefined ? this.tree.get(query.item) : undefined;
     if ('item' in query && query.item !== undefined && !item) return false;
     if (query.action === 'open') return item && this.tree.location(item);
@@ -159,6 +162,7 @@ class Controller {
     this.disposed = true;
     clearTimeout(this.timer);
     this.stop();
+    this.runs.clear();
     this.profiles.clear();
     this.options.remove();
     this.options.notify({ handle: this.handle, revision: ++this.revision });

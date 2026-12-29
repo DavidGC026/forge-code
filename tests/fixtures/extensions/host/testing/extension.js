@@ -53,6 +53,32 @@ exports.activate = context => {
     await new Promise(resolve => token.onCancellationRequested(resolve));
     exec.end();
   }, false, tag);
+  const details = new WeakMap();
+  const coverage = c.createRunProfile('Medir cobertura', v.TestRunProfileKind.Coverage, request => {
+    const exec = c.createTestRun(request, 'Cobertura de ensayo');
+    suite.children.replace([first, second]);
+    exec.passed(first);
+    const points = [
+      new v.StatementCoverage(5, new v.Range(0, 0, 0, 4)),
+      new v.StatementCoverage(2, new v.Position(1, 0), [
+        new v.BranchCoverage(2, undefined, 'Sí'),
+        new v.BranchCoverage(false, undefined, 'No'),
+      ]),
+      new v.StatementCoverage(false, new v.Range(2, 0, 2, 4)),
+      new v.DeclarationCoverage('preparar', true, new v.Position(0, 0)),
+    ];
+    const report = v.FileCoverage.fromDetails(file, points);
+    details.set(report, { run: exec, points });
+    exec.onDidDispose(() => { stats.disposed = (stats.disposed || 0) + 1; });
+    exec.addCoverage(report);
+    exec.end();
+  });
+  coverage.loadDetailedCoverage = (run, report, token) => {
+    const source = details.get(report);
+    if (!source || source.run !== run || token.isCancellationRequested) throw new Error('Cobertura caducada.');
+    stats.loaded = (stats.loaded || 0) + 1;
+    return source.points;
+  };
   context.subscriptions.push(c,
     v.commands.registerCommand('fixture.tests.direct', () => { run(new v.TestRunRequest([first])); return true; }),
     v.commands.registerCommand('fixture.tests.stats', () => stats),

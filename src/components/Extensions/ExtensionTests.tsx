@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import type { Controller, TestAction, TestNode, TestState } from '../../../electron/extensions/domain/testing';
 import { useSnapshot } from '../../extensions/useSnapshot';
+import TestCoverage from './TestCoverage';
 import { useStore } from '../../store';
 
 const actionStyle = 'p-1 rounded text-forge-text/80 hover:text-forge-accent hover:bg-white/5 disabled:opacity-40 shrink-0';
@@ -110,7 +111,7 @@ function TestSuite({ view }: { view: Controller }) {
         title="Detener pruebas" onClick={() => void request({ action: 'cancel' })}><Square size={13} /></button> : <>
         {view.refresh && <button className={actionStyle} title="Actualizar pruebas" aria-label="Actualizar pruebas"
           onClick={() => void request({ action: 'refresh' })}><RefreshCw size={12} /></button>}
-        {!!(finished || view.output) && <button title="Limpiar resultados" aria-label="Limpiar resultados" className={actionStyle}
+        {!!(finished || view.output || view.coverage?.length) && <button title="Limpiar resultados" aria-label="Limpiar resultados" className={actionStyle}
           onClick={() => void request({ action: 'clear' })}><Eraser size={12} /></button>}
         {continuous()}
         {profile && <button className={actionStyle + ' text-forge-accent'} title="Ejecutar pruebas"
@@ -137,6 +138,8 @@ function TestSuite({ view }: { view: Controller }) {
     <ul>{groups.get(0)?.map(item => row(item, 0))}</ul>
     {!view.items.length && <p className="text-[11px] text-forge-text/65">{loading ? 'Buscando…' : 'Sin pruebas en esta carpeta'}</p>}
     {view.truncated && <p className="text-[11px] text-forge-gold">Se alcanzó el límite de resultados visibles.</p>}
+    {!!view.coverage?.length && <TestCoverage controller={key} files={view.coverage} />}
+    {view.coverageTruncated && <p className="text-forge-gold text-[11px]">El porcentaje solo incluye los archivos visibles.</p>}
     {view.output && <details className="mt-1 text-[11px] text-forge-text/80">
       <summary className="cursor-pointer"><FileCode2 size={12} className="inline" /> Salida de pruebas</summary>
       <pre className="mt-1.5 max-h-40 overflow-auto bg-forge-input p-2 whitespace-pre-wrap break-all">{view.output}</pre>

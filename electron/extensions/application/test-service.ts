@@ -1,3 +1,4 @@
+import { coverageReport, type CoverageReport } from '../domain/test-coverage';
 import { executionTarget, type LocationAccess } from './execution-target';
 import {
   readTestView, testLimits, validKey, type Controller, type TestRequest, type TestUpdate, type TestSnapshot,
@@ -18,6 +19,8 @@ function command(query: TestRequest, entry: Entry): TestRequest | undefined {
   if (action === 'refresh' && refresh && !running && !busy) return { controller, action };
   const item = 'item' in query && query.item !== undefined ? items.find(row => row.key === query.item) : undefined;
   if ('item' in query && query.item !== undefined && !item) return;
+  if (action === 'coverage' && entry.view.coverage?.some(file => file.key === query.file))
+    return { controller, action, file: query.file };
   if (action === 'open' && item?.source) return { controller, action, item: item.key };
   if (busy || running) return;
   if (action === 'resolve' && item?.expandable) return { controller, action, item: item.key };
@@ -84,9 +87,13 @@ export class TestService {
     try {
       const response = await this.options.send(owner, payload);
       if (!this.allowed() || !this.entries.has(key)) return false;
-      if (query.action !== 'open') return response === true;
+      if (query.action !== 'open' && query.action !== 'coverage') return response === true;
       const target = await executionTarget(this.options, owner, response);
-      return target && this.entries.has(key) ? target : false;
+      const current = this.entries.get(key);
+      if (!target || !current) return false;
+      if (query.action !== 'coverage') return target;
+      if (!current.view.coverage?.some(file => file.key === query.file)) return false;
+      return { ...target, coverage: coverageReport((response as { coverage?: CoverageReport }).coverage) };
     } catch { return false; }
   }
 }
