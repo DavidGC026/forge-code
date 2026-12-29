@@ -31,6 +31,19 @@ la elección se mantuvo tras un reinicio.
 
 ## ESLint 2.4.4
 
-La prueba inicial llegó al cargador y detectó clases ausentes de la API
-de lenguaje. El arranque por sí solo no acredita que se haya ejecutado el
-servidor ni que llegue un diagnóstico a **Problemas**.
+La carpeta de prueba contiene `eslint@8.57.1` local, un archivo
+`.eslintrc.json` con las reglas `no-unused-vars` y `semi` activadas como
+errores y un archivo JavaScript con `const x={a:"uno",b:2}`. El canal de
+la extensión confirmó la ejecución de su propio servidor en Node y la carga
+de la biblioteca del proyecto. Ambos errores aparecieron en Monaco y en
+**Problemas**. Al pulsar el error del punto y coma se seleccionó su rango.
+
+Con el cursor al final de la línea, **Ctrl+.** mostró las acciones del
+servidor. Confirmar **Fix this semi problem** añadió el punto y coma y
+conservó el diagnóstico de la variable. Deshacer restauró el contenido
+original y ambos diagnósticos. El comando `eslint.executeAutofix` también
+aplicó la corrección. Deshabilitar la extensión retiró los indicadores y
+marcas. Al habilitarla reaparecieron sin tener que reabrir el archivo.
+
+La prueba cubre estas dos reglas en una carpeta local de confianza.
+No acredita todos los servidores que usan el protocolo LSP.

@@ -59,10 +59,13 @@ El motor declarativo cerró en el Milestone 2.
 | Salida, selección y entrada | `partial` | Canales normales y de registro en Salida, selección simple y múltiple, separadores, `validateInput` y cancelación. Listas de hasta 2500 opciones y canales de 128 Ki caracteres. Sin los constructores persistentes `createQuickPick` y `createInputBox` |
 | Progreso y portapapeles | `partial` | `window.withProgress` muestra una notificación cancelable independientemente de la ubicación pedida. `env.clipboard` lee o escribe texto con confianza y permiso explícito por operación |
 | Almacenamiento | `partial` | `globalState` y `workspaceState` locales. `context.secrets` cifra con el llavero del sistema en carpetas de confianza y comunica cambios locales. Verificado en GNOME. Sin sincronización entre máquinas |
-| VS Code API | `partial` | Facade por extensión con primitivas (`Disposable`, `EventEmitter`, `Uri`, cancelación), enums, `commands`, `window.show*Message`, `workspace.getConfiguration` y `workspace.isTrusted` y `ExtensionContext`; el resto lanza `UnsupportedApiError` y se reporta para el análisis de compatibilidad |
-| LSP/DAP/tasks/testing | `unsupported` | Forge tiene LSP/Git/terminal nativos, aún sin bridge de extensiones |
+| VS Code API | `partial` | Facade por extensión con primitivas (`Disposable`, `EventEmitter`, `Uri`, cancelación), enums, `commands`, `window.show*Message`, `workspace.getConfiguration`, `workspace.isTrusted` y `ExtensionContext`; el resto lanza `UnsupportedApiError` y se reporta para el análisis de compatibilidad |
+| Acciones y CodeLens | `partial` | Acciones rápidas con resolución diferida, ediciones, comandos y validación por revisión. CodeLens admite resolución y actualización por evento |
+| Servidores de lenguaje | `partial` | El cliente de ESLint ejecuta su propio servidor. [Resultados en Linux](./extensions-public-corpus.md). El LSP integrado funciona en paralelo |
+| DAP/tasks/testing | `unsupported` | Falta exponer estas API a las extensiones |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |
-| Views/webviews/notebooks | `unsupported` | Sin workbench contribution hosts |
+| Notebooks | `partial` | Documentos sin título programáticos, celdas de texto y eventos en el host. Sin editor visual todavía |
+| Views/webviews | `unsupported` | Sin integración de vistas aún |
 | Remote extension host | `unsupported` | Remote SSH no ejecuta extensiones junto al workspace |
 | Workspace Trust | `compatible` | Trust por workspace y Restricted Mode con política de activación honrada por el host: una extensión bloqueada ni siquiera viaja en el handshake. Safe Mode (`--disable-extensions` o decisión persistida) vacía el conjunto activable en el origen |
 | Extension Host (kernel) | `compatible` | `utilityProcess` con handshake, envelope RPC, heartbeat, backoff y circuit breaker; carga extensiones, activa por evento, ejecuta comandos y se diagnostica en la UI (estado, tiempos, fallos). Safe Mode disponible. El Hello World oficial corre sin modificar |

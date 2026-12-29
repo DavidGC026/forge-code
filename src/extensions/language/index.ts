@@ -3,6 +3,7 @@ import type { ProvidersApi, ProviderSnapshot } from '../../../electron/extension
 import type { DocumentSyncService } from '../documentSync';
 import { ProviderBinding, type MonacoApi } from './binding';
 import { enabledProviders, formatterOwners } from './formatters';
+import { codeActions } from './actions';
 import { primary } from './primary';
 
 class MonacoProviders {
@@ -79,7 +80,7 @@ class MonacoProviders {
       if (this.applied.has(entry.key)) continue;
       const binding = new ProviderBinding(this.monaco, entry, this.api, this.docs);
       try {
-        const registration = primary(binding);
+        const registration = primary(binding) ?? codeActions(binding);
         if (!registration) { binding.dispose(); continue; }
         this.applied.set(entry.key, { dispose() {
           binding.dispose();

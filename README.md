@@ -14,8 +14,8 @@ En carpetas de confianza, `context.secrets` utiliza el llavero del sistema.
 Los [proveedores de lenguaje](./docs/extensions-phase5-progress.md) aportan
 diagnósticos, formato, sugerencias, ayuda al pasar el cursor y firmas.
 En Preferencias puedes elegir el **Formateador** y activar **Formato al escribir**.
-Se comprobó [Prettier 10.4.0](./docs/extensions-public-corpus.md) en Linux
-con formato de documento y selección, configuración local y barra de estado.
+Se comprobaron [Prettier 10.4.0 y ESLint 2.4.4](./docs/extensions-public-corpus.md)
+en Linux con formato, diagnósticos y correcciones desde **Ctrl+.**
 La [verificación en Linux](./docs/extensions-phase4-progress.md) incluye un VSIX
 con una lista de selección y validación de texto en el editor empaquetado. Consulta la
 [matriz de compatibilidad](./docs/extensions-compatibility.md) antes de

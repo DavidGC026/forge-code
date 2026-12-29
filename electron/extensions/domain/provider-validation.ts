@@ -30,7 +30,11 @@ export function providerDefinition(value: ProviderDefinition): ProviderDefinitio
     if (!language && !scheme && !pattern && !notebookType) invalid();
     return { language, scheme, pattern, notebookType };
   });
-  return { id: value.id, kind: value.kind, filters, triggers: names(value.triggers), retriggers: names(value.retriggers) };
+  const actionKinds = value.actionKinds;
+  if (actionKinds && (!Array.isArray(actionKinds) || actionKinds.length > 64 ||
+      actionKinds.some(k => typeof k !== 'string' || k.length > 256))) invalid();
+  return { id: value.id, kind: value.kind, filters, triggers: names(value.triggers),
+    retriggers: names(value.retriggers), actionKinds: actionKinds?.slice() };
 }
 
 export function validInput(kind: ProviderKind, input: ProviderInput) {
@@ -44,6 +48,9 @@ export function validInput(kind: ProviderKind, input: ProviderInput) {
   if (triggerCharacter !== undefined && (typeof triggerCharacter !== 'string' || triggerCharacter.length > 32)) return false;
   if (options && (!Number.isInteger(options.tabSize) || options.tabSize < 1 || options.tabSize > 1024 ||
       typeof options.insertSpaces !== 'boolean')) return false;
+  if (input.only !== undefined && (typeof input.only !== 'string' || input.only.length > 256)) return false;
+  if (kind === 'actions') return !!range;
+  if (kind === 'lenses') return true;
   if (kind === 'format') return !!options;
   if (kind === 'rangeFormat') return !!range && !!options;
   if (kind === 'typeFormat') return !!position && !!triggerCharacter && !!options;
@@ -54,6 +61,12 @@ export function validOutput(kind: ProviderKind, output: ProviderOutput | null) {
   if (!output || kind !== output.kind) return false;
   const validEdit = (item: unknown) => isTextEditPayload(item) && validSpan(item);
   switch (output.kind) {
+    case 'actions':
+    case 'lenses':
+      return Array.isArray(output.value) && output.value.length <= 256 &&
+        output.value.every(item => item && Number.isSafeInteger(item.handle) && item.handle > 0 &&
+          typeof item.title === 'string' && item.title.length <= 1024 &&
+          (output.kind !== 'lenses' || ('range' in item && validSpan(item.range))));
     case 'format':
     case 'rangeFormat':
     case 'typeFormat': return Array.isArray(output.value) && output.value.every(validEdit);

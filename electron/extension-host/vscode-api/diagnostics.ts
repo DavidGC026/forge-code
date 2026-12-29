@@ -1,3 +1,4 @@
+import { OwnedEvents } from './owned-events';
 import { EventEmitter, Range, Uri } from './primitives';
 import { resourcePath } from './resource-uri';
 import { DIAGNOSTICS_PER_FILE, sanitizeDiagnostic, type DiagnosticUpdate } from '../../extensions/domain/diagnostics';
@@ -97,6 +98,7 @@ function convert(d: Diagnostic) {
 /** Diagnostic objects stay in Node. Publish only bounded, plain marker data
  * and reconcile collections sharing the same name by object identity. */
 export class HostDiagnostics {
+  private readonly callbacks = new OwnedEvents();
   private readonly collections = new Set<DiagnosticCollection>();
   private readonly updates = new Map<string, Map<string, Uri>>();
   private readonly events = new EventEmitter<{ uris: readonly Uri[] }>();
@@ -115,7 +117,7 @@ export class HostDiagnostics {
         return collection;
       },
       getDiagnostics: (uri?: Uri) => uri ? this.forUri(resourcePath(uri)) : this.all(),
-      onDidChangeDiagnostics: this.events.event,
+      onDidChangeDiagnostics: this.callbacks.wrap(owner, this.events.event),
     };
   }
 
@@ -168,11 +170,13 @@ export class HostDiagnostics {
   }
 
   release(owner: string) {
+    this.callbacks.release(owner);
     for (const c of this.collections) if (c.owner === owner) c.dispose();
   }
   dispose() {
     for (const c of this.collections) c.dispose();
     this.updates.clear();
+    this.callbacks.release();
     this.events.dispose();
   }
 }

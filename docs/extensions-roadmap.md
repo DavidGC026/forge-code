@@ -252,7 +252,8 @@ Criterios de salida:
 
 Las extensiones de lenguaje pueden publicar diagnósticos en Monaco y
 Problemas, aplicar formato por documento, selección o al escribir, y
-ofrecer completado, ayuda al pasar el cursor y firmas. El [progreso del Milestone 5](./extensions-phase5-progress.md)
+ofrecer completado, ayuda al pasar el cursor, firmas y acciones rápidas.
+Se verificaron [Prettier y ESLint](./extensions-public-corpus.md) en Linux. El [progreso del Milestone 5](./extensions-phase5-progress.md)
 detalla la integración con el LSP y las pruebas de cada proveedor.
 
 Trabajo:

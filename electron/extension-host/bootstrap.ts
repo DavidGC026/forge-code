@@ -389,6 +389,11 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
           const output = await requireRuntime().providers.provide(message.extensionId, message.payload as HostProviderQuery);
           return reply(message, 'response', output);
         }
+        case 'languages.invoke': {
+          const { handle, id } = message.payload as { handle: number; id: number };
+          const result = await requireRuntime().providers.actions.invoke(message.extensionId ?? '', handle, id);
+          return reply(message, 'response', result);
+        }
         case 'languages.cancel': {
           const { requestId } = message.payload as { requestId: number };
           if (message.extensionId) requireRuntime().providers.cancel(message.extensionId, requestId);

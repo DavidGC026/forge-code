@@ -1,3 +1,4 @@
+import { HostActions, type ActionPorts } from './host-actions';
 import { asExtension } from './owner';
 import { CancellationTokenSource, Disposable, Position, Range } from './vscode-api/primitives';
 import type { CancellationToken } from './vscode-api/primitives';
@@ -7,7 +8,7 @@ import { serializeProviderOutput } from './vscode-api/language-output';
 import type { HostProviderQuery, ProviderChange, ProviderInput, ProviderKind } from '../extensions/domain/providers';
 import type { DocumentRegistry } from './document-registry';
 
-interface Options {
+interface Options extends ActionPorts {
   documents: DocumentRegistry;
   send(owner: string, message: ProviderChange): Promise<unknown>;
   warn(owner: string, message: string): void;
@@ -30,6 +31,7 @@ const methods: Record<ProviderKind, string> = {
   format: 'provideDocumentFormattingEdits', rangeFormat: 'provideDocumentRangeFormattingEdits',
   typeFormat: 'provideOnTypeFormattingEdits', hover: 'provideHover',
   completion: 'provideCompletionItems', signature: 'provideSignatureHelp',
+  actions: 'provideCodeActions', lenses: 'provideCodeLenses',
 };
 
 function argumentsFor(kind: ProviderKind, doc: TextDocument, input: ProviderInput, token: CancellationToken) {
@@ -37,6 +39,8 @@ function argumentsFor(kind: ProviderKind, doc: TextDocument, input: ProviderInpu
   const range = input.range;
   const options = input.options ?? { insertSpaces: true, tabSize: 4 };
   switch (kind) {
+    case 'lenses': return [doc, token];
+    case 'actions': throw new Error('Las acciones requieren diagnósticos.');
     case 'format': return [doc, options, token];
     case 'rangeFormat': return [doc, range && new Range(range.startLine, range.startCharacter,
       range.endLine, range.endCharacter), options, token];
@@ -56,8 +60,12 @@ export class LanguageProviders {
   private registrations = new Map<number, Registration>();
   private pending = new Map<number, Call>();
 
+  readonly actions: HostActions;
+
   constructor(private readonly options: Options) {
+    this.actions = new HostActions(options.documents, options);
     const changed = (doc: TextDocument) => {
+      this.actions.release(call => call.document === doc);
       for (const entry of this.pending.values()) if (entry.uri === doc.fileName) entry.source.cancel();
     };
     options.documents.onDidChangeTextDocument(e => changed(e.document));
@@ -74,6 +82,10 @@ export class LanguageProviders {
       registerDocumentRangeFormattingEditProvider: register('rangeFormat'),
       registerOnTypeFormattingEditProvider: register('typeFormat'),
       registerHoverProvider: register('hover'),
+      registerCodeLensProvider: register('lenses'),
+      registerCodeActionsProvider: (selector: Selector, provider: Provider,
+        metadata?: { providedCodeActionKinds?: { value: string }[] }) =>
+        this.register(owner, 'actions', selector, provider, [], [], metadata?.providedCodeActionKinds?.map(k => k.value)),
       registerCompletionItemProvider: register('completion'),
       registerSignatureHelpProvider: (selector: Selector, provider: Provider, ...args: [SignatureTriggers] | string[]) => {
         const first = args[0];
@@ -85,21 +97,33 @@ export class LanguageProviders {
   }
 
   private register(owner: string, kind: ProviderKind, selector: Selector, provider: Provider,
-    triggers: string[] = [], retriggers: string[] = []) {
+    triggers: string[] = [], retriggers: string[] = [], actionKinds?: string[]) {
     if (typeof provider?.[methods[kind]] !== 'function') throw new TypeError('Proveedor de lenguaje inválido.');
     if (this.registrations.size >= 1024) throw new RangeError('Demasiados proveedores de lenguaje.');
     const filters = normalizeSelector(selector);
     const score = compileSelector(filters);
     const id = this.sequence++;
+    let changes: Disposable | undefined;
     const disposable = new Disposable(() => {
       if (!this.registrations.delete(id)) return;
+      changes?.dispose();
+      this.actions.release(call => call.id === id);
       for (const call of this.pending.values()) if (call.id === id) call.source.cancel();
       void this.options.send(owner, { op: 'dispose', id }).catch(() => undefined);
     });
+    const refresh = kind === 'lenses' ? provider.onDidChangeCodeLenses : undefined;
+    if (typeof refresh === 'function') {
+      changes = refresh(() => {
+        if (!this.registrations.has(id)) return;
+        this.actions.release(call => call.id === id);
+        void this.options.send(owner, { op: 'refresh', id }).catch(() => undefined);
+      });
+    }
     this.registrations.set(id, { owner, kind, provider, score, disposable });
-    void this.options.send(owner, { op: 'register', definition: { id, kind, filters, triggers, retriggers } })
+    void this.options.send(owner, { op: 'register', definition: { id, kind, filters, triggers, retriggers, actionKinds } })
       .catch(() => {
         this.registrations.delete(id);
+        changes?.dispose();
         this.options.warn(owner, 'Forge rechazó el proveedor de lenguaje ' + kind + '.');
       });
     return disposable;
@@ -116,9 +140,21 @@ export class LanguageProviders {
     const cancelled = new Promise<null>(resolve => source.token.onCancellationRequested(() => resolve(null)));
     try {
       const method = entry.provider[methods[entry.kind]] as (...args: unknown[]) => unknown;
-      const args = argumentsFor(entry.kind, document, input, source.token);
+      const { kind } = entry;
+      const versions = kind === 'actions'
+        ? new Map(this.options.documents.textDocuments.map(d => [d.fileName, d.version]))
+        : new Map<string, number>();
+      const span = input.range;
+      const range = span && new Range(span.startLine, span.startCharacter, span.endLine, span.endCharacter);
+      const args = kind === 'actions' && range
+        ? [document, range, this.actions.context(document, range, query), source.token]
+        : argumentsFor(kind, document, input, source.token);
       const result = await Promise.race([cancelled, asExtension(owner, () => method.apply(entry.provider, args))]);
       if (source.token.isCancellationRequested || document.isClosed || version !== document.version) return null;
+      if (kind === 'actions' || kind === 'lenses') {
+        return await Promise.race([cancelled, asExtension(owner, () => this.actions.collect(
+          kind, owner, entry.provider, document, query, result, source.token, versions))]);
+      }
       return serializeProviderOutput(entry.kind, result);
     } catch (err) {
       if (!source.token.isCancellationRequested && (err as Error)?.name !== 'Canceled') {

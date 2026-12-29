@@ -2,6 +2,7 @@ const vscode = require('vscode');
 
 exports.activate = context => {
   require('./primary')(context);
+  require('./actions')(context);
   const { languages, workspace, commands } = vscode;
   const collection = languages.createDiagnosticCollection('forge-review');
   function inspect(doc) {

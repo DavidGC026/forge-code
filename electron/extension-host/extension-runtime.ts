@@ -39,6 +39,8 @@ import type { UiHostEvent } from '../extensions/domain/workbench-ui';
 import { resourcePath } from './vscode-api/resource-uri';
 import type { WorkspaceFileEvent } from '../extensions/domain/workspace-glob';
 import { Uri } from './vscode-api/primitives';
+import { OwnedEvents } from './vscode-api/owned-events';
+import { NotebookRegistry } from './notebook-registry';
 import { DocumentRegistry } from './document-registry';
 import { EditorRegistry } from './editor-registry';
 import type { EditorState } from './editor-registry';
@@ -105,11 +107,13 @@ export class ExtensionRuntime {
   private readonly loaded = new Map<string, LoadedExtension>();
   private readonly apis = new Map<string, unknown>();
   private readonly commands: HostCommandRegistry;
+  private readonly events = new OwnedEvents();
   private readonly windows = new Map<string, HostWindowUi>();
   private readonly workspaces = new Map<string, ReturnType<typeof createWorkspaceApi>>();
   /** Shared: a document is the same object for every extension, exactly as
    *  it is the same file. */
   readonly documents: DocumentRegistry;
+  readonly notebooks: NotebookRegistry;
   private readonly diagnostics: HostDiagnostics;
   readonly providers: LanguageProviders;
   readonly editors: EditorRegistry;
@@ -130,6 +134,7 @@ export class ExtensionRuntime {
         { saved?: unknown } | null;
       return answer?.saved === true;
     });
+    this.notebooks = new NotebookRegistry(this.documents);
     this.diagnostics = new HostDiagnostics(
       uri => this.documents.openVersion(uri),
       (owner, data) => {
@@ -139,6 +144,13 @@ export class ExtensionRuntime {
     );
     this.providers = new LanguageProviders({
       documents: this.documents,
+      execute: (id, args) => this.commands.execute(id, args),
+      diagnostics: uri => this.diagnostics.forUri(uri),
+      apply: async (owner, payload) => {
+        if (!options.request || !this.loaded.get(owner)?.context) return false;
+        const result = await options.request('workspace.applyEdit', payload, owner) as { applied?: boolean } | null;
+        return result?.applied === true;
+      },
       send: async (owner, change) => {
         if (!options.request) throw new RpcError('HOST_UNAVAILABLE', 'Falta conexión con Forge.');
         return options.request('languages.register', change, owner);
@@ -182,7 +194,9 @@ export class ExtensionRuntime {
   setExtensions(descriptors: ExtensionHostDescriptor[]): void {
     for (const ui of this.windows.values()) void ui.dispose();
     this.windows.clear();
+    this.events.release();
     this.providers.release();
+    this.notebooks.release();
     for (const workspace of this.workspaces.values()) void workspace.dispose();
     this.workspaces.clear();
     this.uninstallHook?.();
@@ -515,9 +529,9 @@ export class ExtensionRuntime {
       get visibleTextEditors() {
         return editors.visibleTextEditors;
       },
-      onDidChangeActiveTextEditor: editors.onDidChangeActiveTextEditor,
-      onDidChangeTextEditorSelection: editors.onDidChangeTextEditorSelection,
-      onDidChangeVisibleTextEditors: editors.onDidChangeVisibleTextEditors,
+      onDidChangeActiveTextEditor: this.events.wrap(extensionId, editors.onDidChangeActiveTextEditor),
+      onDidChangeTextEditorSelection: this.events.wrap(extensionId, editors.onDidChangeTextEditorSelection),
+      onDidChangeVisibleTextEditors: this.events.wrap(extensionId, editors.onDidChangeVisibleTextEditors),
 
       showTextDocument: async (
         target: { fsPath?: string; uri?: { fsPath?: string } } | string,
@@ -556,7 +570,7 @@ export class ExtensionRuntime {
   }
 
   private workspaceApiFor(extensionId: string) {
-    const workspace = createWorkspaceApi(this.options, this.documents, extensionId);
+    const workspace = createWorkspaceApi(this.options, this.documents, extensionId, this.notebooks, this.events);
     this.workspaces.set(extensionId, workspace);
     return workspace.api;
   }
@@ -581,7 +595,9 @@ export class ExtensionRuntime {
   }
 
   private async disposeExtensionResources(owner: string): Promise<void> {
+    this.events.release(owner);
     this.providers.release(owner);
+    this.notebooks.release(owner);
     this.diagnostics.release(owner);
     await this.windows.get(owner)?.dispose();
     await this.workspaces.get(owner)?.dispose();

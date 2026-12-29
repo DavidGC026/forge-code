@@ -88,3 +88,26 @@ abierta. Una clave sin valor borra la preferencia de ese ámbito.
 El archivo `.forge/settings.json` se reemplaza por escritura atómica.
 Forge conserva los archivos dañados y rechaza enlaces en `.forge` y
 `settings.json`. No se admiten ajustes por lenguaje ni por varias raíces.
+
+## 5.2 — Acciones rápidas y CodeLens
+
+El host admite `registerCodeActionsProvider` y `registerCodeLensProvider`.
+Las acciones reciben el rango, el motivo, la clase solicitada y los
+diagnósticos de las extensiones que se solapan con el rango.
+`resolveCodeAction` puede completar la edición al elegir la acción.
+Se validan las versiones de los documentos abiertos, incluidos los de un
+segundo archivo, antes de enviar el cambio a `workspace.applyEdit`.
+
+Monaco recibe títulos y referencias numéricas, mientras el host conserva
+argumentos, callbacks y objetos de edición. Se comprueban ventana, archivo,
+versión, proveedor y extensión. Una edición, la retirada del proveedor o
+un cambio de generación invalida sus referencias. Cada respuesta contiene
+hasta 256 acciones o lentes. El host conserva como máximo 2048 referencias.
+`resolveCodeLens` se ejecuta antes de mostrar el resultado y
+`onDidChangeCodeLenses` actualiza los enlaces.
+
+El VSIX `language` mostró **Revisiones 0** sobre una línea con `FIXME`.
+Un clic incrementó el contador. La acción **Marcar como revisado**
+cambió el texto por `HECHO` y ocultó la lente. Deshacer la restauró.
+El [VSIX de ESLint](./extensions-public-corpus.md) también publicó
+diagnósticos y aplicó correcciones con su propio servidor.

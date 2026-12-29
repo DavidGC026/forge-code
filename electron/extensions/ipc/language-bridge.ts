@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain, type WebContents } from 'electron';
 import { LanguageService } from '../application/language-service';
 import type { ExtensionHost } from '../application/ports/extension-host';
-import type { ProviderOutput, ProviderQuery } from '../domain/providers';
+import type { ActionQuery, ProviderOutput, ProviderQuery } from '../domain/providers';
 import { publishSnapshot } from './snapshot';
 
 export class LanguageBridge {
@@ -17,6 +17,7 @@ export class LanguageBridge {
       request: (owner, query) => host.request('languages.provide', query, {
         extensionId: owner, timeoutMs: 10_000,
       }) as Promise<ProviderOutput | null>,
+      invoke: (owner, id, handle) => host.request('languages.invoke', { id, handle }, { extensionId: owner }),
       cancel: (owner, requestId) => {
         void host.request('languages.cancel', { requestId }, { extensionId: owner }).catch(() => undefined);
       },
@@ -38,6 +39,10 @@ export class LanguageBridge {
         sender.on('render-process-gone', () => this.service.close(id));
       }
       return this.service.provide(sender.id, query);
+    });
+    ipcMain.handle('ext:providers:invoke', ({ sender, senderFrame }, query: ActionQuery) => {
+      if (senderFrame !== sender.mainFrame || !BrowserWindow.fromWebContents(sender)) return false;
+      return this.service.invoke(sender.id, query);
     });
     ipcMain.on('ext:providers:cancel', (event, id: number) => {
       if (Number.isSafeInteger(id)) this.service.cancel(event.sender.id, id);

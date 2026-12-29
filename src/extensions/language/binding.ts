@@ -25,6 +25,7 @@ export class ProviderBinding {
   readonly selector: Monaco.languages.LanguageSelector;
   private pending = new Map<number, () => void>();
   private active = true;
+  private commands = new Map<number, () => Promise<boolean>>();
   constructor(
     readonly monaco: MonacoApi,
     readonly entry: RegisteredProvider,
@@ -64,6 +65,15 @@ export class ProviderBinding {
       const result = await this.api.provide({ key: this.entry.key, uri, version, requestId, input });
       if (!this.pending.has(requestId) || model.isDisposed() || model.getVersionId() !== localVersion ||
           token.isCancellationRequested || result?.kind !== kind) return null;
+      if (result.kind === 'actions' || result.kind === 'lenses') {
+        for (const { handle } of result.value) {
+          if (this.commands.size >= 1024) this.commands.delete(this.commands.keys().next().value!);
+          this.commands.set(handle, async () => {
+            if (!this.active || model.isDisposed() || model.getVersionId() !== localVersion) return false;
+            return this.api.invoke({ key: this.entry.key, uri, version, handle });
+          });
+        }
+      }
       return result.value as ProviderOutputs[K];
     } catch { return null; }
     finally {
@@ -72,8 +82,14 @@ export class ProviderBinding {
     }
   }
 
+  async invoke(handle: number) {
+    try { return await this.commands.get(handle)?.() === true; }
+    catch { return false; }
+  }
+
   dispose() {
     this.active = false;
+    this.commands.clear();
     for (const cancel of this.pending.values()) cancel();
   }
 }

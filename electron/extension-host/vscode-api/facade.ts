@@ -27,6 +27,9 @@ import { TextEdit, WorkspaceEdit } from './workspace-edit';
 import { FileSystemError } from './workspace-fs';
 import { RelativePattern } from './workspace-files';
 import * as LanguageTypes from './language-types';
+import * as NotebookTypes from './notebook-types';
+import * as Symbols from './symbol-types';
+import * as Actions from './action-types';
 import { Diagnostic, DiagnosticRelatedInformation, Location } from './diagnostics';
 import { VSCODE_ENUMS } from './enums';
 import { createUnsupportedNamespace } from './unsupported';
@@ -92,6 +95,9 @@ export function createVscodeApi(options: VscodeFacadeOptions): Record<string, un
     CancellationError,
     ...VSCODE_ENUMS,
     ...LanguageTypes,
+    ...Symbols,
+    ...NotebookTypes,
+    ...Actions,
   };
 
   for (const namespace of VSCODE_NAMESPACES) {

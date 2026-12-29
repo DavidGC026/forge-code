@@ -59,6 +59,8 @@ const index = (value: number) => Number.isInteger(value) && value >= 0 ? value :
 export function serializeProviderOutput(kind: ProviderKind, data: unknown): ProviderOutput | null {
   if (data == null) return null;
   switch (kind) {
+    case 'actions':
+    case 'lenses': return null; // Stored in HostActions with command arguments kept in the host.
     case 'format':
     case 'rangeFormat':
     case 'typeFormat': {

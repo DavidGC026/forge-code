@@ -1,4 +1,6 @@
 import type { ExtensionRuntimeOptions } from '../extension-runtime';
+import type { OwnedEvents } from './owned-events';
+import type { NotebookRegistry } from '../notebook-registry';
 import type { DocumentRegistry } from '../document-registry';
 import { asExtension } from '../owner';
 import { RpcError } from '../../extensions/domain/rpc-protocol';
@@ -10,7 +12,8 @@ import { HostWorkspaceFiles } from './workspace-files';
 import { WorkspaceEdit } from './workspace-edit';
 import { HostConfiguration } from './configuration';
 
-export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: DocumentRegistry, extensionId: string) {
+export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: DocumentRegistry, extensionId: string,
+  notebooks: NotebookRegistry, events: OwnedEvents) {
   const files = new HostWorkspaceFiles({
     request: (operation, payload) => {
       if (!options.request) return Promise.reject(new RpcError('HOST_UNAVAILABLE', 'El host no tiene conexión con Forge.'));
@@ -28,6 +31,8 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
     : undefined;
 
   const api = {
+    ...notebooks.api(extensionId),
+    get notebookDocuments() { return notebooks.all; },
     getConfiguration: settings.getConfiguration,
     onDidChangeConfiguration: settings.onDidChangeConfiguration,
     isTrusted: options.trusted === true,
@@ -44,10 +49,10 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
     get textDocuments() {
       return registry.textDocuments;
     },
-    onDidOpenTextDocument: registry.onDidOpenTextDocument,
-    onDidChangeTextDocument: registry.onDidChangeTextDocument,
-    onDidSaveTextDocument: registry.onDidSaveTextDocument,
-    onDidCloseTextDocument: registry.onDidCloseTextDocument,
+    onDidOpenTextDocument: events.wrap(extensionId, registry.onDidOpenTextDocument),
+    onDidChangeTextDocument: events.wrap(extensionId, registry.onDidChangeTextDocument),
+    onDidSaveTextDocument: events.wrap(extensionId, registry.onDidSaveTextDocument),
+    onDidCloseTextDocument: events.wrap(extensionId, registry.onDidCloseTextDocument),
     saveAll: async (includeUntitled = false) => {
       for (const document of registry.textDocuments) {
         if (!document.isDirty || (document.isUntitled && !includeUntitled)) continue;
