@@ -40,7 +40,7 @@ El motor declarativo cerró en el Milestone 2.
 | Enlaces de extensión | `partial` | `onUri`, `window.registerUriHandler` y `env.asExternalUri/openExternal` para Forge y HTTPS con autorización. Sin túneles |
 | Control de versiones | `partial` | `scm.createSourceControl`, mensajes, grupos y menús por proveedor. Comparación de dos archivos autorizados con `quickDiffProvider`. Las acciones de estado se muestran en el panel Git |
 | Iconos de acciones | `partial` | `icons` y `productIconThemes` con fuentes locales, alias, selector y retirada. Árboles, menús y barra de estado |
-| Icon themes | `declarative` | Aplicados al Explorer (0.5) con persistencia; `rootFolder` / `rootFolderExpanded` aún no |
+| Iconos de archivos | `declarative` | Explorador, raíz de la carpeta y pestañas. Imágenes y fuentes locales, asociaciones por ruta, variantes claras y alto contraste |
 | Recursos declarativos | `partial` | Readers aislados, path traversal y symlinks bloqueados en extract; falta validación de corpus público |
 | Analyzer | `partial` | Nivel `none` / `partial` / `full` + blockers tipados por carga real; sin evidencia runtime |
 | Grammars | `declarative` | TextMate real (vscode-textmate + oniguruma WASM) con estado multi-línea e inyecciones |

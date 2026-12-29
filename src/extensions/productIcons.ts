@@ -15,7 +15,7 @@ export function productTheme(extensions: Source[], active: string | null): Produ
 }
 
 let counter = 1;
-async function loadFace(data: string): Promise<Font | null> {
+export async function loadFace(data: string): Promise<Font | null> {
   if (!/^data:font\/(?:woff2?|ttf|otf);base64,/.test(data) || data.length > 3 * 1024 * 1024) return null;
   try {
     const source = Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), ch => ch.charCodeAt(0));

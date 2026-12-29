@@ -392,21 +392,7 @@ export interface ExtensionLanguageContribution {
   configuration: ExtensionLanguageConfiguration | null;
 }
 
-export interface ExtensionIconTheme {
-  id: string;
-  label: string;
-  definitions: Record<string, string>;
-  file: string | null;
-  folder: string | null;
-  folderExpanded: string | null;
-  rootFolder: string | null;
-  rootFolderExpanded: string | null;
-  fileExtensions: Record<string, string>;
-  fileNames: Record<string, string>;
-  folderNames: Record<string, string>;
-  folderNamesExpanded: Record<string, string>;
-  languageIds: Record<string, string>;
-}
+export type ExtensionIconTheme = import('../electron/extensions/domain/file-icons').FileIconTheme;
 
 /** Mirror of the main-process compatibility report (extension-dto.ts). */
 export type ExtensionCompatibilityLevel = 'full' | 'partial' | 'none';

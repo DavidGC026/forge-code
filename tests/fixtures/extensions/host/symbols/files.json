@@ -1,0 +1,15 @@
+{
+  "fonts": [{ "id": "symbols", "src": [{ "path": "./rombo.woff", "format": "woff" }] }],
+  "iconDefinitions": {
+    "_source": { "fontCharacter": "\\e001", "fontColor": "#C5A572" },
+    "_light": { "fontCharacter": "\\e002", "fontColor": "#793346" },
+    "_project": { "iconPath": "./project.svg" },
+    "_missing": { "iconPath": "./absent.png" }
+  },
+  "file": "_source",
+  "fileExtensions": { "txt": "_missing" },
+  "folder": "_source",
+  "folderExpanded": "_light",
+  "rootFolderExpanded": "_project",
+  "light": { "file": "_light" }
+}

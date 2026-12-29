@@ -3,7 +3,7 @@ import { useStore } from '../../store';
 import { OutlineSection } from './OutlineSection';
 import { isHtmlFile, type GitChange, type Tab, type TreeNode } from '../../types';
 import { gitStatusLabel } from '../../utils/gitHelpers';
-import { fileIconUrl, findIconTheme, folderIconUrl } from '../../extensions/iconTheme';
+import { ResourceIcon, useFileIcons } from '../Extensions/ResourceIcon';
 import { buildMenuItems, explorerResourceContext, filterMenuItems, type ResolvedMenuItem } from '../../extensions/menus';
 import { contextKeys } from '../../extensions/contextKeys';
 import { extensionCommandService } from '../../extensions/registry';
@@ -256,21 +256,9 @@ function TreeItem({
   const createNewDirectory = useStore((s) => s.createNewDirectory);
   const renameItem = useStore((s) => s.renameItem);
 
-  const installedExtensions = useStore((s) => s.installedExtensions);
-  const activeIconTheme = useStore((s) => s.activeIconTheme);
-
+  const { theme } = useFileIcons();
   const isExpanded = expandedFolders.has(node.id);
   const isDirectory = node.type === 'directory';
-
-  // Active extension icon theme, when one is selected. `null` falls back to
-  // the built-in lucide icons below.
-  const themedIconUrl = useMemo(() => {
-    const theme = findIconTheme(installedExtensions, activeIconTheme);
-    if (!theme) return null;
-    return isDirectory
-      ? folderIconUrl(theme, node.name, isExpanded)
-      : fileIconUrl(theme, node.name);
-  }, [installedExtensions, activeIconTheme, isDirectory, node.name, isExpanded]);
   const isActiveFile = activeTabId === node.path;
   const isActiveFolder = isDirectory && activeFolderPaths.has(node.path);
   const isSelected = selectedPath === node.path;
@@ -318,35 +306,21 @@ function TreeItem({
             backgroundColor: isSelected ? 'rgba(229, 46, 61, 0.1)' : 'transparent',
           }}
         >
-          {isDirectory ? (
-            <span className="mr-0.5 flex-shrink-0">
-              {isExpanded ? (
-                <ChevronDown size={14} style={{ color: textColor }} />
-              ) : (
-                <ChevronRight size={14} style={{ color: textColor }} />
-              )}
+          {!theme?.hidesExplorerArrows && (
+            <span className="mr-0.5 w-[14px] flex-shrink-0">
+              {isDirectory && (isExpanded
+                ? <ChevronDown size={14} style={{ color: textColor }} />
+                : <ChevronRight size={14} style={{ color: textColor }} />)}
             </span>
-          ) : (
-            <span className="w-[14px] mr-0.5 flex-shrink-0" />
           )}
 
           <span className="mr-1.5 flex-shrink-0 inline-flex items-center">
-            {themedIconUrl ? (
-              <img
-                src={themedIconUrl}
-                alt=""
-                className="w-[15px] h-[15px] object-contain"
-                draggable={false}
-              />
-            ) : isDirectory ? (
-              isExpanded ? (
-                <FolderOpen size={15} style={{ color: textColor }} />
-              ) : (
-                <Folder size={15} style={{ color: textColor }} />
-              )
-            ) : (
-              <File size={14} style={{ color: textColor }} />
-            )}
+            <ResourceIcon name={node.name} parent={node.path.split(/[\\/]/).slice(-2, -1)[0]}
+              directory={isDirectory} expanded={isExpanded} fallback={
+                isDirectory
+                  ? isExpanded ? <FolderOpen size={15} style={{ color: textColor }} /> : <Folder size={15} style={{ color: textColor }} />
+                  : <File size={14} style={{ color: textColor }} />
+              } />
           </span>
 
           <span className="truncate text-[13px]" style={{ color: textColor }}>
@@ -908,6 +882,7 @@ export default function ExplorerPanel() {
           }}
           className="flex items-center gap-1 text-forge-accent text-[13px] font-semibold uppercase tracking-wide truncate"
         >
+          <ResourceIcon name={folderDisplayName} root expanded />
           <span className="truncate">{folderDisplayName}</span>
           <ChevronDown size={14} className="flex-shrink-0" />
         </button>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Blocks, ChevronRight, Command, FileCode2, GitBranch, Globe, Pin, Save, TerminalSquare, X } from 'lucide-react';
 import { useStore } from '../../store';
+import { ResourceIcon } from '../Extensions/ResourceIcon';
 import { EditorActions } from '../Extensions/ActionsMenu';
 import type { Tab } from '../../types';
 
@@ -227,6 +228,8 @@ export function TabBar() {
             {tab.isUnsaved && !tab.gitDiff && (
               <div className="w-[7px] h-[7px] rounded-full bg-forge-text/70 flex-shrink-0" />
             )}
+            {!tab.extension && !tab.gitDiff && <ResourceIcon name={tab.name} language={tab.language}
+              parent={tab.path.split(/[\\/]/).slice(-2, -1)[0]} />}
             {tab.gitDiff && (
               <GitBranch size={12} className="text-forge-accent flex-shrink-0" />
             )}

@@ -265,3 +265,20 @@ se autorizó la segunda cuenta y se retiró el permiso. La creación y el cierre
 de una tercera cuenta generaron los eventos esperados. Al retirar la confianza
 durante la solicitud se cerró el diálogo. Al recuperar la confianza fue
 necesario autorizar de nuevo.
+
+## 6.10 — Iconos del Explorador y las pestañas
+
+Las imágenes locales y los glifos de fuentes se aplican a la raíz,
+carpetas y archivos del Explorador y a las pestañas de documentos.
+Se admiten asociaciones por nombre, carpeta contenedora, sufijo compuesto
+y lenguaje, además de las variantes `light`, `highContrast` y
+`hidesExplorerArrows`. Al cambiar de selección se retiran las fuentes
+anteriores. La lectura limita a 32 KiB cada imagen y a 12 MiB sus datos
+codificados por extensión. Los archivos ausentes, externos o que salen
+del paquete se omiten sin descartar el resto del tema.
+
+En Linux se instaló `symbols` junto a `marks`. **Rombo de archivos**
+mostró la raíz SVG y el icono alternativo en la pestaña de `tareas.txt`
+aunque faltaba la imagen asignada a `txt`. Pasar de **Forge Dark**
+a **Papel de prueba** cambió tanto el glifo como su color. Al desactivar
+el paquete se recuperaron los iconos integrados y se liberó la fuente.

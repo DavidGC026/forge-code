@@ -5,6 +5,7 @@
   "engines": { "vscode": "^1.85.0" },
   "version": "1.0.0",
   "contributes": {
+    "iconThemes": [{ "id": "forge.files", "label": "Rombo de archivos", "path": "./files.json" }],
     "productIconThemes": [{ "id": "forge.rombo", "label": "Rombo lineal", "path": "./symbols.json" }],
     "icons": {
       "prueba-aprobada": { "description": "OK", "default": "check" },

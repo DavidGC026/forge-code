@@ -16,21 +16,7 @@ export interface ExtensionSnippetsPayload {
   >;
 }
 
-export interface ExtensionIconThemePayload {
-  id: string;
-  label: string;
-  definitions: Record<string, string>;
-  file: string | null;
-  folder: string | null;
-  folderExpanded: string | null;
-  rootFolder: string | null;
-  rootFolderExpanded: string | null;
-  fileExtensions: Record<string, string>;
-  fileNames: Record<string, string>;
-  folderNames: Record<string, string>;
-  folderNamesExpanded: Record<string, string>;
-  languageIds: Record<string, string>;
-}
+export type ExtensionIconThemePayload = import('./file-icons').FileIconTheme;
 
 export interface ExtensionLanguageConfigPayload {
   comments?: {

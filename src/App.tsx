@@ -2,6 +2,7 @@ import DocumentDialogs from './components/Editor/DocumentDialogs';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './store';
 import TitleBar from './components/TitleBar';
+import { fileIcons } from './extensions/iconTheme';
 import { productIcons } from './extensions/productIcons';
 import { editorMarks } from './extensions/editorMarks';
 import { watchTrees } from './extensions/treeCatalog';
@@ -330,6 +331,8 @@ export default function App() {
     semanticPalette(activeExtensions, colorTheme),
   ), [activeExtensions, colorTheme]);
 
+  const fileTheme = useStore(state => state.activeIconTheme);
+  useEffect(() => { void fileIcons.apply(activeExtensions, fileTheme, colorTheme); }, [activeExtensions, fileTheme, colorTheme]);
   const productTheme = useStore(state => state.activeProductIconTheme);
   useEffect(() => { void productIcons.apply(activeExtensions, productTheme); }, [activeExtensions, productTheme]);
   const defaultFormatter = useStore(state => state.defaultFormatter);
