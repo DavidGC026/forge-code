@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, ChevronsDownUp, RefreshCw } from 'lucide-rea
 import type { TreeViewInfo } from '../../../electron/extensions/domain/trees';
 import { treeRequest } from '../../extensions/treeCatalog';
 import { TreeRows } from '../../extensions/treeRows';
+import { ToolbarActions, useMenuEntries, matchingMenu } from './ActionsMenu';
 import { TreeList } from './TreeList';
 
 function TreeSection({ view }: { view: TreeViewInfo }) {
@@ -11,6 +12,8 @@ function TreeSection({ view }: { view: TreeViewInfo }) {
   const [model, setModel] = useState<TreeRows>();
   const choices = useRef(new Map<string, boolean>());
   const lastFocus = useRef<string>();
+  const actions = useMenuEntries('view/title');
+  const menu = matchingMenu(actions, { view: view.id, viewContainer: view.container });
   const title = view.title || view.name;
   const Chevron = opened ? ChevronDown : ChevronRight;
 
@@ -39,17 +42,18 @@ function TreeSection({ view }: { view: TreeViewInfo }) {
   }, [opened, view.ready, view.key, view.revision, view.multi]);
 
   return (
-    <section className="border-t border-forge-border/60 text-[12px] text-forge-text">
-      <div className="flex items-center gap-1 px-2 min-h-[30px] select-none">
-        <button aria-expanded={opened} title={title + ' · ' + view.owner}
+    <section className="[container-type:inline-size] border-t border-forge-border/60 text-[12px] text-forge-text">
+      <div className="flex items-center gap-0.5 px-1.5 min-h-[30px] select-none">
+        <button aria-expanded={opened} title={[title, view.description, view.owner].filter(Boolean).join(' · ')}
           className="group flex flex-1 min-w-0 items-center gap-1.5 py-1 text-left text-forge-text-dim hover:text-forge-text-strong"
           onClick={() => setOpened(value => !value)}>
           <Chevron size={14} className="shrink-0" />
           <span className="truncate text-[11px] uppercase tracking-wide font-semibold">{title}</span>
-          {view.description && <span className="truncate text-[11px] font-normal">{view.description}</span>}
-          {view.badge && <span className="text-[10px] tabular-nums text-forge-gold bg-forge-gold/10 rounded-full px-1.5"
+          {view.description && <span className={'truncate text-[11px] font-normal ' + (menu.length && opened ? 'tree-view-subtitle' : '')}>{view.description}</span>}
+          {view.badge && <span className="shrink-0 text-[10px] tabular-nums text-forge-gold bg-forge-gold/10 rounded-full px-1.5"
             title={view.badge.tooltip}>{view.badge.value}</span>}
         </button>
+        {opened && <ToolbarActions label={'Acciones de ' + title} items={menu} />}
         {opened && view.ready && <>
           {view.collapseAll && <button title="Contraer todo" aria-label="Contraer todo"
             onClick={() => model?.collapseAll()} className="p-1 rounded text-forge-text-dim hover:bg-white/10">
@@ -61,7 +65,7 @@ function TreeSection({ view }: { view: TreeViewInfo }) {
       </div>
       {opened && <div className="pb-1">
         {view.message && <div className="px-4 pb-2 whitespace-pre-wrap break-words text-forge-text-dim">{view.message}</div>}
-        {view.ready && model ? <TreeList model={model} title={title} id={view.key} multi={view.multi} />
+        {view.ready && model ? <TreeList view={view} model={model} title={title} id={view.key} multi={view.multi} />
           : <p className="px-4 py-1 text-forge-text-dim" role="status">
             {unavailable ? 'La extensión no registró la vista.' : 'Activando extensión…'}
           </p>}

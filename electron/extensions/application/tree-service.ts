@@ -10,10 +10,10 @@ type Ports = {
   changed(): void;
   send(owner: string, request: HostTreeRequest): Promise<unknown>;
 };
-type TreeSource = { id: string; views?: ViewManifest[]; viewsContainers?: ViewContainer[] };
+type TreeSource = { menus?: { command: string; menu: string }[]; id: string; views?: ViewManifest[]; viewsContainers?: ViewContainer[] };
 type Audience = { handles: Map<number, TreeNode>; pending: number };
 type View = {
-  info: TreeViewInfo; options: TreeOptions; provider: number; revision: number;
+  commands: Set<string>; info: TreeViewInfo; options: TreeOptions; provider: number; revision: number;
   windows: Map<number, Audience>;
 };
 
@@ -30,13 +30,14 @@ export class TreeService {
     this.views.clear();
     this.byId.clear();
     for (const source of sources) {
+      const commands = new Set(source.menus?.filter(item => item.menu === 'view/item/context').map(item => item.command));
       const containers = new Map(source.viewsContainers?.map(item => [item.id, item.title]));
       for (const entry of source.views ?? []) {
         if (entry.type !== 'tree' || this.byId.has(entry.id) || this.views.size >= 512) continue;
         const key = this.next++;
         const info = { ...entry, owner: source.id, containerName: containers.get(entry.container),
           key, ready: false, revision: 0 };
-        const view = { info, options: {}, provider: 0, revision: 0, windows: new Map() };
+        const view = { info, commands, options: {}, provider: 0, revision: 0, windows: new Map() };
         this.views.set(key, view);
         this.byId.set(entry.id, view);
       }
@@ -120,6 +121,7 @@ export class TreeService {
     }
     if (!audience || !view.info.ready || query.revision !== view.info.revision || audience.pending >= 32) return null;
     const { handles } = audience;
+    if (query.action === 'menu' && !view.commands.has(query.command)) return null;
     const action = validatedAction(query, handles, !!view.options.multi);
     if (!action) return null;
     const revision = view.info.revision;
@@ -151,6 +153,9 @@ function validatedAction(query: TreeRequest, nodes: Map<number, TreeNode>, multi
     case 'expand':
       return nodes.get(query.handle)?.state && typeof query.expanded === 'boolean'
         ? { action: 'expand', handle: query.handle, expanded: query.expanded } : null;
+    case 'menu':
+      return nodes.has(query.handle) && typeof query.command === 'string' && query.command.length <= 256
+        ? { action: 'menu', handle: query.handle, command: query.command } : null;
     case 'run':
       return nodes.get(query.handle)?.command ? { action: 'run', handle: query.handle } : null;
     case 'check':

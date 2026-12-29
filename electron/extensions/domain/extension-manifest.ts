@@ -50,6 +50,7 @@ export interface ExtensionSettingManifest {
 /** One command declared under `contributes.commands`. Declarative metadata
  *  only: whether the command has a handler is decided at runtime. */
 export interface ExtensionCommandManifest {
+  icon?: string;
   command: string;
   title: string;
   category: string | null;

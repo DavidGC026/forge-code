@@ -975,7 +975,7 @@ export default function ExplorerPanel() {
             // Handlers arrive with the Extension Host; without one this is
             // a well-reported no-op. The resource path travels as the
             // argument, matching VS Code's contract for explorer commands.
-            extensionCommandService.execute(item.command, ctxMenu.node.path);
+            extensionCommandService.execute(item.command, { $forgeResource: ctxMenu.node.path });
           }}
           onClose={() => setCtxMenu(null)}
           onRename={handleCtxRename}

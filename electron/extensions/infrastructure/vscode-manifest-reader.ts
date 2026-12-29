@@ -174,6 +174,8 @@ function normalizeCommands(contributes: UnknownRecord): ExtensionCommandManifest
       command,
       title: commandText(entry.title) ?? command,
       category: commandText(entry.category),
+      ...(typeof entry.icon === 'string' && /^\$\([a-z0-9-]{1,96}\)$/.test(entry.icon)
+        && { icon: entry.icon.slice(2, -1) }),
       enablement: typeof entry.enablement === 'string' && entry.enablement.trim()
         ? entry.enablement
         : null,

@@ -148,6 +148,7 @@ export class ExtensionRuntime {
     this.trees = new HostTrees({
       send: async (owner, change) => options.request?.('window.tree', change, owner),
       execute: (command, args) => this.commands.execute(command, args),
+      owns: (owner, command) => this.commands.ownedBy(owner).includes(command),
       warn: (owner, text) => options.log('warn', text, owner),
     });
     this.providers = new LanguageProviders({

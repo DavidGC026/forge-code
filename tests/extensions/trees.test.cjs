@@ -14,6 +14,7 @@ const { TREE_LIMITS, readBranch } = require('../../dist-electron/extensions/doma
 const manifest = new VscodeManifestReader().read(JSON.stringify({
   publisher: 'sample', name: 'forest', version: '1.0.0', main: './extension.js',
   contributes: {
+    menus: { 'view/item/context': [{ command: 'inspect' }, { command: 'other' }] },
     viewsContainers: { activitybar: [{ id: 'forest', title: 'Bosque', icon: 'file:///etc/ignored' }] },
     views: { forest: [
       { id: 'forest.nodes', name: 'Ramas', when: 'workspaceOpen' },
@@ -51,6 +52,7 @@ function setup(t, provider, options) {
   const trees = new HostTrees({
     send: async (who, change) => service.update(who, change),
     execute: async (command, args) => { runs.push([command, args]); },
+    owns: (who, command) => who === owner && command === 'inspect',
     warn: assert.fail,
   });
   service.begin([manifest]);
@@ -104,6 +106,11 @@ test('lazy tree branches preserve element identity, commands and visibility acro
   assert.equal(await app.request(run, 3), null);
   assert.ok(await app.request(run));
   assert.equal(app.runs[0][1][0], file);
+  assert.equal(await app.request({ action: 'menu', handle: leaf.handle, command: 'fake' }), null);
+  assert.equal(await app.request({ action: 'menu', handle: leaf.handle, command: 'other' }), false);
+  assert.equal(await app.request({ action: 'menu', handle: leaf.handle, command: 'inspect' }), true);
+  assert.equal(app.runs[1][1][0], file);
+  assert.equal(app.runs[1][1][1][0], file);
   app.service.close(2);
   assert.equal(await app.request(run), null);
   assert.equal(app.view.visible, true);

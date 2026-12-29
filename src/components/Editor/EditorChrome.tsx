@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Blocks, ChevronRight, Command, FileCode2, GitBranch, Globe, Pin, Save, TerminalSquare, X } from 'lucide-react';
 import { useStore } from '../../store';
+import { EditorActions } from '../Extensions/ActionsMenu';
 import type { Tab } from '../../types';
 
 export function EditorToolbar() {
@@ -52,6 +53,7 @@ export function EditorToolbar() {
             </>
           )}
         </span>
+        <EditorActions resource={activeTab.path} />
         <button className="forge-toolbar-button" title="Guardar" aria-label="Guardar" onClick={() => void saveFile(activeTab.id)}>
           <Save size={14} />
         </button>

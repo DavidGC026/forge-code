@@ -17,7 +17,7 @@ export interface MenuContributionSource {
   id: string;
   enabled: boolean;
   displayName: string;
-  commands: { command: string; title: string; category: string | null }[];
+  commands: { command: string; title: string; category: string | null; enablement?: string | null; icon?: string }[];
   menus: { menu: string; command: string; when: string | null; group: string | null }[];
 }
 
@@ -28,6 +28,8 @@ export interface ResolvedMenuItem {
   title: string;
   /** Extension that contributed the item. */
   ownerId: string;
+  icon?: string;
+  enablement?: string;
   when: string | null;
   group: string | null;
 }
@@ -63,9 +65,11 @@ export function buildMenuItems(
 ): ResolvedMenuItem[] {
   const enabled = extensions.filter((ext) => ext.enabled !== false);
   const titles = new Map<string, string>();
+  const definitions = new Map<string, MenuContributionSource['commands'][number]>();
   for (const ext of enabled) {
     for (const cmd of ext.commands ?? []) {
       if (titles.has(cmd.command)) continue; // first declaration wins
+      definitions.set(cmd.command, cmd);
       titles.set(cmd.command, cmd.category ? `${cmd.category}: ${cmd.title}` : cmd.title);
     }
   }
@@ -77,6 +81,8 @@ export function buildMenuItems(
         command: item.command,
         title: titles.get(item.command) ?? item.command,
         ownerId: ext.id,
+        ...(definitions.get(item.command)?.icon && { icon: definitions.get(item.command)?.icon }),
+        ...(definitions.get(item.command)?.enablement && { enablement: definitions.get(item.command)?.enablement ?? undefined }),
         when: item.when,
         group: item.group,
       })),
@@ -90,7 +96,7 @@ export function filterMenuItems(
   items: ResolvedMenuItem[],
   match: (expression: string | null) => boolean,
 ): ResolvedMenuItem[] {
-  return items.filter((item) => match(item.when));
+  return items.filter((item) => match(item.when) && (!item.enablement || match(item.enablement)));
 }
 
 /** The `resource*` keys VS Code exposes for a file path. A leading dot is

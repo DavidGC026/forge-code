@@ -70,6 +70,7 @@ export interface ExtensionSettingPayload {
 
 /** One command contributed via `contributes.commands`. */
 export interface ExtensionCommandPayload {
+  icon?: string;
   command: string;
   title: string;
   category: string | null;

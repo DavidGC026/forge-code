@@ -285,7 +285,8 @@ La [barra de estado](./extensions-phase6-progress.md) admite indicadores
 generales y por lenguaje, mensajes temporales y comandos. Se probó con
 [Prettier de Open VSX](./extensions-public-corpus.md). La barra lateral
 muestra árboles de extensiones, con activación al desplegar la vista,
-carga por ramas, comandos, selección, casillas e iconos locales.
+carga por ramas, comandos, selección, casillas e iconos locales. Las acciones
+de encabezado y de fila admiten condiciones y `setContext`.
 
 Trabajo:
 

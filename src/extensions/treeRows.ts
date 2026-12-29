@@ -157,6 +157,12 @@ export class TreeRows {
     }
   }
 
+  async menu(row: Row, command: string) {
+    if (!this.state.selected.includes(row.handle)) this.select(row);
+    const ok = await this.request(this.view, { action: 'menu', handle: row.handle, command });
+    if (!ok) this.publish({ commandError: 'No se pudo ejecutar el comando de la fila.' });
+  }
+
   async run(row: Row, more = false) {
     this.select(row, more);
     if (more && this.view.multi) return;

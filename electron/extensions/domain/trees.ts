@@ -26,6 +26,7 @@ export type TreeAction =
   | { action: 'expand'; handle: number; expanded: boolean }
   | { action: 'select'; selection: number[] }
   | { action: 'check'; handle: number; checked: boolean }
+  | { action: 'menu'; handle: number; command: string }
   | { action: 'run'; handle: number }
   | { action: 'refresh' };
 export type HostTreeRequest = Ref & TreeAction;

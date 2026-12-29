@@ -13,6 +13,7 @@
  * `attachParentPort`, so the protocol behaviour is testable in-process
  * against the real broker.
  */
+import { reviveCommandArguments } from './vscode-api/resource-uri';
 import type { HostTreeRequest } from '../extensions/domain/trees';
 import type { HostProviderQuery } from '../extensions/domain/providers';
 import { AsyncLocalStorage } from 'async_hooks';
@@ -456,7 +457,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
           if (typeof command !== 'string' || !command) {
             throw new RpcError('INVALID_PAYLOAD', '"commands.execute" requiere { command: string }.');
           }
-          const args = Array.isArray(payload?.args) ? payload.args : [];
+          const args = reviveCommandArguments(payload?.args);
           const result = await parent.run(message.id, () => requireRuntime().executeCommand(command, args));
           // Only serializable results cross the wire; anything else is
           // dropped with a note rather than crashing the message pump on

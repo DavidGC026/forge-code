@@ -175,3 +175,39 @@ test('overlay extras do not leak into the shared context state', () => {
     'the stored value is untouched afterwards',
   );
 });
+
+test('title and row menus use icon ids, enablement and the current view context', () => {
+  const manifest = readManifest({
+    commands: [
+      { command: 'inspect', title: 'Inspeccionar', icon: '$(info)', enablement: 'checks.inspect' },
+      { command: 'show', title: 'Mostrar', icon: 'https://invalid.test/icon' },
+    ],
+    menus: {
+      'view/item/context': [{ command: 'inspect', when: 'view == checks && viewItem == step', group: 'inline' }],
+      'editor/title': [{ command: 'show', when: 'resourceExtname == .js' }],
+    },
+  });
+  const entry = decodeInstalledExtensionRecord(manifest.id, { ...manifest, dir: '/tmp/sample' });
+  const menu = buildMenuItems([entry], 'view/item/context');
+  const context = new ContextKeyService(assert.fail);
+  const visible = (view, viewItem) => filterMenuItems(menu, expr => context.match(expr, { view, viewItem }));
+  assert.equal(menu[0].icon, 'info');
+  assert.equal(buildMenuItems([entry], 'editor/title')[0].icon, undefined);
+  assert.deepEqual(visible('checks', 'step'), []);
+  context.replaceExtensions([['checks.inspect', true]]);
+  assert.deepEqual(visible('checks', 'step'), menu);
+  assert.deepEqual(visible('checks', 'folder'), []);
+  assert.deepEqual(visible('other', 'step'), []);
+});
+
+test('menu resource arguments arrive as URI objects without transforming normal extensions data', () => {
+  const { reviveCommandArguments } = require('../../dist-electron/extension-host/vscode-api/resource-uri.js');
+  const { Uri } = require('../../dist-electron/extension-host/vscode-api/primitives.js');
+  const resource = '/work/space #1.ts';
+  const other = { $forgeResource: resource, extra: true };
+  const [file, raw, item] = reviveCommandArguments([{ $forgeResource: resource }, resource, other]);
+  assert.equal(file instanceof Uri, true);
+  assert.equal(file.fsPath, resource);
+  assert.equal(raw, resource);
+  assert.equal(item, other);
+});

@@ -100,6 +100,7 @@ function commands(value: unknown): ExtensionCommandManifest[] {
       command: item.command,
       title: typeof item.title === 'string' && item.title ? item.title : item.command,
       category: typeof item.category === 'string' ? item.category : null,
+      ...(typeof item.icon === 'string' && /^[a-z0-9-]{1,96}$/.test(item.icon) && { icon: item.icon }),
       enablement: typeof item.enablement === 'string' ? item.enablement : null,
     }] : []
   ));

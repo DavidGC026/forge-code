@@ -1,10 +1,13 @@
-import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, File, Folder, Loader2 } from 'lucide-react';
 import { ProductIcon } from './ProductIcon';
+import type { TreeViewInfo } from '../../../electron/extensions/domain/trees';
+import { groupRank } from '../../extensions/menus';
+import { ActionsMenu, useMenuEntries, matchingMenu } from './ActionsMenu';
 import type { Row, TreeRows } from '../../extensions/treeRows';
 
 interface Props {
-  model: TreeRows;
+  model: TreeRows; view: TreeViewInfo;
   title: string;
   id: number;
   multi?: boolean;
@@ -48,7 +51,17 @@ function ItemIcon({ row }: { row: Row }) {
   return <Icon size={14} className="shrink-0 text-forge-text-dim" aria-hidden />;
 }
 
-export function TreeList({ model, title, id, multi }: Props) {
+export function TreeList({ model, title, id, multi, view }: Props) {
+  const [menu, setMenu] = useState<{ row: Row; x: number; y: number }>();
+  const actions = useMenuEntries('view/item/context').filter(item => item.ownerId === view.owner);
+  const items = (row: Row) => matchingMenu(actions, {
+    view: view.id, viewContainer: view.container, viewItem: row.context,
+  });
+  const openMenu = (row: Row, x: number, y: number) => {
+    if (!items(row).length) return;
+    model.focus(row);
+    setMenu({ row, x, y });
+  };
   const { busy, failed, limited, active, rows, selected, commandError } = useSyncExternalStore(model.subscribe, model.snapshot);
   const container = useRef<HTMLDivElement>(null);
   const activeId = active && 'ext-tree-' + id + '-' + active.handle;
@@ -58,22 +71,30 @@ export function TreeList({ model, title, id, multi }: Props) {
     }
   }, [activeId]);
   const chosen = new Set(selected);
+  const current = menu && rows.includes(menu.row) ? menu : undefined;
   return (
     <>
       <div role="tree" aria-label={title} tabIndex={0} ref={container} aria-activedescendant={activeId}
-        aria-multiselectable={!!multi} onKeyDown={e => handleKeys(e, model)}
+        aria-multiselectable={!!multi} onKeyDown={e => {
+          if ((e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && active && activeId) {
+            const rect = document.getElementById(activeId)?.getBoundingClientRect();
+            if (rect) { e.preventDefault(); openMenu(active, rect.x + 25, rect.bottom); }
+          } else handleKeys(e, model);
+        }}
         className="group/tree focus:outline-none overflow-y-auto sidebar-scroll max-h-[52vh]">
         {busy && <p className="px-4 py-2 text-forge-text-dim" role="status">Cargando…</p>}
         {failed && <p className="px-4 py-2 text-forge-gold" role="alert">No se pudo cargar la vista. Pulsa Actualizar.</p>}
         {!busy && !failed && !rows.length && !limited && <p className="px-4 py-2 text-forge-text-dim">Sin elementos</p>}
         {rows.map(row => {
+          const inline = items(row).filter(item => item.icon && groupRank(item.group).name === 'inline').slice(0, 2);
           const Chevron = row.expanded ? ChevronDown : ChevronRight;
           return (
             <div key={row.handle} id={'ext-tree-' + id + '-' + row.handle} role="treeitem"
               aria-label={row.accessibility || row.label} aria-expanded={row.state ? row.expanded : undefined}
               aria-selected={chosen.has(row.handle)} aria-level={row.depth}
               title={row.tooltip || [row.label, row.description].filter(Boolean).join(' · ')}
-              className={'h-[26px] flex gap-1.5 items-center pr-3 cursor-pointer select-none ' +
+              onContextMenu={e => { e.preventDefault(); openMenu(row, e.clientX, e.clientY); }}
+              className={'group/row h-[26px] flex gap-1.5 items-center pr-3 cursor-pointer select-none ' +
                 (chosen.has(row.handle) ? 'bg-forge-accent/15 text-forge-text-strong ' : 'hover:bg-white/5 ') +
                 (active === row ? 'group-focus/tree:ring-1 group-focus/tree:ring-inset group-focus/tree:ring-forge-accent/60' : '')}
               onClick={e => { container.current?.focus({ preventScroll: true }); void model.run(row, e.ctrlKey || e.metaKey); }}>
@@ -97,10 +118,23 @@ export function TreeList({ model, title, id, multi }: Props) {
               <ItemIcon row={row} />
               <span className="truncate">{row.label}</span>
               {row.description && <span className="truncate text-[11px] text-forge-text-dim">{row.description}</span>}
+              {inline.length > 0 && (
+                <div className="ml-auto shrink-0 gap-1 hidden group-hover/row:flex">
+                  {inline.map((item, i) => (
+                    <button key={i} title={item.title} tabIndex={-1} aria-label={item.title} className="forge-toolbar-button"
+                      onClick={event => { event.stopPropagation(); container.current?.focus(); void model.menu(row, item.command); }}>
+                      <ProductIcon name={item.icon!} />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
+      {current && <ActionsMenu anchor={current} items={items(current.row)} label={'Acciones de ' + current.row.label}
+        close={() => { setMenu(undefined); container.current?.focus({ preventScroll: true }); }}
+        run={item => void model.menu(current.row, item.command)} />}
       {(limited || rows.some(row => row.limited && row.expanded)) &&
         <p className="px-3 py-2 text-forge-gold">Solo se muestra una parte del árbol.</p>}
       {commandError && <p className="px-3 py-2 text-forge-gold" role="alert">{commandError}</p>}

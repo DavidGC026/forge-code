@@ -229,3 +229,7 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+
+@container (max-width: 300px) {
+  .tree-view-subtitle { display: none; }
+}

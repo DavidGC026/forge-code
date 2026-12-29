@@ -89,3 +89,24 @@ con el contexto `task`. También entiende comparaciones numéricas, `in` y
 `not in`. Para pertenencia, la derecha identifica una clave con una lista
 o mapa. Los mapas solo consultan sus propiedades propias. Quedan fuera
 las expresiones regulares y los objetos anidados.
+
+## 6.3 — Acciones de vistas y archivos
+
+`editor/title` y `view/title` muestran hasta dos botones de navegación
+con iconos de producto. Las demás acciones comparten un menú que admite
+teclado. En las filas, `view/item/context` responde al clic derecho y
+Mayús+F10. Las acciones con icono del grupo `inline` también aparecen al
+pasar el cursor. Las condiciones `when` y `enablement` se evalúan con
+el identificador de la vista y el `contextValue` del elemento.
+
+Una acción de fila debe pertenecer a la extensión de la vista, figurar en
+su menú y tener un manejador propio. El host pasa al comando el objeto
+original y la selección. Los menús de recursos del Explorador y del editor
+entregan un `Uri` al manejador. Los iconos de comandos admiten el formato
+`$(nombre)`. Las rutas a imágenes de comandos quedan fuera de este soporte.
+
+Con el VSIX `tree` en Linux se seleccionaron **Formato** y **Tipos** con
+Ctrl+clic. **Inspeccionar paso** recibió los dos elementos. El botón del
+encabezado ocultó y restauró la acción con `setContext`. El menú del
+editor ofreció **Comprobar archivo** en un archivo de texto de confianza,
+entregó su ruta al comando y desapareció al seleccionar TypeScript.

@@ -9,6 +9,7 @@ import type { TreeDataProvider, TreeViewOptions } from './vscode-api/tree-item';
 type Ports = {
   send(owner: string, change: TreeChange): Promise<unknown>;
   execute(command: string, args: unknown[]): Promise<unknown>;
+  owns(owner: string, command: string): boolean;
   warn(owner: string, text: string): void;
 };
 
@@ -122,6 +123,13 @@ class HostView {
         if (!entry || entry.node.checked === undefined) return false;
         entry.node.checked = event.checked;
         this.checked.fire({ items: [[entry.element, event.checked ? 1 : 0]] });
+        return true;
+      }
+      case 'menu': {
+        const entry = data.entries.get(event.handle);
+        if (!entry || !this.ports.owns(this.owner, event.command)) return false;
+        const items = this.selection.includes(entry.element) ? this.selection.slice() : [entry.element];
+        await this.ports.execute(event.command, [entry.element, items]);
         return true;
       }
       case 'run': {

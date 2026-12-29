@@ -433,7 +433,7 @@ const workbenchRegistry = new ContributionRegistry<null, InstalledExtension>([
 
 export const editorMenuService = new EditorMenuService({
   matchWhen: (expression) => contextKeys.match(expression),
-  execute: (command, ...args) => extensionCommandService.execute(command, ...args),
+  execute: (command, resource) => extensionCommandService.execute(command, resource ? { $forgeResource: resource } : undefined),
   activeResource: () => {
     const path = contextKeys.get('resourcePath');
     return typeof path === 'string' ? path : null;

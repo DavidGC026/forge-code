@@ -649,6 +649,7 @@ export interface ExtensionGrammar {
 
 /** One command contributed via `contributes.commands`. */
 export interface ExtensionCommandContribution {
+  icon?: string;
   command: string;
   title: string;
   category: string | null;

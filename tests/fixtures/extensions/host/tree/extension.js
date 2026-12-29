@@ -3,6 +3,8 @@ const vscode = require('vscode');
 exports.activate = context => {
   const change = new vscode.EventEmitter();
   const stats = { roots: 0, branches: 0, selected: [], checked: [], visible: [], expanded: [], runs: 0 };
+  let inspect = true;
+  void vscode.commands.executeCommand('setContext', 'checks.inspect', inspect);
   const root = { label: 'Pruebas del proyecto' };
   const checks = ['Formato', 'Tipos', 'Compilación'].map(label => ({ label, ready: false }));
   const view = vscode.window.createTreeView('forge.checks', {
@@ -42,6 +44,19 @@ exports.activate = context => {
         item.ready = value === vscode.TreeItemCheckboxState.Checked;
       }
       change.fire();
+    }),
+    vscode.commands.registerCommand('fixture.tree.toggle', async () => {
+      inspect = !inspect;
+      await vscode.commands.executeCommand('setContext', 'checks.inspect', inspect);
+    }),
+    vscode.commands.registerCommand('fixture.tree.inspect', (row, selection) => {
+      if (!checks.includes(row) || !selection.includes(row)) throw new Error('Selección incorrecta');
+      stats.inspected = selection.map(item => item.label);
+      view.message = 'Inspección de ' + row.label;
+    }),
+    vscode.commands.registerCommand('fixture.tree.file', uri => {
+      if (!(uri instanceof vscode.Uri)) throw new Error('Falta el recurso');
+      stats.file = uri.fsPath;
     }),
     vscode.commands.registerCommand('fixture.tree.stats', () => stats),
     vscode.commands.registerCommand('fixture.tree.check', element => {
