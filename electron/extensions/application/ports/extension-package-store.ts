@@ -21,8 +21,9 @@ export interface StagedExtensionPackage {
 export interface ExtensionPackageStore {
   /** Extracts and validates a VSIX into staging. Throws `ExtensionInstallError`. */
   stage(vsixPath: string): StagedExtensionPackage;
-  /** Promotes staging into `<root>/<id>/<version>` and returns that directory. */
-  commit(staged: StagedExtensionPackage): string;
+  /** Retains any previous directory until the registry acknowledges the
+   * promoted version. A rejected write restores the original installation. */
+  commit<T>(staged: StagedExtensionPackage, persist: (directory: string) => T): T;
   /** Discards a staged package. Safe to call after a successful commit. */
   abort(staged: StagedExtensionPackage): void;
   /** Removes installed versions of `extensionId` not listed in `keepDirs`. */

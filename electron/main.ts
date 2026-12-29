@@ -1,3 +1,4 @@
+import { loadConfig, saveConfig } from './config';
 import { confirmSsh } from './extensions/ipc/ssh-approval';
 import { sshTarget, buildRemoteWorkspaceUri, parseRemoteWorkspaceUri } from './extensions/domain/ssh-workspace';
 import { createRemoteFileSystemObserver } from './extensions/infrastructure/remote-file-system-observer';
@@ -153,32 +154,6 @@ function requestClaudeRenderer(command: string, args: any): Promise<any> {
 
 const claudeIdeServer = new ClaudeIdeServer(requestClaudeRenderer);
 
-// ── Simple JSON-file config (replacement for electron-store) ───────────
-// electron-store v11 is ESM-only and cannot be require()'d from our CJS
-// main process build, so we use a tiny fs-based helper instead. The file
-// lives in app.getPath('userData') and stores arbitrary key/value pairs.
-function getConfigPath(): string {
-  return path.join(app.getPath('userData'), 'forge-config.json');
-}
-
-function loadConfig(): Record<string, any> {
-  try {
-    const data = fs.readFileSync(getConfigPath(), 'utf-8');
-    const parsed = JSON.parse(data);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveConfig(config: Record<string, any>): void {
-  try {
-    fs.writeFileSync(getConfigPath(), JSON.stringify(config, null, 2), 'utf-8');
-  } catch (err) {
-    console.warn('[forge] failed to write config:', (err as Error).message);
-  }
-}
-
 function getLastWorkspaceFromStore(): string | undefined {
   const cfg = loadConfig();
   const v = cfg.lastWorkspace;
@@ -188,7 +163,8 @@ function getLastWorkspaceFromStore(): string | undefined {
 function setLastWorkspaceInStore(workspacePath: string): void {
   const cfg = loadConfig();
   cfg.lastWorkspace = workspacePath;
-  saveConfig(cfg);
+  try { saveConfig(cfg); }
+  catch { console.warn('[forge] No se pudo recordar el último proyecto.'); }
 }
 
 // ── File system watcher (workspace) ────────────────────────────────────

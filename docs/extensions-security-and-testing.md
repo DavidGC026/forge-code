@@ -66,7 +66,8 @@ y política de activación basada en `capabilities.untrustedWorkspaces`. Ver
 Estado: desde Milestone 3.0, la extracción rechaza entradas que escapan del
 paquete, entradas symlink y manifiestos cuya identidad (`name`/`publisher`)
 no puede usarse como segmento de ruta; el install por marketplace verifica
-además que el paquete descargado declare el id solicitado.
+además el identificador y la versión antes de activar la instalación. El
+[Milestone 10](./extensions-phase10-progress.md) cubre también fallos de persistencia.
 
 Estado: desde Milestone 0.3, todos los readers declarativos resuelven recursos
 dentro del root instalado y rechazan escapes. Los controles de

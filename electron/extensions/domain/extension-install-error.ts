@@ -11,6 +11,9 @@ export type ExtensionInstallErrorCode =
   | 'incompatible-engine'
   /** The downloaded package declares an identity other than the requested one. */
   | 'identity-mismatch'
+  | 'version-mismatch'
+  | 'integrity-failed'
+  | 'invalid-archive'
   | 'commit-failed'
   | 'rollback-unavailable'
   | 'not-found'

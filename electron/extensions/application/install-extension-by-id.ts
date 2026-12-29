@@ -18,6 +18,7 @@ export interface InstallExtensionByIdOptions {
 
 interface PlanStep {
   id: string;
+  meta: CatalogExtensionMetadata;
   /** Required steps abort the whole install on failure; pack entries warn. */
   required: boolean;
 }
@@ -55,7 +56,7 @@ export class InstallExtensionById {
 
       let record: InstalledExtensionRecord;
       try {
-        record = await this.downloadAndInstall(step.id);
+        record = await this.downloadAndInstall(step);
       } catch (err) {
         if (isRoot) throw err;
         if (step.required) {
@@ -126,41 +127,18 @@ export class InstallExtensionById {
     for (const dependencyId of meta.extensionDependencies) {
       await this.resolve(dependencyId, true, rootId, visited, plan);
     }
-    plan.push({ id, required });
+    plan.push({ id, required, meta });
     for (const packId of meta.extensionPack) {
       await this.resolve(packId, false, rootId, visited, plan);
     }
   }
 
-  private async downloadAndInstall(id: string): Promise<InstalledExtensionRecord> {
+  private async downloadAndInstall({ id, meta }: PlanStep): Promise<InstalledExtensionRecord> {
     const vsixPath = await this.options.catalog.downloadLatestVsix(id);
     try {
-      const record = this.options.installer.install(vsixPath);
-      if (record.id !== id) {
-        // A download that installs under an identity other than the one
-        // asked for is publisher confusion, not a naming quirk: the user
-        // approved `id`, so anything else is rolled back immediately.
-        this.rollbackMismatched(record);
-        throw new ExtensionInstallError(
-          'identity-mismatch',
-          `Se pidió "${id}" pero el paquete descargado declara "${record.id}".`,
-        );
-      }
-      return record;
+      return this.options.installer.install(vsixPath, { id, version: meta.version });
     } finally {
       this.options.deleteTempFile(vsixPath);
-    }
-  }
-
-  /** Best-effort undo of an install rejected after the registry write. */
-  private rollbackMismatched(record: InstalledExtensionRecord): void {
-    try {
-      this.options.registry.remove(record.id);
-    } catch (err) {
-      this.warn(
-        `no se pudo retirar del registro la extensión "${record.id}" con identidad `
-          + `inesperada: ${(err as Error).message}`,
-      );
     }
   }
 }

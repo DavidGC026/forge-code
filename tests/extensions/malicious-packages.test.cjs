@@ -150,7 +150,7 @@ test('the manifest reader reports why each identity/capability fixture fails', (
   );
 });
 
-test('a marketplace download declaring another identity is rolled back', async (t) => {
+test('a marketplace download declaring another identity is refused before promotion', async (t) => {
   const h = createHarness();
   t.after(h.cleanup);
 

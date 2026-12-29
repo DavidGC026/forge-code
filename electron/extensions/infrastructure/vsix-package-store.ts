@@ -85,14 +85,9 @@ export class VsixPackageStore implements ExtensionPackageStore {
       );
     }
 
-    const stagingDir = path.join(
-      this.options.rootDir(),
-      STAGING_DIR,
-      `${result.manifest.id}-${result.manifest.version}-${Date.now()}-${
-        crypto.randomBytes(4).toString('hex')
-      }`,
-    );
-    fs.mkdirSync(stagingDir, { recursive: true });
+    this.versionDir(result.manifest.id, result.manifest.version);
+    const stagingRoot = this.childDir(STAGING_DIR);
+    const stagingDir = fs.mkdtempSync(path.join(stagingRoot, 'install-'));
 
     try {
       this.extract(entries, stagingDir);
@@ -104,17 +99,22 @@ export class VsixPackageStore implements ExtensionPackageStore {
     return { manifest: result.manifest, sha256, stagingDir };
   }
 
-  commit(staged: StagedExtensionPackage): string {
+  commit<T>(staged: StagedExtensionPackage, persist: (directory: string) => T): T {
     const targetDir = this.versionDir(staged.manifest.id, staged.manifest.version);
-    fs.mkdirSync(path.dirname(targetDir), { recursive: true });
+    this.childDir(staged.manifest.id.toLowerCase());
 
     // Reinstalls of the same version park the old directory aside so the
     // promote step is a single rename; the parked copy restores on failure.
-    const parkedDir = fs.existsSync(targetDir) ? `${targetDir}.replaced-${Date.now()}` : null;
+    const parkedDir = fs.existsSync(targetDir) ? targetDir + '.replaced-' + crypto.randomUUID() : null;
+    let promoted = false;
+    let result: T;
     if (parkedDir) fs.renameSync(targetDir, parkedDir);
     try {
       fs.renameSync(staged.stagingDir, targetDir);
+      promoted = true;
+      result = persist(targetDir);
     } catch (err) {
+      if (promoted) fs.rmSync(targetDir, { recursive: true, force: true });
       if (parkedDir) {
         fs.renameSync(parkedDir, targetDir);
       } else {
@@ -127,8 +127,11 @@ export class VsixPackageStore implements ExtensionPackageStore {
         `No se pudo promover el paquete al almacén: ${(err as Error).message}`,
       );
     }
-    if (parkedDir) fs.rmSync(parkedDir, { recursive: true, force: true });
-    return targetDir;
+    if (parkedDir) {
+      try { fs.rmSync(parkedDir, { recursive: true, force: true }); }
+      catch { /* the next inventory sweep will retry */ }
+    }
+    return result;
   }
 
   abort(staged: StagedExtensionPackage): void {
@@ -153,7 +156,9 @@ export class VsixPackageStore implements ExtensionPackageStore {
   installedVersionDir(extensionId: string, version: string): string | null {
     try {
       const dir = this.versionDir(extensionId, version);
-      return fs.existsSync(path.join(dir, 'package.json')) ? dir : null;
+      if (!fs.lstatSync(path.dirname(dir)).isDirectory() || !fs.lstatSync(dir).isDirectory()) return null;
+      const stat = fs.lstatSync(path.join(dir, 'package.json'));
+      return stat.isFile() && stat.size <= 2 * 1024 * 1024 ? dir : null;
     } catch {
       return null;
     }
@@ -218,18 +223,27 @@ export class VsixPackageStore implements ExtensionPackageStore {
     return removed;
   }
 
+  private childDir(segment: string) {
+    const dir = path.join(this.options.rootDir(), segment);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (!fs.lstatSync(dir).isDirectory()) {
+      throw new ExtensionInstallError('unsafe-path', 'El directorio de instalación no es válido.');
+    }
+    return dir;
+  }
+
   private versionDir(id: string, version: string): string {
     // The id becomes a path segment too. The manifest reader already rejects
     // publishers and names that cannot be used as one; this is the second
     // lock, so no future manifest path can reach the filesystem unchecked.
-    if (!/^[a-z0-9][a-z0-9._-]*$/.test(id.toLowerCase())) {
+    if (id.length > 200 || id.endsWith('.') || !/^[a-z0-9][a-z0-9._-]*$/.test(id.toLowerCase())) {
       throw new ExtensionInstallError(
         'unsafe-path',
         `El identificador "${id}" no puede usarse como directorio.`,
       );
     }
     // The version becomes a path segment; refuse separators outright.
-    if (!/^[\w.-]+$/.test(version) || /^\.+$/.test(version)) {
+    if (!/^[\w][\w.+-]{0,127}$/.test(version) || version.endsWith('.')) {
       throw new ExtensionInstallError(
         'unsafe-path',
         `La versión "${version}" no puede usarse como directorio.`,

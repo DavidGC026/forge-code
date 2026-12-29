@@ -27,9 +27,19 @@ export class InstallExtensionFromVsix {
     this.warn = options.warn ?? ((message) => console.warn('[forge:ext]', message));
   }
 
-  install(vsixPath: string): InstalledExtensionRecord {
+  install(vsixPath: string, expected?: { id: string; version: string; sha256?: string }): InstalledExtensionRecord {
     const staged = this.options.packageStore.stage(vsixPath);
     try {
+      if (expected) {
+        if (staged.manifest.id !== expected.id)
+          throw new ExtensionInstallError('identity-mismatch',
+            'El identificador del VSIX no coincide con ' + expected.id + '.');
+        if (staged.manifest.version !== expected.version)
+          throw new ExtensionInstallError('version-mismatch',
+            'El VSIX no contiene la versión solicitada de ' + expected.id + ' (' + expected.version + ').');
+        if (expected.sha256 && staged.sha256 !== expected.sha256)
+          throw new ExtensionInstallError('integrity-failed', 'El VSIX cambió antes de instalarse.');
+      }
       const compatibility = checkVscodeEngine(staged.manifest.enginesVscode, this.apiVersion);
       if (compatibility === 'incompatible') {
         throw new ExtensionInstallError(
@@ -47,28 +57,24 @@ export class InstallExtensionFromVsix {
 
       // An upgrade keeps the user's enabled/disabled choice for the extension.
       const previous = this.options.registry.get(staged.manifest.id);
-      const dir = this.options.packageStore.commit(staged);
-      const isVersionChange = Boolean(previous && previous.version !== staged.manifest.version);
-      const record: InstalledExtensionRecord = {
-        ...staged.manifest,
-        dir,
-        sha256: staged.sha256,
-        enabled: previous ? previous.enabled : true,
-        // Retain the replaced version (directory + provenance) for rollback.
-        ...(isVersionChange && previous
-          ? {
-              previousVersion: {
-                version: previous.version,
-                ...(previous.sha256 ? { sha256: previous.sha256 } : {}),
-              },
-            }
-          : {}),
-      };
-      this.options.registry.upsert(record);
+      const previousVersion = previous && previous.version !== staged.manifest.version
+        ? { version: previous.version, ...(previous.sha256 && { sha256: previous.sha256 }) }
+        : previous?.previousVersion;
+      const record = this.options.packageStore.commit(staged, dir => {
+        const next: InstalledExtensionRecord = {
+          ...staged.manifest, dir, sha256: staged.sha256, enabled: previous?.enabled ?? true,
+          ...(previousVersion && { previousVersion }),
+        };
+        this.options.registry.upsert(next);
+        return next;
+      });
       try {
-        const keepDirs = [dir];
-        if (isVersionChange && previous) keepDirs.push(previous.dir);
-        this.options.packageStore.prune(record.id, keepDirs);
+        const keep = [record.dir];
+        if (previousVersion) {
+          const retained = this.options.packageStore.installedVersionDir(record.id, previousVersion.version);
+          if (retained) keep.push(retained);
+        }
+        this.options.packageStore.prune(record.id, keep);
       } catch (err) {
         this.warn(`no se pudieron limpiar versiones antiguas de ${record.id}: ${
           (err as Error).message

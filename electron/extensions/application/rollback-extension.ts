@@ -42,6 +42,9 @@ export class RollbackExtension {
     const manifest = this.options.manifestReader.read(
       this.options.readManifestSource(previousDir),
     );
+    if (manifest.id !== current.id || manifest.version !== previous.version) {
+      throw new ExtensionInstallError('rollback-unavailable', 'La copia anterior ya no coincide con el registro.');
+    }
     const record: InstalledExtensionRecord = {
       ...manifest,
       dir: previousDir,

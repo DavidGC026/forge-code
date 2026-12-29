@@ -1,3 +1,4 @@
+import { loadConfig, saveConfig, profileConfig } from './config';
 import { virtualDocuments } from './extensions/ipc/virtual-documents';
 import { customResource, type VirtualUpdate } from './extensions/domain/virtual-documents';
 // Composition root for installation, contributions and isolated extension hosts.
@@ -130,34 +131,6 @@ const languageReader: LanguageContributionReader = new FileLanguageContributionR
 const iconThemeReader: IconThemeContributionReader = new FileIconThemeContributionReader();
 const grammarReader: GrammarContributionReader = new FileGrammarContributionReader();
 const compatibilityAnalyzer: ExtensionCompatibilityAnalyzer = new DeclarativeCompatibilityAnalyzer();
-
-// ── Config helpers (same forge-config.json as the rest of main.ts) ─────
-
-function getConfigPath(): string {
-  return path.join(app.getPath('userData'), 'forge-config.json');
-}
-
-function loadConfig(): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(getConfigPath(), 'utf-8'));
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveConfig(config: Record<string, unknown>): void {
-  try {
-    // Atomic replace: a crash mid-write must never leave a truncated
-    // forge-config.json behind (it holds the extension registry).
-    const configPath = getConfigPath();
-    const tmpPath = `${configPath}.tmp-${process.pid}`;
-    fs.writeFileSync(tmpPath, JSON.stringify(config, null, 2), 'utf-8');
-    fs.renameSync(tmpPath, configPath);
-  } catch (err) {
-    console.warn('[forge:ext] failed to write config:', (err as Error).message);
-  }
-}
 
 const extensionRegistry: ExtensionRegistry = new JsonExtensionRegistry({
   readConfig: loadConfig,
@@ -489,7 +462,9 @@ export function onExtensionConfigurationChanged(
  */
 export function sweepExtensionStore(): void {
   try {
-    for (const removed of packageStore.sweep(extensionRegistry.list())) {
+    const records = extensionRegistry.list();
+    if (!profileConfig.hasInventory(records)) return;
+    for (const removed of packageStore.sweep(records)) {
       console.warn('[forge:ext] swept orphan store entry:', removed);
     }
   } catch (err) {
@@ -658,13 +633,13 @@ export async function getOpenVsxDetail(
 export function setExtensionEnabled(id: string, enabled: boolean): boolean {
   const entry = extensionRegistry.get(id);
   if (!entry || entry.enabled === enabled) return Boolean(entry);
-  if (!enabled) remotePermissions.forget(id);
   extensionRegistry.upsert({ ...entry, enabled });
+  if (!enabled) remotePermissions.forget(id);
   return true;
 }
 
 export function uninstallExtension(id: string): boolean {
-  const entry = extensionRegistry.get(id);
+  const entry = extensionRegistry.remove(id);
   if (!entry) return false;
   try {
     // Only delete directories we created under our own extensions root.
@@ -675,13 +650,12 @@ export function uninstallExtension(id: string): boolean {
     const resolved = path.resolve(entry.dir);
     if (resolved.startsWith(root + path.sep)) {
       const topLevel = path.relative(root, resolved).split(path.sep)[0];
-      fs.rmSync(path.join(root, topLevel), { recursive: true, force: true });
+      if (topLevel.toLowerCase() === entry.id) fs.rmSync(path.join(root, topLevel), { recursive: true, force: true });
     }
   } catch (err) {
     console.warn('[forge:ext] failed to remove extension dir:', (err as Error).message);
   }
   remotePermissions.forget(id);
-  extensionRegistry.remove(id);
   return true;
 }
 

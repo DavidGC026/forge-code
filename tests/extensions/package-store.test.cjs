@@ -583,3 +583,59 @@ test('vscode engine policy understands the common range shapes', () => {
   assert.equal(checkVscodeEngine(null, '1.85.0'), 'unknown');
   assert.equal(checkVscodeEngine('what-is-this', '1.85.0'), 'unknown');
 });
+
+test('la selección se valida antes de promover un VSIX con otra identidad, versión o huella', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  const vsix = writeVsix(h.tempRoot, [{ name: 'extension/package.json', data: manifestSource() }]);
+  const good = h.useCase.install(vsix);
+  const changed = writeVsix(h.tempRoot, [
+    { name: 'extension/package.json', data: manifestSource() },
+    { name: 'extension/changed', data: 'otros bytes' },
+  ]);
+  const { id, version, sha256 } = good;
+  for (const [expected, code] of [
+    [{ id: 'another.test', version }, 'identity-mismatch'],
+    [{ id, version: '2.0.0' }, 'version-mismatch'],
+    [{ id, version, sha256 }, 'integrity-failed'],
+  ]) {
+    assert.throws(() => h.useCase.install(changed, expected), { code });
+    assert.equal(h.registry.get(id).sha256, sha256);
+    assert.equal(fs.existsSync(path.join(good.dir, 'changed')), false);
+    assert.deepEqual(stagingLeftovers(h.rootDir), []);
+  }
+});
+
+test('un fallo de persistencia conserva la versión actual y la anterior incluso al reinstalar', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  function pack(version, marker) {
+    return writeVsix(h.tempRoot, [
+      { name: 'extension/package.json', data: manifestSource({ version }) },
+      { name: 'extension/version.txt', data: marker },
+    ]);
+  }
+  const v1 = h.useCase.install(pack('1.0.0', 'primera'));
+  h.useCase.install(pack('2.0.0', 'segunda'));
+  const v2 = h.useCase.install(pack('2.0.0', 'segunda bis'));
+  assert.equal(v2.previousVersion.version, v1.version);
+  h.registry.upsert = () => { throw new Error('Disco sin espacio'); };
+  for (const version of ['2.0.0', '1.0.0', '3.0.0']) {
+    assert.throws(() => h.useCase.install(pack(version, 'fallida')), { code: 'commit-failed' });
+    assert.equal(fs.readFileSync(path.join(v1.dir, 'version.txt'), 'utf8'), 'primera');
+    assert.equal(fs.readFileSync(path.join(v2.dir, 'version.txt'), 'utf8'), 'segunda bis');
+    assert.deepEqual(fs.readdirSync(path.dirname(v2.dir)).sort(), ['1.0.0', '2.0.0']);
+    assert.equal(h.registry.get(v2.id).sha256, v2.sha256);
+    assert.deepEqual(stagingLeftovers(h.rootDir), []);
+  }
+});
+
+test('exige una versión segura antes de crear la carpeta temporal', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  for (const version of ['.', '..', 'dir/archivo', 'dir\\archivo', '1.0.0.', ' '.repeat(150)]) {
+    const file = writeVsix(h.tempRoot, [{ name: 'extension/package.json', data: manifestSource({ version }) }]);
+    assert.throws(() => h.useCase.install(file), error => ['unsafe-path', 'invalid-manifest'].includes(error.code));
+  }
+  assert.equal(fs.existsSync(h.rootDir), false);
+});

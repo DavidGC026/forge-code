@@ -377,7 +377,7 @@ Trabajo:
 - Runtime status, activation time, logs, crash history y export diagnostic.
 - Recommendations, extension packs y workspace recommendations.
 - Filtros `@installed`, `@enabled`, `@disabled`, `@updates`, `@builtin`.
-- Firma/integridad cuando la fuente lo permita.
+- [Validación previa y recuperación de la instalación](./extensions-phase10-progress.md). Firma e integridad cuando la fuente lo permita.
 - Matriz CI por SO, arquitectura, local/remoto y versión de API objetivo.
 - Auditoría de seguridad, fuzzing de VSIX/JSONC/RPC y pruebas de carga.
 
@@ -406,7 +406,9 @@ temas, Git, los enlaces y las cuentas de extensiones. El
 depuración. El [Milestone 8](./extensions-phase8-progress.md) añade las vistas
 web, los editores personalizados y los cuadernos. El
 [Milestone 9](./extensions-phase9-progress.md) selecciona el entorno y ejecuta
-extensiones de navegador y de proyectos SSH. La matriz indica las limitaciones vigentes.
+extensiones de navegador y de proyectos SSH. El
+[Milestone 10](./extensions-phase10-progress.md) refuerza la tienda.
+La matriz indica las limitaciones vigentes.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).
