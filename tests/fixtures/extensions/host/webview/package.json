@@ -1,0 +1,17 @@
+{
+  "name": "webview",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "displayName": "Forge · Panel de ensayo",
+  "main": "./extension.js",
+  "engines": { "vscode": "^1.85.0" },
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "contributes": {
+    "commands": [
+      { "command": "fixture.webview.open", "title": "Abrir panel de ensayo" },
+      { "command": "fixture.webview.report", "title": "Inspeccionar ensayo" },
+      { "command": "fixture.webview.send", "title": "Enviar al panel de ensayo" },
+      { "command": "fixture.webview.choose", "title": "Elegir muestra" }
+    ]
+  }
+}

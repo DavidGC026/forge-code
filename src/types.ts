@@ -42,6 +42,7 @@ export interface Tab {
   /** When set, the tab renders a marketplace extension-detail page (icon,
    *  stats, README, contributions) instead of a Monaco text editor. */
   extension?: MarketplaceExtension;
+  webview?: import('../electron/extensions/domain/webviews').WebPanel;
 }
 
 // ── Image file detection ───────────────────────────────────────────────
@@ -939,6 +940,7 @@ export interface ElectronAPI {
     tasks: import('../electron/extensions/domain/tasks').TaskApi;
     tests: import('../electron/extensions/domain/testing').TestApi;
     debug: import('../electron/extensions/domain/debug').DebugApi;
+    webviews: import('../electron/extensions/domain/webviews').WebApi;
     auth: import('../electron/extensions/domain/authentication').AuthApi;
     scm: import('../electron/extensions/domain/scm').ScmApi;
     trees: import('../electron/extensions/domain/trees').TreesApi;

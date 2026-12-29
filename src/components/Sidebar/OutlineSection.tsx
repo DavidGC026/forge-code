@@ -19,7 +19,7 @@ export function OutlineSection() {
   const openFilePath = useStore((s) => s.openFilePath);
 
   const tab = openTabs.find((t) => t.id === activeTabId);
-  const filePath = tab && !tab.imageDataUrl && !tab.gitDiff && !tab.extension ? tab.path : null;
+  const filePath = tab && !tab.imageDataUrl && !tab.gitDiff && !tab.extension && !tab.webview ? tab.path : null;
 
   const [symbols, setSymbols] = useState<VisibleSymbol[]>([]);
   const revision = React.useSyncExternalStore(monacoProviders.subscribeOutline, monacoProviders.outlineRevision);

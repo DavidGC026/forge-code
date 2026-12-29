@@ -35,6 +35,11 @@ ver su salida en la terminal y consultar el historial de la sesión.
 El contador de avisos abre **Problemas** para ir al archivo y la línea.
 En el mismo panel, **Pruebas** permite elegir un perfil, ejecutar una suite
 o un caso, revisar fallos con sus valores y abrir el código correspondiente.
+Las extensiones pueden abrir [paneles web](./docs/extensions-phase8-progress.md)
+en una carpeta local de confianza. La cabecera identifica al autor de la vista.
+Forge pide confirmación antes de abrir un enlace externo o ejecutar un comando
+desde ella.
+
 Con un depurador instalado, marca una línea con **F9**, elige una
 configuración en **Ejecutar** e inicia con **F5**. En pausa puedes
 avanzar con **F10**, consultar variables y usar la consola de depuración.
@@ -93,6 +98,7 @@ consultar símbolos TS/JS sin red y sin instalar dependencias en el proyecto.
 Las pruebas del editor están en `tests/editor/` y las de extensiones en
 `tests/extensions/`. Después de empaquetar, `pnpm test:desktop` verifica las
 [tareas, pruebas y depuración](./docs/extensions-phase7-progress.md)
+y el aislamiento de los [paneles web](./docs/extensions-phase8-progress.md)
 en una sesión gráfica de Linux. Se puede usar `xvfb-run -a pnpm test:desktop`
 cuando no haya una pantalla física.
 

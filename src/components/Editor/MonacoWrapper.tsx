@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Editor, { type OnMount, type BeforeMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
 import { useStore } from '../../store';
+import { WebviewSurface } from '../Extensions/WebviewSurface';
 import { useDebug } from '../../extensions/debug';
 import { attachDebugMarks } from '../../extensions/debugMarks';
 import { renames } from '../../extensions/language/rename';
@@ -253,7 +254,7 @@ export default function MonacoWrapper() {
   }, [activeTab, mounted, pendingEditorReveal, clearPendingEditorReveal]);
 
   useEffect(() => {
-    if (!activeTab || activeTab.imageDataUrl) {
+    if (!activeTab || activeTab.imageDataUrl || activeTab.webview) {
       window.electronAPI?.claudeIde?.updateSelection(null);
     }
   }, [activeTab]);
@@ -296,6 +297,8 @@ export default function MonacoWrapper() {
   );
 
   if (!activeTab) return <WelcomeScreen />;
+
+  if (activeTab.webview) return <WebviewSurface key={activeTab.id} panel={activeTab.webview} />;
 
   if (activeTab.gitDiff) {
     return <GitDiffEditor tab={activeTab} />;

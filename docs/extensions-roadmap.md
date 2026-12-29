@@ -335,7 +335,7 @@ Objetivo: habilitar extensiones con superficies complejas sin exponer Forge.
 
 Trabajo:
 
-- Webview aislada, CSP, local resource roots y message bridge.
+- [Paneles web aislados](./extensions-phase8-progress.md) con CSP, raíces locales y mensajería disponibles en carpetas locales de confianza.
 - Webview views y serializers.
 - Custom text editors y custom readonly editors.
 - Notebook serializers, controllers y renderers.
@@ -399,7 +399,11 @@ recoge la prueba del VSIX interactivo y del llavero, con sus límites.
 El [Milestone 5](./extensions-phase5-progress.md) cubre los proveedores
 de lenguaje del plan con fixtures y dos VSIX de Open VSX. El
 [Milestone 6](./extensions-phase6-progress.md) integra la barra de estado
-y los indicadores por lenguaje. La matriz indica las limitaciones vigentes.
+y los indicadores por lenguaje, los árboles, los menús, las marcas, los
+temas, Git, los enlaces y las cuentas de extensiones. El
+[Milestone 7](./extensions-phase7-progress.md) cubre ejecución, pruebas y
+depuración. El [Milestone 8](./extensions-phase8-progress.md) añade las vistas
+web. La matriz indica las limitaciones vigentes.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).

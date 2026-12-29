@@ -1,3 +1,5 @@
+import { HostWebviews } from './webviews';
+import type { WebEvent } from '../extensions/domain/webviews';
 import { HostDebug, type DebugContext } from './debug/host';
 import type { HostDebugRequest } from '../extensions/domain/debug';
 import { HostTesting } from './testing';
@@ -17,12 +19,14 @@ import { HostScm } from './scm';
 export class HostFeatures {
   private auth: HostAuthentication;
   private scm: HostScm;
+  readonly webviews: HostWebviews;
   readonly uris: HostUriHandlers;
   readonly terminals: HostTerminals;
   private debug: HostDebug;
   private testing: HostTesting;
   private tasks: HostTasks;
   constructor(ports: FeaturePorts, trusted: boolean, workspace: string | null = null, context?: DebugContext) {
+    this.webviews = new HostWebviews(ports, trusted && !!workspace);
     this.terminals = new HostTerminals(ports, trusted);
     this.debug = new HostDebug(ports, trusted ? workspace : null, context);
     this.testing = new HostTesting(ports, trusted && !!workspace);
@@ -40,6 +44,7 @@ export class HostFeatures {
   }
 
   accept(owner: string, event: { name: string; payload: unknown }) {
+    if (event?.name === 'webviews') return this.webviews.accept(owner, event.payload as WebEvent);
     if (event?.name === 'debug') return this.debug.accept(owner, event.payload as HostDebugRequest);
     if (event?.name === 'tests') return this.testing.accept(owner, event.payload as TestRequest);
     if (event?.name === 'tasks') return this.tasks.accept(owner, event.payload as HostTaskRequest);
@@ -51,6 +56,7 @@ export class HostFeatures {
   }
 
   release(owner?: string) {
+    this.webviews.release(owner);
     this.debug.release(owner);
     this.testing.release(owner);
     this.tasks.release(owner);

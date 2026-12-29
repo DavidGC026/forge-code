@@ -6,6 +6,7 @@ import { fileIcons } from './extensions/iconTheme';
 import { productIcons } from './extensions/productIcons';
 import { editorMarks } from './extensions/editorMarks';
 import { watchDebug } from './extensions/debug';
+import { watchWebviews } from './extensions/webviews';
 import { watchTerminals } from './extensions/terminals';
 import { watchTrees } from './extensions/treeCatalog';
 import ActivityBar from './components/ActivityBar';
@@ -79,7 +80,7 @@ function buildClaudeEditorState(): ClaudeIdeEditorState {
     workspacePath: state.workspacePath,
     workspaceName: state.workspaceName,
     openEditors: state.openTabs
-      .filter((tab) => !tab.imageDataUrl)
+      .filter((tab) => !tab.imageDataUrl && !tab.extension && !tab.webview && !tab.gitDiff)
       .map((tab) => ({
         uri: toFileUri(tab.path),
         filePath: tab.path,
@@ -356,6 +357,7 @@ export default function App() {
   useEffect(() => editorMarks.watch(window.electronAPI?.ext?.decorations), []);
   useEffect(() => editorMarks.theme(activeExtensions, colorTheme), [activeExtensions, colorTheme]);
   useEffect(watchTerminals, []);
+  useEffect(watchWebviews, []);
   useEffect(watchDebug, []);
   useEffect(() => watchTrees(panel => {
     useStore.setState({ activeSidebarPanel: panel, sidebarVisible: true });
@@ -404,7 +406,7 @@ export default function App() {
       contextKeys.set('gitOpenRepositoryCount', state.gitIsRepo ? 1 : 0);
       // `resource*` keys for the file in the active editor — what
       // `editor/context` items gate on (`resourceExtname == '.md'`).
-      for (const [key, value] of Object.entries(editorResourceContext(activeTab ?? null))) {
+      for (const [key, value] of Object.entries(editorResourceContext(activeTab?.webview ? null : activeTab ?? null))) {
         contextKeys.set(key, value);
       }
     };

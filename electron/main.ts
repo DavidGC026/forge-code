@@ -1,7 +1,7 @@
 import { createRemoteFileSystemObserver } from './extensions/infrastructure/remote-file-system-observer';
 import './app-identity';
 import { saveDocument, saveRemoteDocument } from './document-save';
-import { app, BrowserWindow, ipcMain, dialog, nativeImage, clipboard, screen, shell } from 'electron';
+import { app, BrowserWindow, protocol, ipcMain, dialog, nativeImage, clipboard, screen, shell } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -109,6 +109,12 @@ import {
   ClaudeIdeSelection,
   ClaudeIdeServer,
 } from './claude-ide';
+
+import { viewScheme } from './extensions/domain/webviews';
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: viewScheme, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+}]);
 
 let mainWindow: BrowserWindow | null = null;
 let currentWorkspacePath: string | null = null;
@@ -1007,7 +1013,7 @@ const terminalBridge = new TerminalBridge({
   },
 });
 terminalBridge.register();
-desktopFeatures.connectTerminals(terminalBridge, () => mainWindow?.webContents);
+desktopFeatures.connectTerminals(terminalBridge, () => BrowserWindow.getFocusedWindow()?.webContents ?? mainWindow?.webContents);
 
 // ── Clipboard ────────────────────────────────────────────────────────────
 ipcMain.handle('clipboard:read', () => {

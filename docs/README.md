@@ -57,6 +57,7 @@ El trabajo grande del proyecto. Se lee en este orden:
 | [extensions-phase4-progress.md](./extensions-phase4-progress.md) | 4 — archivos, editores, guardado, controles y llavero. |
 | [extensions-phase5-progress.md](./extensions-phase5-progress.md) | 5 — diagnósticos y proveedores de lenguaje. |
 | [extensions-phase6-progress.md](./extensions-phase6-progress.md) | 6 — integración de las extensiones con la interfaz. |
+| [extensions-phase8-progress.md](./extensions-phase8-progress.md) | 8 — vistas web, política de recursos, estado y pruebas de aislamiento. |
 | [extensions-phase7-progress.md](./extensions-phase7-progress.md) | 7 — terminales, tareas, pruebas, depuración y verificación de escritorio. |
 | [extensions-public-corpus.md](./extensions-public-corpus.md) | Versiones, hashes y resultados con VSIX externos. |
 

@@ -59,7 +59,8 @@ function withCategory(label: string, category: string, rest: Omit<Command, 'labe
 }
 
 export function buildCommands(ctx: CommandBuildContext): Command[] {
-  const { close, activeTab, workspacePath, gitChanges, gitIsRepo } = ctx;
+  const { close, workspacePath, gitChanges, gitIsRepo } = ctx;
+  const activeTab = ctx.activeTab?.webview || ctx.activeTab?.extension ? undefined : ctx.activeTab;
   const wrap = (fn: () => void) => () => { fn(); close(); };
 
   const commands: Command[] = [
@@ -356,7 +357,7 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
         id: 'copy-active-path',
         keywords: ['ruta', 'path'],
         action: wrap(() => {
-          const tab = ctx.activeTab;
+          const tab = activeTab;
           if (tab && !tab.gitDiff) void navigator.clipboard.writeText(tab.path);
         }),
       }),
@@ -364,7 +365,7 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
         id: 'reveal-active-file',
         keywords: ['explorador', 'carpeta', 'folder'],
         action: wrap(() => {
-          const tab = ctx.activeTab;
+          const tab = activeTab;
           if (tab && !tab.gitDiff) void window.electronAPI.revealInFolder(tab.path);
         }),
       }),

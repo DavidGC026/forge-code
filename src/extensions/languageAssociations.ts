@@ -71,7 +71,7 @@ export const associations = new LanguageAssociations();
 export function refreshTabLanguages(tabs: Tab[], resolve: (path: string) => string): Tab[] {
   let changed = false;
   const next = tabs.map(tab => {
-    if (!tab.path || tab.imageDataUrl || tab.extension || tab.gitDiff) return tab;
+    if (!tab.path || tab.imageDataUrl || tab.webview || tab.extension || tab.gitDiff) return tab;
     const language = resolve(tab.path);
     if (language === tab.language) return tab;
     changed = true;

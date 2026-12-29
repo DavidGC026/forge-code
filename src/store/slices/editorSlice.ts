@@ -82,7 +82,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     const resolvedPath = workspacePath
       ? resolveWorkspacePath(workspacePath, filePath)
       : filePath;
-    const existingTab = openTabs.find((t) => !t.gitDiff && !t.extension && t.path === resolvedPath);
+    const existingTab = openTabs.find((t) => !t.gitDiff && !t.extension && !t.webview && t.path === resolvedPath);
     const makeFrontmost = options?.makeFrontmost !== false;
 
     if (existingTab) {
@@ -289,7 +289,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     const tab = get().openTabs.find((t) => t.id === tabId);
     set({
       activeTabId: tabId,
-      ...(tab ? { selectedPath: tab.path, selectedKind: 'file' as SelectedNodeKind } : {}),
+      ...(tab && !tab.webview ? { selectedPath: tab.path, selectedKind: 'file' as SelectedNodeKind } : {}),
     });
     notifyActiveLanguage(tab?.language);
   },

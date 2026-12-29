@@ -323,6 +323,7 @@ export interface ElectronAPI {
     tasks: import('./extensions/domain/tasks').TaskApi;
     tests: import('./extensions/domain/testing').TestApi;
     debug: import('./extensions/domain/debug').DebugApi;
+    webviews: import('./extensions/domain/webviews').WebApi;
     auth: import('./extensions/domain/authentication').AuthApi;
     scm: import('./extensions/domain/scm').ScmApi;
     trees: import('./extensions/domain/trees').TreesApi;
@@ -758,6 +759,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     debug: {
       ...extensionFeed<import('./extensions/domain/debug').DebugSnapshot>('ext:debug'),
       request: query => ipcRenderer.invoke('ext:debug:request', query),
+    },
+    webviews: {
+      ...extensionFeed<import('./extensions/domain/webviews').WebSnapshot>('ext:webviews'),
+      request: query => ipcRenderer.invoke('ext:webviews:request', query),
     },
     auth: {
       ...extensionFeed<import('./extensions/domain/authentication').AuthSnapshot>('ext:auth'),

@@ -16,7 +16,7 @@ export function EditorToolbar() {
   const problems = useStore((s) => s.problems);
 
   const activeTab = openTabs.find((t) => t.id === activeTabId);
-  if (!activeTab || activeTab.gitDiff || activeTab.extension) return null;
+  if (!activeTab || activeTab.gitDiff || activeTab.extension || activeTab.webview) return null;
 
   const rel = relativizePath(workspacePath, activeTab.path);
   const crumbs = rel.split('/').filter(Boolean);
@@ -119,7 +119,7 @@ function TabContextMenu({
 
   const { closeTab, closeOtherTabs, closeAllTabs, closeSavedTabs, togglePinTab, workspacePath } =
     useStore.getState();
-  const isRealFile = !tab.gitDiff && !tab.extension;
+  const isRealFile = !tab.gitDiff && !tab.extension && !tab.webview;
 
   return (
     <div
@@ -228,18 +228,18 @@ export function TabBar() {
             {tab.isUnsaved && !tab.gitDiff && (
               <div className="w-[7px] h-[7px] rounded-full bg-forge-text/70 flex-shrink-0" />
             )}
-            {!tab.extension && !tab.gitDiff && <ResourceIcon name={tab.name} language={tab.language}
+            {!tab.extension && !tab.webview && !tab.gitDiff && <ResourceIcon name={tab.name} language={tab.language}
               parent={tab.path.split(/[\\/]/).slice(-2, -1)[0]} />}
             {tab.gitDiff && (
               <GitBranch size={12} className="text-forge-accent flex-shrink-0" />
             )}
-            {tab.extension && (
+            {(tab.extension || tab.webview) && (
               <Blocks size={12} className="text-forge-accent flex-shrink-0" />
             )}
 
             <button
               role="tab" aria-selected={isActive} tabIndex={isActive || (!hasActiveTab && index === 0) ? 0 : -1}
-              title={`${tab.path}${tab.isUnsaved ? ' · Sin guardar' : ''}`}
+              title={`${tab.webview?.owner ?? tab.path}${tab.isUnsaved ? ' · Sin guardar' : ''}`}
               className="min-w-0 flex-1 truncate text-left text-[12px] h-full"
               onKeyDown={(e) => {
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;

@@ -1,4 +1,7 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
+import { WebviewBridge } from './webviews/bridge';
+import type { WebOwner } from '../application/webview-service';
+import type { WebUpdate } from '../domain/webviews';
 import { AuthenticationService, type AuthOwner } from '../application/authentication-service';
 import type { AuthChoice, AuthRegistration, ManageAuth } from '../domain/authentication';
 import { DebugService, type DebugOwner } from '../application/debug-service';
@@ -44,6 +47,7 @@ function control<T>(channel: string, handler: (query: T) => unknown) {
 export class DesktopFeatures {
   private readonly consent = new Consent();
   readonly links: UriService;
+  private webviews: WebviewBridge;
   private debug: DebugService;
   private debugFeed = publishSnapshot('ext:debug', () => this.debug.snapshot(), 16);
   private tests: TestService;
@@ -62,6 +66,14 @@ export class DesktopFeatures {
       authorise: (owner: string, target: string) => options.access.authorise(owner, target, 'read'),
       file: async (target: string) => ((await options.fs.stat(target)).type & 1) === 1,
     };
+    this.webviews = new WebviewBridge({
+      ...access, fs: options.fs,
+      open: (value, owner) => this.links.open(value, owner),
+      approve: (owner, command) => this.consent.approve('¿Ejecutar el comando de la vista?',
+        owner + ' solicita ejecutar ' + command + '.', 'Ejecutar'),
+      send: (owner, payload) => options.host.request('features.event', { name: 'webviews', payload },
+        { extensionId: owner, timeoutMs: 15_000 }),
+    });
     this.debug = new DebugService({
       ...access, realpath: file => options.fs.realpath(file),
       activate: options.activate, changed: () => this.debugFeed.changed(),
@@ -106,6 +118,7 @@ export class DesktopFeatures {
   }
 
   connectTerminals(bridge: TerminalBridge, focused: () => Electron.WebContents | undefined) {
+    this.webviews.focused = focused;
     this.terminals = new ExtensionTerminals({
       monitor: (owner, task, cwd) => this.tasks.monitor(owner, task, cwd),
       hub: bridge.sessions, start: startProcess, trusted: this.options.trusted, workspace: this.options.workspace,
@@ -120,8 +133,9 @@ export class DesktopFeatures {
     });
   }
 
-  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner & DebugOwner)[]) {
+  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner & DebugOwner & WebOwner)[]) {
     this.consent.reset();
+    this.webviews.service.begin(records);
     this.terminals?.begin(records.map(record => record.id));
     this.debug.begin(records);
     this.tests.begin(records.map(record => record.id));
@@ -131,6 +145,7 @@ export class DesktopFeatures {
     this.scm.begin(records);
   }
   handle(owner: string, method: string, data: unknown) {
+    if (method === 'features.webviews') return this.webviews.service.update(owner, data as WebUpdate);
     if (method === 'features.debug') return this.debug.update(owner, data as DebugUpdate);
     if (method === 'features.tests') return this.tests.update(owner, data as TestUpdate);
     if (method === 'features.tasks') return this.tasks.update(owner, data as TaskUpdate);
@@ -145,6 +160,7 @@ export class DesktopFeatures {
   }
 
   register() {
+    this.webviews.register();
     this.debugFeed.register();
     control<DebugRequest>('ext:debug', query => this.debug.request(query));
     this.testFeed.register();

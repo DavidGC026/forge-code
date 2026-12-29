@@ -1,0 +1,5 @@
+body { margin: 0; padding: 32px; background: #191b20; color: #d9dce3; font: 14px system-ui; }
+p { font: 12px monospace; color: #c5a572; letter-spacing: 2px; }
+h1 { margin: 16px 0; font-weight: 560; }
+output { display: block; margin: 16px 0; }
+a { color: #f07b89; margin-right: 24px; }

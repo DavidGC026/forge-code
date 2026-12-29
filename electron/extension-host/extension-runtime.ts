@@ -553,6 +553,7 @@ export class ExtensionRuntime {
       ...terminals,
       get terminals() { return terminals.terminals; },
       get activeTerminal() { return terminals.activeTerminal; },
+      ...this.features.webviews.api(extensionId),
       ...this.features.uris.window(extensionId),
       ...this.trees.api(extensionId),
       get activeColorTheme() { return theme.current; },
