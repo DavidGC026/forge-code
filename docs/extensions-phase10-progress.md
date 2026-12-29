@@ -89,3 +89,18 @@ efímeras. En Linux también se probó el registro público con Electron.
 Se instalaron Prettier 11.0.3 y ESLint 2.4.4, se seleccionó Prettier
 10.4.0, se detectó la actualización y se revirtió a 11.0.3. Las tres
 huellas coinciden con el [corpus](./extensions-public-corpus.md).
+
+## M10.4 · Dependencias y paquetes opcionales
+
+El instalador resuelve el árbol de dependencias obligatorias antes de
+descargar la raíz. Si el VSIX declara otra dependencia, se mantiene su
+extracción en espera hasta comprobarla. Un error retira esa preparación
+sin cambiar la versión activa. Los elementos de `extensionPack` se intentan
+después y de forma independiente. Un elemento opcional con dependencias
+incompletas deja el resto disponible.
+
+Cada operación tiene un límite de 32 identificadores, comparte las consultas
+entre ramas y reconoce los ciclos. Se conservan versiones ya instaladas de
+las dependencias. Si se instaló parte del árbol antes de fallar la raíz, el
+editor sincroniza esos cambios con el host y actualiza la lista. Actualizar
+un tema respeta el tema que el usuario había elegido.

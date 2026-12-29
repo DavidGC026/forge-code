@@ -1787,9 +1787,12 @@ ipcMain.handle('ext:installFromOpenVsx', async (_event, extensionId: string, cho
   if (typeof extensionId !== 'string' || !extensionId.trim()) {
     throw new Error('Identificador de extensión requerido.');
   }
-  const result = await installFromOpenVsx(extensionId, choice);
-  await syncExtensionHost('instalación desde Open VSX');
-  return result;
+  let changed = false;
+  try {
+    return await installFromOpenVsx(extensionId, choice, () => { changed = true; });
+  } finally {
+    if (changed) await syncExtensionHost('instalación desde Open VSX');
+  }
 });
 
 ipcMain.handle('ext:searchOpenVsx', async (_event, query: string, size?: number) => {

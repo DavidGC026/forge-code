@@ -283,9 +283,9 @@ export async function installVsix(
 ): Promise<InstalledExtensionPayload | null> {
   if (!window) return null;
   const result = await dialog.showOpenDialog(window, {
-    title: 'Install extension from VSIX',
+    title: 'Instalar extensión desde VSIX',
     properties: ['openFile'],
-    filters: [{ name: 'VSCode Extension', extensions: ['vsix', 'zip'] }],
+    filters: [{ name: 'Extensión de VS Code', extensions: ['vsix', 'zip'] }],
   });
   if (result.canceled || result.filePaths.length === 0) return null;
   return installVsixFromPath(result.filePaths[0]);
@@ -482,9 +482,12 @@ export function sweepExtensionStore(): void {
 
 export const catalogVersions = (id: string) => catalog.versions(id);
 
-export async function installFromOpenVsx(extensionId: string, choice?: CatalogChoice): Promise<InstalledExtensionPayload> {
-  const record = await installById.install(extensionId, choice);
-  remotePermissions.forget(record.id);
+export async function installFromOpenVsx(extensionId: string, choice?: CatalogChoice,
+  changed?: () => void): Promise<InstalledExtensionPayload> {
+  const record = await installById.install(extensionId, choice, id => {
+    remotePermissions.forget(id);
+    changed?.();
+  });
   return entryToPayload(record);
 }
 

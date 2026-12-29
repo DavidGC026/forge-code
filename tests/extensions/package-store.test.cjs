@@ -373,7 +373,7 @@ test('rollback swaps to the retained version and can be undone', (t) => {
   );
 });
 
-function createCatalogHarness(packages) {
+function createCatalogHarness(packages, metadata = packages) {
   const h = createHarness();
   const downloads = [];
   const deletedTemp = [];
@@ -385,7 +385,7 @@ function createCatalogHarness(packages) {
   };
   const catalog = {
     async latestMetadata(id) {
-      const source = packages[id];
+      const source = metadata[id];
       if (!source) throw notFound(id);
       const manifest = JSON.parse(source);
       return {
@@ -417,7 +417,7 @@ function createCatalogHarness(packages) {
     },
     warn: (message) => h.warnings.push(message),
   });
-  return { ...h, byId, downloads, deletedTemp };
+  return { ...h, byId, downloads, deletedTemp, catalog };
 }
 
 function catalogManifest(name, extra = {}) {
@@ -664,5 +664,73 @@ test('el manifiesto y los datos comprimidos respetan las cuotas antes de instala
   assert.throws(() => h.useCase.install(vsix), { code: 'file-too-large' });
   const large = writeVsix(h.tempRoot, [manifest, { name: 'extension/large', data: 'x'.repeat(5 * 1024 * 1024), deflate: true }]);
   assert.throws(() => h.useCase.install(large), { code: 'package-too-large' });
+  assert.deepEqual(stagingLeftovers(h.rootDir), []);
+});
+
+test('an omitted manifest dependency is required before activation and before replacing an older version', async t => {
+  const id = 'forge-tests.parent';
+  const h = createCatalogHarness({
+    [id]: catalogManifest('parent', { version: '2.0.0', extensionDependencies: ['forge-tests.missing'] }),
+  }, { [id]: catalogManifest('parent', { version: '2.0.0' }) });
+  t.after(h.cleanup);
+  const original = h.useCase.install(writeVsix(h.tempRoot, [
+    { name: 'extension/package.json', data: catalogManifest('parent') },
+  ]));
+  const committed = [];
+  await assert.rejects(h.byId.install(id, undefined, key => committed.push(key)), { code: 'dependency-failed' });
+  assert.deepEqual(committed, []);
+  assert.equal(h.registry.get(id).version, original.version);
+  assert.deepEqual(stagingLeftovers(h.rootDir), []);
+  assert.equal(h.deletedTemp.length, 1);
+});
+
+test('manifest-only dependencies and packs install once, in order, even with cycles', async t => {
+  const id = 'forge-tests.parent', required = 'forge-tests.dep', member = 'forge-tests.member';
+  const h = createCatalogHarness({
+    [id]: catalogManifest('parent', { extensionDependencies: [required], extensionPack: [member] }),
+    [required]: catalogManifest('dep', { extensionDependencies: [id], extensionPack: [member] }),
+    [member]: catalogManifest('member', { extensionPack: [id] }),
+  }, { [id]: catalogManifest('parent'), [required]: catalogManifest('dep'), [member]: catalogManifest('member') });
+  t.after(h.cleanup);
+  const committed = [];
+  await h.byId.install(id, undefined, key => committed.push(key));
+  assert.deepEqual(committed, [required, id, member]);
+  assert.deepEqual(h.downloads, [id, required, member]);
+  assert.deepEqual(stagingLeftovers(h.rootDir), []);
+  assert.equal(h.warnings.length, 0);
+});
+
+test('a broken optional dependency tree leaves the parent and the rest of the pack usable', async t => {
+  const h = createCatalogHarness({
+    'forge-tests.parent': catalogManifest('parent', { extensionPack: ['forge-tests.broken', 'forge-tests.good'] }),
+    'forge-tests.broken': catalogManifest('broken', { extensionDependencies: ['forge-tests.missing'] }),
+    'forge-tests.good': catalogManifest('good'),
+  });
+  t.after(h.cleanup);
+  const record = await h.byId.install('forge-tests.parent');
+  assert.equal(record.id, 'forge-tests.parent');
+  assert.deepEqual(h.downloads, ['forge-tests.parent', 'forge-tests.good']);
+  assert.equal(h.registry.get('forge-tests.broken'), null);
+  assert.match(h.warnings[0], /forge-tests\.broken.*forge-tests\.missing/);
+});
+
+test('a pack cannot turn a required dependency into an optional one', async t => {
+  const h = createCatalogHarness({
+    'forge-tests.parent': catalogManifest('parent', { extensionDependencies: ['forge-tests.first', 'forge-tests.second'] }),
+    'forge-tests.first': catalogManifest('first', { extensionPack: ['forge-tests.shared'] }),
+    'forge-tests.second': catalogManifest('second', { extensionDependencies: ['forge-tests.shared'] }),
+    'forge-tests.shared': catalogManifest('shared'),
+  });
+  t.after(h.cleanup);
+  const download = h.catalog.downloadVsix;
+  h.catalog.downloadVsix = async meta => {
+    if (meta.id === 'forge-tests.shared') throw Error('Descarga interrumpida');
+    return download(meta);
+  };
+  const committed = [];
+  await assert.rejects(h.byId.install('forge-tests.parent', undefined, key => committed.push(key)), { code: 'dependency-failed' });
+  assert.deepEqual(committed, ['forge-tests.first']);
+  assert.equal(h.registry.get('forge-tests.parent'), null);
+  assert.equal(h.registry.get('forge-tests.second'), null);
   assert.deepEqual(stagingLeftovers(h.rootDir), []);
 });

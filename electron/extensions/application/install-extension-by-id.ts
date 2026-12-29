@@ -9,138 +9,116 @@ export interface InstallExtensionByIdOptions {
   catalog: ExtensionCatalog;
   installer: InstallExtensionFromVsix;
   registry: ExtensionRegistry;
-  /** Deletes a temp VSIX produced by the catalog; injected for tests. */
   deleteTempFile: (filePath: string) => void;
-  /** Diagnostics sink; defaults to console.warn. */
   warn?: (message: string) => void;
-  /** Safety bound for pathological dependency graphs. */
   maxExtensions?: number;
 }
 
-interface PlanStep {
-  id: string;
-  meta: CatalogExtensionMetadata;
-  /** Required steps abort the whole install on failure; pack entries warn. */
-  required: boolean;
+type OnInstalled = (id: string) => void;
+
+export class InstallExtensionById {
+  constructor(private readonly options: InstallExtensionByIdOptions) {}
+
+  install(extensionId: string, choice?: CatalogChoice, onInstalled?: OnInstalled) {
+    return new InstallPlan(this.options, extensionId.trim().toLowerCase(), choice, onInstalled).run();
+  }
 }
 
-/**
- * Marketplace install with up-front dependency resolution. The graph is
- * resolved from catalog metadata before anything downloads, ordered so
- * dependencies install before their dependents — a required dependency
- * that fails aborts *before* the requested extension is installed,
- * matching VS Code. `extensionPack` entries install best-effort. The
- * visited set makes dependency cycles terminate: every id is resolved at
- * most once per operation.
- */
-export class InstallExtensionById {
+/** Each operation shares one metadata snapshot per id. Required dependency
+ * trees resolve first. Optional pack members are attempted only after
+ * installing their parent, each with its own required dependency tree. */
+class InstallPlan {
+  private readonly metadata = new Map<string, Promise<CatalogExtensionMetadata>>();
+  private readonly active = new Set<string>();
+  private readonly optional = new Set<string>();
   private readonly warn: (message: string) => void;
-  private readonly maxExtensions: number;
+  private readonly limit: number;
 
-  constructor(private readonly options: InstallExtensionByIdOptions) {
-    this.warn = options.warn ?? ((message) => console.warn('[forge:ext]', message));
-    this.maxExtensions = options.maxExtensions ?? 32;
+  constructor(private options: InstallExtensionByIdOptions, private root: string,
+    private choice?: CatalogChoice, private onInstalled?: OnInstalled) {
+    this.warn = options.warn ?? (message => console.warn('[forge:ext]', message));
+    this.limit = options.maxExtensions ?? 32;
   }
 
-  async install(extensionId: string, choice?: CatalogChoice): Promise<InstalledExtensionRecord> {
-    const rootId = extensionId.trim().toLowerCase();
-    const visited = new Set<string>();
-    const pending: PlanStep[] = [];
-    await this.resolve(rootId, true, rootId, visited, pending, choice);
-
-    let rootRecord: InstalledExtensionRecord | null = null;
-    while (pending.length > 0) {
-      const step = pending.shift()!;
-      const isRoot = step.id === rootId;
-      // The root always (re)installs — that is also the update path.
-      if (!isRoot && this.options.registry.get(step.id)) continue;
-
-      let record: InstalledExtensionRecord;
+  async run(): Promise<InstalledExtensionRecord> {
+    const result = await this.installTree(this.root);
+    for (const id of this.optional) {
+      if (this.options.registry.get(id)) continue;
       try {
-        record = await this.downloadAndInstall(step);
-      } catch (err) {
-        if (isRoot) throw err;
-        if (step.required) {
-          throw new ExtensionInstallError(
-            'dependency-failed',
-            `"${rootId}" requiere "${step.id}", que no se pudo instalar: ${
-              (err as Error).message
-            }`,
-          );
-        }
-        this.warn(`extensión del pack "${step.id}" omitida: ${(err as Error).message}`);
-        continue;
+        await this.installTree(id);
+      } catch (error) {
+        this.warn('Se omitió la extensión opcional ' + id + '. ' + (error as Error).message);
       }
-      if (isRoot) rootRecord = record;
-
-      // Safety net: manifest dependencies the catalog metadata missed
-      // resolve now and jump the queue so they install right away.
-      const missing: PlanStep[] = [];
-      for (const dependencyId of record.extensionDependencies) {
-        if (visited.has(dependencyId) || this.options.registry.get(dependencyId)) continue;
-        await this.resolve(dependencyId, true, rootId, visited, missing);
-      }
-      pending.unshift(...missing);
     }
-
-    if (!rootRecord) {
-      throw new ExtensionInstallError('not-found', `"${extensionId}" no se pudo instalar.`);
-    }
-    return rootRecord;
+    return result;
   }
 
-  /** Depth-first post-order: a node's required deps precede it in `plan`. */
-  private async resolve(
-    id: string,
-    required: boolean,
-    rootId: string,
-    visited: Set<string>,
-    plan: PlanStep[],
-    choice?: CatalogChoice,
-  ): Promise<void> {
-    if (visited.has(id)) return;
-    visited.add(id);
-    if (visited.size > this.maxExtensions) {
-      throw new ExtensionInstallError(
-        'dependency-failed',
-        `La resolución de dependencias superó ${this.maxExtensions} extensiones.`,
-      );
-    }
-    const isRoot = id === rootId;
-    // Installed dependencies stay at their current version — no metadata
-    // fetch, no implicit update.
-    if (!isRoot && this.options.registry.get(id)) return;
+  private async installTree(id: string) {
+    await this.resolve(id, new Set());
+    return this.visit(id);
+  }
 
-    let meta: CatalogExtensionMetadata;
+  private async resolve(id: string, seen: Set<string>): Promise<void> {
+    if (seen.has(id) || this.active.has(id) || (id !== this.root && this.options.registry.get(id))) return;
+    seen.add(id);
+    if (!this.metadata.has(id)) {
+      if (this.metadata.size >= this.limit) throw new ExtensionInstallError('dependency-failed',
+        'La resolución de dependencias superó ' + this.limit + ' extensiones.');
+      this.metadata.set(id, this.options.catalog.latestMetadata(id, id === this.root ? this.choice : undefined));
+    }
+    const info = await this.metadata.get(id)!;
+    for (const dependency of info.extensionDependencies) {
+      try {
+        await this.resolve(dependency, seen);
+      } catch (err) { throw this.failure(id, dependency, err); }
+    }
+  }
+
+  private failure(id: string, dependency: string, err: unknown) {
+    if (err instanceof ExtensionInstallError && err.code === 'dependency-failed') return err;
+    return new ExtensionInstallError('dependency-failed',
+      id + ' requiere ' + dependency + '. ' + (err as Error).message);
+  }
+
+  private async ensure(id: string, dependencies: string[]) {
+    for (const dependency of dependencies) {
+      if (this.active.has(dependency) || this.options.registry.get(dependency)) continue;
+      try {
+        // Some registries omit dependencies that are present in the VSIX.
+        if (!this.metadata.has(dependency)) await this.resolve(dependency, new Set());
+        await this.visit(dependency);
+      } catch (err) { throw this.failure(id, dependency, err); }
+    }
+  }
+
+  private enqueue(members: string[]) {
+    for (const member of members) {
+      if (this.optional.size >= this.limit) {
+        this.warn('Se alcanzó el límite de extensiones opcionales por instalación.');
+        break;
+      }
+      if (member !== this.root) this.optional.add(member);
+    }
+  }
+
+  private async visit(id: string): Promise<InstalledExtensionRecord> {
+    const meta = await this.metadata.get(id)!;
+    this.active.add(id);
     try {
-      meta = await this.options.catalog.latestMetadata(id, choice);
-    } catch (err) {
-      if (isRoot) throw err;
-      if (required) {
-        throw new ExtensionInstallError(
-          'dependency-failed',
-          `"${rootId}" requiere "${id}", que no se pudo resolver: ${(err as Error).message}`,
+      await this.ensure(id, meta.extensionDependencies);
+      const { file, sha256, source } = await this.options.catalog.downloadVsix(meta);
+      try {
+        const record = await this.options.installer.installWithDependencies(
+          file, { id, version: meta.version, sha256, source }, deps => this.ensure(id, deps),
         );
+        this.onInstalled?.(record.id);
+        this.enqueue(record.extensionPack);
+        this.enqueue(meta.extensionPack);
+        return record;
+      } finally {
+        try { this.options.deleteTempFile(file); }
+        catch { this.warn('No se pudo retirar el archivo temporal de ' + id + '.'); }
       }
-      this.warn(`extensión del pack "${id}" omitida: ${(err as Error).message}`);
-      return;
-    }
-
-    for (const dependencyId of meta.extensionDependencies) {
-      await this.resolve(dependencyId, true, rootId, visited, plan);
-    }
-    plan.push({ id, required, meta });
-    for (const packId of meta.extensionPack) {
-      await this.resolve(packId, false, rootId, visited, plan);
-    }
-  }
-
-  private async downloadAndInstall({ id, meta }: PlanStep): Promise<InstalledExtensionRecord> {
-    const { file, sha256, source } = await this.options.catalog.downloadVsix(meta);
-    try {
-      return this.options.installer.install(file, { id, version: meta.version, sha256, source });
-    } finally {
-      this.options.deleteTempFile(file);
-    }
+    } finally { this.active.delete(id); }
   }
 }

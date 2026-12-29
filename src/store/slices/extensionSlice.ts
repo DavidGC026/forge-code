@@ -390,9 +390,10 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
       if (!window.electronAPI?.ext?.installFromOpenVsx) {
         throw new Error('La instalación desde Marketplace requiere abrir Forge como app de Electron.');
       }
-      const installed = await window.electronAPI.ext.installFromOpenVsx(extensionId, choice);
-      await get().refreshExtensions();
-      const firstTheme = installed.themes[0];
+      const isNew = !get().installedExtensions.some(entry => entry.id === extensionId.trim().toLowerCase());
+      const installed = await window.electronAPI.ext.installFromOpenVsx(extensionId, choice)
+        .finally(() => get().refreshExtensions());
+      const firstTheme = isNew && installed.enabled && installed.themes[0];
       if (firstTheme) {
         await get().setColorTheme(firstTheme.id);
       }
