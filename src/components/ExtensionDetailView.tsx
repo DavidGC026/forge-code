@@ -7,6 +7,7 @@ import ExtensionSettingsSection from './ExtensionSettingsSection';
 import ExtensionContributionsSection from './ExtensionContributionsSection';
 import InstalledOverview from './Extensions/InstalledOverview';
 import CatalogView from './Extensions/CatalogView';
+import { PackageUpdates } from './Extensions/Updates';
 import { InstalledActions } from './Extensions/InstalledActions';
 
 const pages = { overview: 'Resumen', commands: 'Comandos', settings: 'Configuración', catalog: 'Versiones y documentación' };
@@ -15,6 +16,7 @@ type Page = keyof typeof pages;
 export default function ExtensionDetailView({ extension }: { extension: MarketplaceExtension }) {
   const id = extension.id;
   const local = useStore(s => s.installedExtensions.find(entry => entry.id === id));
+  const safe = useStore(s => s.safeMode.active);
   const [selected, select] = useState<Page>(local ? 'overview' : 'catalog');
   const [removed, setRemoved] = useState(!!local);
   useEffect(() => { if (local) setRemoved(true); }, [local]);
@@ -39,8 +41,8 @@ export default function ExtensionDetailView({ extension }: { extension: Marketpl
             </div>
             <div className="mt-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap text-[11px] text-forge-text-dim">
               <code className="break-all">{id}</code>
-              {local ? <span className={local.enabled ? 'text-emerald-300' : 'text-forge-gold'}>
-                {local.enabled ? 'Habilitada' : 'Deshabilitada'}
+              {local ? <span className={local.enabled && !safe ? 'text-emerald-300' : 'text-forge-gold'}>
+                {!local.enabled ? 'Deshabilitada' : safe ? 'Modo seguro' : 'Habilitada'}
               </span> : <>
                 {extension.downloadCount > 0 && <span className="flex gap-1 items-center"><Download size={11}/>{count.format(extension.downloadCount)} descargas</span>}
                 {extension.averageRating !== null && <span className="flex items-center gap-1">
@@ -52,7 +54,7 @@ export default function ExtensionDetailView({ extension }: { extension: Marketpl
           </div>
         </div>
         {item.description && <p className="mt-4 text-[13px] leading-relaxed break-words">{item.description}</p>}
-        {local && <InstalledActions item={local}/>}
+        {local && <><InstalledActions item={local}/><PackageUpdates id={local.id}/></>}
       </header>
       {local && <nav aria-label="Secciones de la extensión" className="flex flex-wrap gap-x-5 border-b border-forge-border mb-5">
         {tabs.map(page => <button key={page} onClick={() => select(page)} aria-current={visible === page ? 'page' : undefined}

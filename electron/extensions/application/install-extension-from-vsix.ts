@@ -1,11 +1,15 @@
+import { policyFor } from '../domain/extension-updates';
 import type { PackageSource } from '../domain/catalog';
 import type { ExtensionPackageStore, StagedExtensionPackage } from './ports/extension-package-store';
 import type { ExtensionRegistry } from './ports/extension-registry';
 import { ExtensionInstallError } from '../domain/extension-install-error';
-import type { InstalledExtensionRecord } from '../domain/extension-manifest';
+import type { InstalledExtensionRecord, NormalizedExtensionManifest } from '../domain/extension-manifest';
 import { checkVscodeEngine, FORGE_VSCODE_API_VERSION } from '../domain/vscode-engine';
 
-type Expected = { id: string; version: string; sha256?: string; source?: PackageSource };
+type Expected = {
+  id: string; version: string; sha256?: string; source?: PackageSource;
+  validate?: (manifest: NormalizedExtensionManifest) => void;
+};
 
 export interface InstallExtensionFromVsixOptions {
   packageStore: ExtensionPackageStore;
@@ -65,6 +69,7 @@ export class InstallExtensionFromVsix {
       if (expected.sha256 && staged.sha256 !== expected.sha256)
         throw new ExtensionInstallError('integrity-failed', 'El VSIX cambió antes de instalarse.');
     }
+    expected?.validate?.(staged.manifest);
     const compatibility = checkVscodeEngine(staged.manifest.enginesVscode, this.apiVersion);
     if (compatibility === 'incompatible') {
       throw new ExtensionInstallError(
@@ -92,6 +97,8 @@ export class InstallExtensionFromVsix {
       const next: InstalledExtensionRecord = {
         ...staged.manifest, dir, sha256: staged.sha256, enabled: previous?.enabled ?? true,
         source: source ?? { kind: 'local' },
+        ...(source?.kind === 'open-vsx' && previous?.source?.kind === 'open-vsx'
+          && { updatePolicy: policyFor(previous) }),
         ...(previousVersion && { previousVersion }),
       };
       this.options.registry.upsert(next);

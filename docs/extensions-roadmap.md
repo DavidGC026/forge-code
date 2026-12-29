@@ -372,7 +372,7 @@ Objetivo: convertir la plataforma en una experiencia mantenible para usuarios.
 
 Trabajo:
 
-- Perfiles, auto-update configurable, prerelease y update channels.
+- Perfiles, [actualizaciones configurables y canales](./extensions-marketplace.md).
 - Compatibility dashboard por extensión y API faltante.
 - Runtime status, activation time, logs, crash history y export diagnostic.
 - Recommendations, extension packs y workspace recommendations.

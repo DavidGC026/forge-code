@@ -7,6 +7,7 @@ import type { LayoutSlice } from './slices/layoutSlice';
 import type { TerminalSlice } from './slices/terminalSlice';
 import type { GitSlice } from './slices/gitSlice';
 import type { RemoteSlice } from './slices/remoteSlice';
+import type { UpdateSlice } from './slices/updateSlice';
 import type { MarketplaceSlice } from './slices/marketplaceSlice';
 import type { ExtensionSlice } from './slices/extensionSlice';
 
@@ -313,6 +314,7 @@ export type EditorState =
   TerminalSlice &
   GitSlice &
   RemoteSlice &
+  UpdateSlice &
   MarketplaceSlice &
   ExtensionSlice &
   EditorSlice &

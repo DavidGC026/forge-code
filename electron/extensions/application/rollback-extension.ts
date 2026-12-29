@@ -1,3 +1,4 @@
+import { policyFor } from '../domain/extension-updates';
 import type { ExtensionPackageStore } from './ports/extension-package-store';
 import type { ExtensionRegistry } from './ports/extension-registry';
 import type { ManifestReader } from './ports/manifest-reader';
@@ -51,6 +52,7 @@ export class RollbackExtension {
       dir: previousDir,
       ...(previous.sha256 ? { sha256: previous.sha256 } : {}),
       enabled: current.enabled,
+      ...(previous.source?.kind === 'open-vsx' && { updatePolicy: { ...policyFor(current), paused: true } }),
       ...(previous.source && { source: previous.source }),
       previousVersion: {
         version: current.version,

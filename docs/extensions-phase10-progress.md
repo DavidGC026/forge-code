@@ -171,3 +171,33 @@ al idioma original, la selección de **Noche clara** y su persistencia al
 reiniciar. Con una instalación previa de Prettier 10.4.0 se verificaron los
 títulos y las 32 descripciones. Tras revertir a 11.0.3 se vieron los 33
 ajustes sin claves de traducción pendientes.
+
+## M10.8 · Actualizaciones y pausa
+
+**Extensiones → Buscar actualizaciones** abre `@updates`. El valor inicial
+es manual. El aviso al iniciar consulta hasta tres extensiones a la vez.
+La opción de descarga prepara paquetes en segundo plano para el próximo
+arranque. Solo se envían al catálogo identificadores con origen registrado en
+Open VSX. Una extensión deshabilitada o en pausa puede comprobarse de
+forma manual. El modo seguro suspende las tareas de inicio.
+
+Cada ficha de Open VSX permite elegir el canal estable o incluir versiones
+preliminares. Revertir a otra versión de Open VSX pausa la actualización
+automática de ese paquete. Cambiar de canal, pausar, desinstalar o
+reemplazar una extensión invalida la preparación correspondiente. El botón
+de actualización manual utiliza la versión anunciada.
+
+Solo se preparan automáticamente VSIX con firma de Open VSX, hasta ocho
+archivos y 384 MiB por perfil. El editor aplica las descargas antes de abrir
+la primera ventana y cargar extensiones. Vuelve a validar la versión y el
+SHA-256 de partida, la plataforma, la selección de canal, la antigüedad
+máxima de 14 días, los permisos de actualización, el SHA-256 de la descarga,
+el manifiesto y la API. Una dependencia nueva requiere intervención manual.
+Los errores se muestran en la sección de actualizaciones.
+
+Se verificaron pausas durante la transferencia, doble comprobación,
+canales, revocación, modo seguro, archivos sustituidos, enlaces y rechazo de
+nuevas dependencias. Con Open VSX se preparó Prettier 11.0.3 mientras
+10.4.0 seguía instalada. El siguiente inicio, en un entorno de escritorio
+aislado sin red, aplicó el paquete antes de activar el host. El formato de
+documento y selección funcionó y la copia de 10.4.0 quedó disponible.

@@ -104,6 +104,7 @@ function MenuButton({
 }
 
 export default function ActivityBar() {
+  const updates = useStore(s => s.updateStatus.available.length);
   const activeSidebarPanel = useStore((s) => s.activeSidebarPanel);
   const sidebarVisible = useStore((s) => s.sidebarVisible);
   const setSidebarPanel = useStore((s) => s.setSidebarPanel);
@@ -146,6 +147,8 @@ export default function ActivityBar() {
             >
               {item.icon}
               <span className="hidden lg:inline max-w-[160px] truncate">{item.title}</span>
+              {item.id === 'extensions' && updates > 0 && <span title={'Actualizaciones disponibles · ' + updates}
+                className="inline-flex items-center justify-center bg-forge-accent/20 text-rose-300 min-w-4 px-1 text-[10px] rounded">{updates}</span>}
               {/* Active bottom border accent */}
               {isActive && (
                 <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-forge-accent rounded-t" />

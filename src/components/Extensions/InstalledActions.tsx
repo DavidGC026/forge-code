@@ -30,7 +30,7 @@ export function InstalledActions({ item }: { item: InstalledExtension }) {
       <Power size={13}/>{item.enabled ? 'Deshabilitar' : 'Habilitar'}
     </button>
     {item.previousVersion && <button className={action} onClick={() => void rollback(item.id)} disabled={busy}>
-      <RotateCcw size={13}/> Volver a {item.previousVersion}
+      <RotateCcw size={13}/>{item.previousVersion === latest ? 'Usar la copia local ' : 'Volver a '}{item.previousVersion}
     </button>}
     {item.enabled && formatters.includes(item.id) && <button className={action} aria-pressed={selected === item.id}
       onClick={() => select(selected === item.id ? 'auto' : item.id)}>

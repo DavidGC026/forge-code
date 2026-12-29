@@ -47,6 +47,8 @@ import {
   checkExtensionUpdates,
   rollbackExtension,
   sweepExtensionStore,
+  applyPendingUpdates,
+  updateBridge,
   uninstallExtension,
   setExtensionEnabled,
   setActiveTheme,
@@ -1769,6 +1771,7 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 });
 
 // ── Extensions (VSIX / Open VSX) ───────────────────────────────────────────
+updateBridge.register();
 extensionUiBridge.register();
 desktopFeatures.register();
 treeBridge.register();
@@ -2168,7 +2171,9 @@ else app.whenReady().then(async () => {
   // No install is in flight yet: safe moment to drop abandoned staging and
   // orphan directories a post-commit failure could have left in the store.
   sweepExtensionStore();
+  applyPendingUpdates();
   createWindow();
+  void updateBridge.updates.check(true);
 });
 
 app.on('window-all-closed', () => {
@@ -2208,6 +2213,7 @@ app.on('will-quit', event => {
 // Final safety net: if the app quits without going through window-all-closed
 // (e.g. force-quit on macOS), still try to stop the live server.
 app.on('before-quit', () => {
+  updateBridge.updates.interrupt();
   void stopLiveServer().catch(() => undefined);
   claudeIdeServer.dispose();
 });

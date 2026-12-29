@@ -5,6 +5,8 @@ import { customResource, type VirtualUpdate } from './extensions/domain/virtual-
 import { SshExecution } from './extensions/infrastructure/hosts/ssh/execution';
 import { webWorkerHost } from './extensions/infrastructure/hosts/web-worker';
 import { RemotePermissions } from './extensions/application/remote-permissions';
+import { bindUpdates } from './extensions/ipc/updates';
+import { UpdateStore } from './extensions/infrastructure/update-store';
 import { HostSession } from './extensions/application/host-session';
 import { effectiveActivationEvents } from './extensions/domain/activation-events';
 import type { EditorRequests } from './extensions/ipc/editor-requests';
@@ -244,7 +246,7 @@ function selectedColorTheme(): ThemeState {
   const id = loadConfig().activeTheme;
   if (!id || typeof id !== 'string') return defaultTheme;
   const entry = extensionRegistry.list().find(owner => owner.enabled &&
-    owner.themes.some(theme => toMonacoThemeId(owner.id, theme.label) === id));
+    owner.themes.some(theme => toMonacoThemeId(owner.id, theme.originalLabel ?? theme.label) === id));
   const theme = entry && themeReader.read(entry).find(theme => theme.id === id);
   return theme ? { id, kind: kindForTheme(theme) } : defaultTheme;
 }
@@ -372,6 +374,21 @@ const safeModeService = new SafeModeService({
   argv: () => process.argv,
 });
 
+export const updateBridge = bindUpdates({
+  registry: extensionRegistry, installer: installFromVsix, catalog, checker: updateChecker,
+  safeMode: () => safeModeService.active,
+  store: new UpdateStore({ read: loadConfig, write: saveConfig,
+    directory: () => path.join(app.getPath('userData'), 'pending-extension-updates') }),
+  deleteTemp: file => fs.rmSync(file, { force: true }),
+});
+const { updates } = updateBridge;
+
+export function applyPendingUpdates() {
+  try {
+    if (profileConfig.hasInventory(extensionRegistry.list())) updates.applyOnStartup();
+  } catch { console.warn('[forge:ext] Se omitió la instalación de actualizaciones pendientes.'); }
+}
+
 export function getSafeModeStatus(): SafeModeStatus {
   return safeModeService.status();
 }
@@ -380,6 +397,7 @@ export function getSafeModeStatus(): SafeModeStatus {
  *  status; throws `SafeModeError` when the command line holds it on. */
 export async function setSafeMode(enabled: boolean, reason?: string): Promise<SafeModeStatus> {
   const status = safeModeService.set(enabled, reason);
+  if (status.active) updates.interrupt();
   if (status.active) remotePermissions.clear();
   await syncExtensionHost(enabled ? 'modo seguro activado' : 'modo seguro desactivado');
   return status;
@@ -423,6 +441,7 @@ const rollback = new RollbackExtension({
 export function installVsixFromPath(vsixPath: string): InstalledExtensionPayload {
   const record = installFromVsix.install(vsixPath);
   remotePermissions.forget(record.id);
+  updates.inventoryChanged(record.id);
   return entryToPayload(record);
 }
 
@@ -430,6 +449,7 @@ export function installVsixFromPath(vsixPath: string): InstalledExtensionPayload
 export function rollbackExtension(id: string): InstalledExtensionPayload {
   const record = rollback.rollback(id);
   remotePermissions.forget(record.id);
+  updates.inventoryChanged(record.id);
   return entryToPayload(record);
 }
 
@@ -485,6 +505,7 @@ export async function installFromOpenVsx(extensionId: string, choice?: CatalogCh
   changed?: () => void): Promise<InstalledExtensionPayload> {
   const record = await installById.install(extensionId, choice, id => {
     remotePermissions.forget(id);
+    updates.inventoryChanged(id);
     changed?.();
   });
   return entryToPayload(record);
@@ -498,6 +519,7 @@ export function setExtensionEnabled(id: string, enabled: boolean): boolean {
   const entry = extensionRegistry.get(id);
   if (!entry || entry.enabled === enabled) return Boolean(entry);
   extensionRegistry.upsert({ ...entry, enabled });
+  updates.inventoryChanged(entry.id);
   if (!enabled) remotePermissions.forget(id);
   return true;
 }
@@ -505,6 +527,7 @@ export function setExtensionEnabled(id: string, enabled: boolean): boolean {
 export function uninstallExtension(id: string): boolean {
   const entry = extensionRegistry.remove(id);
   if (!entry) return false;
+  updates.inventoryChanged(entry.id);
   try {
     // Only delete directories we created under our own extensions root.
     // Installs are versioned (`<root>/<id>/<version>`), so remove the whole

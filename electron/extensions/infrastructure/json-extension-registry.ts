@@ -1,3 +1,4 @@
+import { readPolicy } from '../domain/extension-updates';
 import { packageSource } from '../domain/catalog';
 import { CONTRIBUTION_SCHEMA, type InstalledContributions } from './installed-contributions';
 import { readTaskDefinitions } from '../domain/tasks';
@@ -270,6 +271,7 @@ export function decodeInstalledExtensionRecord(
     ...(Array.isArray(raw.viewsContainers) && { viewsContainers: readContainers(raw.viewsContainers) }),
     capabilities: capabilities(raw.capabilities),
     dir: raw.dir,
+    ...(readPolicy(raw.updatePolicy) && { updatePolicy: readPolicy(raw.updatePolicy) }),
     ...(packageSource(raw.source) && { source: packageSource(raw.source) }),
     ...(typeof raw.sha256 === 'string' && raw.sha256 ? { sha256: raw.sha256 } : {}),
     // Only an explicit `false` disables; legacy records predate the flag.

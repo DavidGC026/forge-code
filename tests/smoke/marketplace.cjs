@@ -31,6 +31,15 @@ async function run({ evaluate, wait, insertText, click, reload }) {
   await search('@builtin');
   await wait('los proveedores integrados', 'document.querySelector("aside").innerText.includes("Formateador integrado")');
   await click('Limpiar búsqueda');
+  await click('Buscar actualizaciones');
+  await wait('la comprobación manual', 'electronAPI.ext.updates.snapshot().then(s => s.checkedAt && !s.checking && s.checkedCount === 0 && !s.problems.length)');
+  await evaluate(`(() => {
+    const select = document.querySelector('select[aria-label="Actualizaciones de extensiones"]');
+    select.value = 'notify';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await click('Pausar y descartar descargas');
+  await wait('las preferencias', 'electronAPI.ext.updates.snapshot().then(s => s.mode === "notify" && s.paused)');
   await click('Open VSX');
   await wait('la conexión fallida', 'document.querySelector("aside").innerText.includes("Reintentar")');
   await click('Versiones y documentación');
@@ -50,6 +59,7 @@ async function run({ evaluate, wait, insertText, click, reload }) {
   await wait('la clave de tema original', 'electronAPI.ext.list().then(s => s.activeTheme === "forge-tests-localized-theme-name")');
   await reload();
   await evaluate('if (!document.querySelector("input[aria-label=\'Buscar extensiones\']")) document.querySelector("[title=Extensiones]").click()');
+  assert.ok(await evaluate('electronAPI.ext.updates.snapshot().then(s => s.mode === "notify" && s.paused)'));
   await click('Temas e iconos');
   await wait('el tema al recargar', theme + '?.getAttribute("aria-pressed") === "true"');
   console.log('Traducción, texto predeterminado e identidad de tema al recargar OK');

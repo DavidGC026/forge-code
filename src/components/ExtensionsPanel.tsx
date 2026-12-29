@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { filters, parseSearch, type ExtensionFilter } from '../extensions/extensionSearch';
 import { tool } from './Extensions/ExtensionIcon';
 import { BuiltinList, InstalledList } from './Extensions/InstalledList';
+import { UpdateOptions } from './Extensions/Updates';
 import MarketplaceList from './Extensions/MarketplaceList';
 import ThemePicker from './Extensions/ThemePicker';
 import WorkspaceTrustBanner from './WorkspaceTrustBanner';
@@ -16,7 +17,7 @@ export default function ExtensionsPanel() {
   const install = useStore(s => s.installVsixExtension);
   const updates = useStore(s => s.extensionUpdates);
   const check = useStore(s => s.checkExtensionUpdates);
-  const [checking, setChecking] = useState(false);
+  const checking = useStore(s => s.updateStatus.checking);
   const [search, setSearch] = useState('');
   const [scope, setScope] = useState<ExtensionFilter>('installed');
   const [themes, setThemes] = useState(false);
@@ -33,9 +34,8 @@ export default function ExtensionsPanel() {
     scroll.current?.scrollTo(0, 0);
   };
   const refresh = async () => {
-    setChecking(true);
     choose('updates', false);
-    try { await check(); } finally { setChecking(false); }
+    await check();
   };
   const tab = (selected: boolean) => 'py-1.5 px-1.5 border-b-2 text-[11px] focus-visible:outline-forge-accent ' +
     (selected ? 'text-forge-text-strong border-forge-accent' : 'text-forge-text-dim border-transparent hover:text-forge-text-strong');
@@ -95,8 +95,10 @@ export default function ExtensionsPanel() {
         <button className={tool} title="Quitar filtro" aria-label="Quitar filtro" onClick={() => choose('installed')}><X size={12}/></button>
       </div>}
       {themes ? <ThemePicker/> : market ? <MarketplaceList query={query}/> : filter === 'builtin' ? <BuiltinList query={query}/> :
-        checking && filter === 'updates' ? <p role="status" className="px-3 py-4 text-[12px] text-forge-text-dim">Buscando actualizaciones…</p> :
-          <InstalledList filter={filter} query={query} discover={() => choose('market')}/>}
+        <>
+          {filter === 'updates' && <UpdateOptions/>}
+          <InstalledList filter={filter} query={query} discover={() => choose('market')}/>
+        </>}
     </div>
   </div>;
 }

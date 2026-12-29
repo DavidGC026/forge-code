@@ -538,6 +538,7 @@ test('update check reports only extensions with a newer catalog version', async 
     { name: 'extension/package.json', data: manifestSource() },
   ]));
 
+  h.registry.upsert({ ...record, source: { kind: 'open-vsx', targetPlatform: 'universal', preRelease: false, verification: 'signature' } });
   const checker = (latest) => new CheckExtensionUpdates({
     registry: h.registry,
     warn: (message) => h.warnings.push(message),

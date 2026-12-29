@@ -363,6 +363,7 @@ export default function App() {
     useStore.setState({ activeSidebarPanel: panel, sidebarVisible: true });
   }), []);
   useEffect(() => useStore.getState().watchExtensionHost(), []);
+  useEffect(() => useStore.getState().watchUpdates(), []);
 
   // Extension settings can change from the main process (workspace switch,
   // another window's write): re-resolve the configuration on every push.

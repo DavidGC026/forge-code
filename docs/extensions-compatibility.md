@@ -30,7 +30,7 @@ El motor declarativo cerró en el Milestone 2.
 | Instalación Open VSX | `compatible` | Control de versión, identidad y procedencia. Verificación de SHA-256 y firma del archivo cuando se publican. Dependencias declaradas en el registro y el VSIX antes de activar. Paquetes opcionales por separado |
 | VSIX local | `partial` | [Validación de ZIP](./extensions-phase10-progress.md), rutas y cuotas antes de extraer. SHA-256 local. Sin origen de catálogo ni instalación automática de dependencias |
 | Uninstall | `partial` | Retira la extensión del registro, reinicia los procesos afectados y limpia archivos huérfanos si el inventario se puede verificar |
-| Update/rollback | `compatible` | [Reversión](./extensions-phase10-progress.md) a la versión anterior, incluso tras reinstalar. Los errores de escritura restauran el paquete previo |
+| Update/rollback | `compatible` | [Comprobación manual, aviso y descarga firmada para reinicio](./extensions-marketplace.md). Canales por paquete, pausa global o individual y reversión incluso tras reinstalar |
 | Registry local | `compatible` | Puerto/adaptador tipado, escritura atómica y decoder tolerante con legacy |
 | IPC de tienda | `partial` | Preload tipado, handshake list v1, `ext:config:*` y `ext:host:*`; el envelope RPC es del host, no de la tienda |
 | Textos de manifiesto | `partial` | [Traducciones en español y textos originales](./extensions-phase10-progress.md) para nombres, comandos, ajustes y etiquetas. Se conserva la identidad de los temas |

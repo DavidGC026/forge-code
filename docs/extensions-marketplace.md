@@ -1,171 +1,98 @@
 # Tienda de extensiones
 
-Estado: **implementación actual** (2026-08-22). El plan y la matriz
-mandan: [extensions-roadmap.md](./extensions-roadmap.md),
-[extensions-compatibility.md](./extensions-compatibility.md).
+Abre **Extensiones** en la barra de herramientas. Forge instala archivos
+VSIX y paquetes de [Open VSX](https://open-vsx.org/). El
+[informe de compatibilidad](./extensions-compatibility.md) detalla el
+alcance de las API. La [verificación de la tienda](./extensions-phase10-progress.md)
+explica los límites de descarga y las pruebas con paquetes reales.
 
-Forge instala VSIX desde **Open VSX** o desde un `.vsix` / `.zip` local.
-El Marketplace de Microsoft no se usa: su licencia cubre productos de
-VS Code, no a Forge. Decisión de producto en
-[extensions-architecture.md](./extensions-architecture.md) §17.
+## Buscar y abrir una ficha
 
-“Instalada” no significa “compatible”. La UI tiene que mostrar el
-reporte, no un badge genérico *Active*.
+**Instaladas** muestra el inventario local y funciona sin conexión. El
+buscador admite varias palabras, ignora mayúsculas y acentos y busca en
+el identificador, nombre, descripción y categorías. El icono de filtro
+también permite elegir estos grupos.
 
-## Superficie
-
-El panel (`ExtensionsPanel`) tiene cuatro bloques, de arriba abajo:
-
-1. Búsqueda + *Install from VSIX…* + banner de Workspace Trust.
-2. Resultados de Marketplace (Open VSX).
-3. Selectores de color theme e icon theme (built-in + contribuciones
-   habilitadas).
-4. Lista *Installed* con enable/disable, update, rollback y uninstall.
-
-Un click en un resultado abre `ExtensionDetailView` como tab del
-editor. El estado vive en `extensionSlice`.
-
-## Capas
-
-| Pieza | Dónde | Rol |
-| --- | --- | --- |
-| Puerto `ExtensionCatalog` | `application/ports/extension-catalog.ts` | `latestMetadata` y `downloadLatestVsix` |
-| Adaptador Open VSX | `infrastructure/open-vsx-catalog.ts` | `https://open-vsx.org`, fetch inyectable |
-| Install por id | `InstallExtensionById` | Grafo de deps **antes** de descargar |
-| Updates | `CheckExtensionUpdates` | Compara cada instalada contra `latest` |
-| Búsqueda / detalle | `electron/extensions.ts` | Todavía en la facade, **fuera** del puerto |
-| IPC | `ext:searchOpenVsx`, `ext:detail`, `ext:installFromOpenVsx`, … | Preload tipado |
-| Fallback Vite | `searchOpenVsxFromRenderer` / `fetchDetailFromRenderer` | Solo si no hay Electron |
-
-El catálogo instala y comprueba updates. Buscar y pintar el README no
-pasaron por el puerto: duplican URL y normalización. Sacarlos al
-catálogo es deuda de la tienda, no un milestone nuevo.
-
-## Búsqueda
-
-- Debounce 260 ms; query vacío también pega a Open VSX (lista por
-  relevancia).
-- `GET /api/-/search?query=&size=&sortBy=relevance&sortOrder=desc`.
-- `size` pedido: 24. Main lo recorta a 1–50.
-- El panel muestra `totalSize` pero **no pagina**: no hay offset ni
-  “cargar más”.
-- Campos de tarjeta: icono (o inicial), `displayName`,
-  `namespace.name`, descripción, versión, downloads, rating, verified.
-- Deprecated: el botón Install se deshabilita.
-- No hay selector de versión: se instala siempre `/latest`.
-
-Nivel en la matriz: `partial` (falta paginación y versiones).
-
-## Install por id (Marketplace)
-
-`InstallExtensionById.install(publisher.name)`:
-
-1. Resuelve el grafo con `latestMetadata` (tope 32 ids). Un ciclo se
-   corta: cada id se visita una vez.
-2. `extensionDependencies` son **requeridas** y van antes que la raíz.
-   Si una falla, no se instala la pedida.
-3. `extensionPack` es best-effort (warning, no aborta).
-4. Una dependencia ya instalada **no** se actualiza de paso.
-5. Se descarga el VSIX a un temp, se instala por el mismo store que el
-   VSIX local, se borra el temp.
-6. Si el manifiesto del paquete no declara el id pedido
-   (`identity-mismatch`), se hace rollback: el usuario aprobó `id`, no
-   otro publisher.
-
-Tras el commit: directorio
-`userData/extensions/<id>/<version>/`, hash, provenance, registry
-atómico. Una instalación fallida deja intacta la versión activa.
-
-VSIX local: mismo store, sin grafo de catálogo. El picker está en
-main (`ext:installVsix`).
-
-## Updates y rollback
-
-Al montar el panel se llama `checkExtensionUpdates`. Un fallo de
-catálogo por extensión es warning: la tienda offline no tumba la lista.
-
-- Update = volver a `install(id)` (reinstala `latest`).
-- Rollback = intercambia el directorio versionado anterior
-  (`previousVersion` en el registro). El botón History solo aparece si
-  hay versión retenida.
-
-No hay auto-update, canal prerelease ni pausa de updates (Milestone 10).
-
-## Lista instalada y badges
-
-El label de runtime sale del reporte + trust, no del nombre del
-paquete:
-
-| Label | Cuándo |
+| Filtro | Contenido |
 | --- | --- |
-| Disabled | `enabled === false` |
-| Terminal Agent | Heurística de CLI (ver abajo) |
-| Restricted | `trust.activation === 'blocked'` |
-| Active | `compatibility.level === 'full'` |
-| Partial | hay contribuciones activas y otras pendientes, o pide host |
-| Extension Host required / Metadata only | nada declarativo activo |
+| `@installed` | Extensiones instaladas |
+| `@enabled` | Habilitadas, incluso si necesitan confianza para activarse |
+| `@disabled` | Deshabilitadas |
+| `@updates` | Actualizaciones, preferencias, avisos y descargas pendientes |
+| `@builtin` | Tema y formateador incluidos con Forge |
+| `@market` | Consulta pública en Open VSX |
 
-Badges por contribution point: las `supportedContributions` van en
-verde; las `pendingContributions` en gris con el motivo del blocker
-(`unsupported-contribution`, `contribution-load-failed`,
-`integration-pending`).
+Elige el nombre de una extensión para abrir su ficha. **Resumen** identifica
+el paquete, la versión activa, el proceso elegido para ejecutarla y los
+motivos de bloqueo. Las contribuciones del manifiesto se muestran por
+separado del resultado de activación. En **Comandos** aparecen los atajos y
+menús disponibles. **Configuración** permite editar los ajustes publicados.
 
-Trust: el banner del panel ofrece conceder confianza en workspaces
-locales. Un remoto no se puede marcar trusted. Ver
-[extensions-phase3-trust.md](./extensions-phase3-trust.md).
+El icono de paleta abre los temas de color, archivos y acciones. Cuando una
+extensión ha registrado un formateador puedes elegirlo en la ficha o en
+**Preferencias**. Los accesos a agentes de terminal se identifican por el
+comando que se va a lanzar. Consulta [IA y agentes](./ai-and-agents.md).
 
-## Vista de detalle
+## Instalar
 
-Tab del editor, no un modal.
+- El botón **VSIX** acepta un archivo local `.vsix` o `.zip`. Los paquetes
+  privados y los que carecen de origen conocido quedan fuera de las
+  comprobaciones públicas de actualizaciones.
+- **Open VSX** envía la búsqueda al catálogo. **Ver más** trae la siguiente
+  página. Se recuperan 24 resultados por página y se conservan los
+  resultados previos si falla la red.
+- **Versiones y documentación** permite consultar una versión y sus
+  requisitos. El botón de instalación directa elige la versión estable
+  compatible con la plataforma y con la API que emula Forge. Seleccionar
+  una versión preliminar requiere una acción explícita.
+- Las dependencias obligatorias se resuelven antes de activar el paquete.
+  Las extensiones de un paquete opcional se intentan por separado.
+  La ficha enlaza a las dependencias y a los elementos del paquete.
+- El instalador coteja el identificador, la versión y la huella. Si Open
+  VSX proporciona comprobantes, Forge verifica el SHA-256 y la firma del
+  archivo. La ficha distingue la firma del registro del indicador de editor
+  verificado. Revisa el origen de cualquier extensión que vaya a ejecutar
+  código en una carpeta de confianza.
 
-- Header: icono, versión, verified, pre-release, deprecated, downloads,
-  rating, fecha.
-- Install / Uninstall y enlace a la página de Open VSX.
-- README: subset de markdown renderizado como React (**nunca**
-  `innerHTML`). HTML desconocido se tira; `<img src>` se acepta como
-  imagen markdown. Tope 512 KB.
-- Sidebar: categories, tags (sin los `__internos` de Open VSX),
-  license, publisher, `engines.vscode`, homepage / repo / issues.
-- Si está instalada: settings de `contributes.configuration` y la lista
-  de comandos/atajos.
+Los proyectos SSH requieren autorización de sesión para la carpeta y
+permiso específico para ejecutar cada paquete en el servidor. Consulta
+[entornos de ejecución](./extensions-phase9-progress.md).
 
-En Vite sin Electron el detalle se fetchea desde el renderer; en la
-app empaquetada va por `ext:detail`.
+## Actualizar y revertir
 
-## Heurísticas que no son compatibilidad
+Pulsa **Buscar actualizaciones** para comprobar las versiones de Open VSX.
+Hay tres opciones para los próximos inicios del editor.
 
-La tienda **no** sustituye una extensión por un CLI y la vende como la
-misma extensión (regla de la matriz). Dos atajos de producto conviven
-con esa regla y tienen que etiquetarse como integración Forge:
-
-**Agentes de terminal.** Claude Code y Codex **no** aparecen como
-atajo en este panel: viven en `AgentsPanel` hasta que el Extension Host
-los hospede. Cursor Agent y Antigravity sí muestran un botón Terminal
-si el id/nombre/descripción coincide; lanzan `cursor-agent` / `agy` en
-un PTY. El badge dice *Terminal Agent*, no *Active*.
-
-**Formatters.** Prettier, ESLint y Biome (por id o categoría) muestran
-un CLI sugerido (`npx prettier --write .`, etc.). Es una pista, no la
-extensión corriendo. El botón Play del panel **todavía no dispara** ese
-comando (el click pasa `null` a `runAgentInTerminal`).
-
-Ver [ai-and-agents.md](./ai-and-agents.md).
-
-## Lo que la tienda no tiene (y no hay que fingir)
-
-Del Milestone 10 y de la matriz `partial`:
-
-| Hueco | Dónde cae |
+| Ajuste | Comportamiento |
 | --- | --- |
-| Paginación / infinite scroll | search `partial` |
-| Instalar una versión concreta | siempre `/latest` |
-| Filtros `@installed`, `@enabled`, `@disabled`, `@updates`, `@builtin` | M10 |
-| Recommendations / workspace recommendations | M10 |
-| Perfiles, auto-update, canales prerelease | M10 |
-| Firma del publisher más allá de `verified` de Open VSX | M10 |
-| Search/detail en el puerto `ExtensionCatalog` | deuda de diseño |
-| Normalización de resultados compartida (hoy se copia en facade y slice) | deuda |
+| Comprobar manualmente | Valor inicial. Solo se consulta el catálogo al solicitarlo |
+| Avisar si hay versiones nuevas | Forge muestra la cantidad disponible en Extensiones |
+| Descargar para el reinicio | Descarga paquetes firmados y los vuelve a validar al próximo inicio antes de arrancar el host |
 
-Un extension pack se instala best-effort; no hay UI de “estas van
-juntas”. El compatibility dashboard rico (API faltante, activation
-time, logs) también es M10: hoy bastan nivel + blockers + badges.
+El selector de canal de cada ficha permite incluir preliminares. La pausa
+individual y la general cancelan las descargas preparadas correspondientes.
+La comprobación manual sigue disponible. El modo seguro suspende la
+preparación y aplicación automáticas. Las extensiones deshabilitadas se
+excluyen del trabajo en segundo plano.
+
+**Volver a** intercambia la instalación actual y la copia anterior. Cuando
+la versión recuperada procede de Open VSX se pausa su actualización
+automática. Desmarca la pausa en la ficha para reanudarla. **Desinstalar**
+pide confirmación y muestra las extensiones que dependen de esa instalación.
+
+## Implementación y pruebas
+
+| Responsabilidad | Código |
+| --- | --- |
+| Catálogo, adaptador HTTP y verificación | `electron/extensions/infrastructure/open-vsx-catalog.ts` y `open-vsx/` |
+| Preparación, dependencias y reversión | `electron/extensions/application/install-extension-*.ts` y `rollback-extension.ts` |
+| Comprobación y descarga para el reinicio | `application/extension-updates.ts`, `infrastructure/update-store.ts` |
+| Estado del panel | `src/store/slices/{extension,marketplace,update}Slice.ts` |
+| Vistas | `src/components/ExtensionsPanel.tsx`, `ExtensionDetailView.tsx` y `Extensions/` |
+
+Las pruebas unitarias de catálogo no necesitan acceso a Internet. Con
+la aplicación empaquetada en Linux se puede ejecutar
+`node tests/smoke/marketplace.cjs` para probar la interfaz con un perfil
+temporal y resolución de nombres desactivada. La
+[prueba con Open VSX](./extensions-public-corpus.md) usa paquetes fijados
+por versión y huella.

@@ -40,8 +40,6 @@ export interface ExtensionSlice {
   extBusy: boolean;
   /** Last install error, shown in the Extensions panel. */
   extError: string | null;
-  /** id → latest catalog version, for installed extensions with an update. */
-  extensionUpdates: Record<string, string>;
   /** Settings contributed by installed extensions, resolved per scope. */
   extensionConfiguration: ExtensionConfigurationValue[];
   /** Trust of the open workspace. Restricted Mode is the default: nothing
@@ -85,10 +83,6 @@ export interface ExtensionSlice {
   /** Returns an extension to its retained previous version. Resolves with an
    *  error message to show, or null on success. */
   rollbackExtension: (id: string) => Promise<string | null>;
-  /** Refreshes `extensionUpdates` against the catalog. Best-effort. */
-  checkExtensionUpdates: () => Promise<void>;
-  /** Re-installs `id` from the catalog to pick up its latest version. */
-  updateExtension: (id: string) => Promise<string | null>;
   /** Reloads `extensionConfiguration` from the main process. */
   refreshExtensionConfiguration: () => Promise<void>;
   /** Reloads the workspace trust status from the main process. */
@@ -114,7 +108,6 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
   activeProductIconTheme: null,
   extBusy: false,
   extError: null,
-  extensionUpdates: {},
   extensionConfiguration: [],
   workspaceTrust: {
     workspace: null,
@@ -376,33 +369,6 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
     } finally {
       set({ extBusy: false });
     }
-  },
-
-  checkExtensionUpdates: async () => {
-    if (!window.electronAPI?.ext?.checkUpdates) return;
-    try {
-      const updates = await window.electronAPI.ext.checkUpdates();
-      set({
-        extensionUpdates: Object.fromEntries(
-          updates.map((u) => [u.id, u.latestVersion]),
-        ),
-      });
-    } catch (err) {
-      // An offline marketplace must not surface as an extensions error.
-      console.warn('[forge] checkExtensionUpdates failed:', (err as Error).message);
-    }
-  },
-
-  updateExtension: async (id: string) => {
-    const version = get().extensionUpdates[id];
-    const message = await get().installExtensionById(id, version ? { version } : undefined);
-    if (message === null) {
-      set((state) => {
-        const { [id]: _updated, ...rest } = state.extensionUpdates;
-        return { extensionUpdates: rest };
-      });
-    }
-    return message;
   },
 
   refreshExtensionConfiguration: async () => {
