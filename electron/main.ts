@@ -1795,16 +1795,16 @@ ipcMain.handle('ext:installFromOpenVsx', async (_event, extensionId: string, cho
   }
 });
 
-ipcMain.handle('ext:searchOpenVsx', async (_event, query: string, size?: number) => {
+ipcMain.handle('ext:searchOpenVsx', async (_event, query: string, size?: number, offset?: number) => {
   if (typeof query !== 'string') throw new Error('Consulta de búsqueda inválida.');
-  return searchOpenVsx(query, typeof size === 'number' ? size : 20);
+  return searchOpenVsx(query, size, offset);
 });
 
-ipcMain.handle('ext:detail', async (_event, extensionId: string) => {
+ipcMain.handle('ext:detail', async (_event, extensionId: string, version?: string) => {
   if (typeof extensionId !== 'string' || !extensionId.trim()) {
     throw new Error('Identificador de extensión requerido.');
   }
-  return getOpenVsxDetail(extensionId);
+  return getOpenVsxDetail(extensionId, version);
 });
 
 ipcMain.handle('ext:list', async () => {

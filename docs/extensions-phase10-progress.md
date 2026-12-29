@@ -104,3 +104,22 @@ entre ramas y reconoce los ciclos. Se conservan versiones ya instaladas de
 las dependencias. Si se instaló parte del árbol antes de fallar la raíz, el
 editor sincroniza esos cambios con el host y actualiza la lista. Actualizar
 un tema respeta el tema que el usuario había elegido.
+
+## M10.5 · Búsqueda y fichas
+
+El catálogo limita y normaliza las respuestas de búsqueda y detalle
+en un solo adaptador. El siguiente desplazamiento se calcula con las
+filas recibidas, incluso si Open VSX informa un desplazamiento cero en
+otra página. Repetir una consulta invalida la anterior. Si una página
+falla, los resultados que ya se ven se conservan para el reintento.
+
+En escritorio la ficha usa la versión indicada o la primera estable
+compatible disponible. El README es opcional, debe pertenecer a esa
+versión y se limita a 512 KiB durante la descarga. El visor ofrece enlaces
+para abrir las imágenes del README a petición del usuario. Los iconos de
+catálogo proceden de la ruta del paquete en Open VSX.
+
+Las pruebas cubren paginación, normalización, errores de red, respuestas
+fuera de orden, recursos de otra versión y documentos demasiado grandes.
+En Electron se verificaron las dos primeras páginas de la búsqueda de
+Prettier y los README de las versiones 11.0.3 y 10.4.0.

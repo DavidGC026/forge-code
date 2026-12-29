@@ -48,7 +48,7 @@ export class RegistryHttp {
         const oversized = () => failure('La respuesta de Open VSX supera el tamaño permitido.');
         if (size > limit) { await response.body.cancel(); throw oversized(); }
         const reader = response.body.getReader();
-        const chunks: Buffer[] = [];
+        const chunks: Uint8Array[] = [];
         let total = 0;
         try {
           for (;;) {
@@ -56,9 +56,12 @@ export class RegistryHttp {
             if (done) break;
             total += value.byteLength;
             if (total > limit) throw oversized();
-            chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+            chunks.push(value);
           }
-          return Buffer.concat(chunks, total);
+          const result = new Uint8Array(total);
+          let cursor = 0;
+          for (const chunk of chunks) { result.set(chunk, cursor); cursor += chunk.byteLength; }
+          return result;
         } catch (error) {
           await reader.cancel().catch(() => {});
           throw error;
@@ -72,9 +75,13 @@ export class RegistryHttp {
     } finally { clearTimeout(timer); }
   }
 
+  async text(url: string, limit: number) {
+    return new TextDecoder().decode(await this.bytes(url, limit));
+  }
+
   async json(route: string): Promise<unknown> {
-    const buffer = await this.bytes(this.origin + route, maxMetadata);
-    try { return JSON.parse(buffer.toString('utf8')); }
+    const source = await this.text(this.origin + route, maxMetadata);
+    try { return JSON.parse(source); }
     catch { throw failure('Open VSX devolvió datos ilegibles.'); }
   }
 }

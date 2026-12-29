@@ -4,6 +4,7 @@ import { createLayoutSlice } from './slices/layoutSlice';
 import { createTerminalSlice } from './slices/terminalSlice';
 import { createGitSlice } from './slices/gitSlice';
 import { createRemoteSlice } from './slices/remoteSlice';
+import { createMarketplaceSlice } from './slices/marketplaceSlice';
 import { createExtensionSlice } from './slices/extensionSlice';
 import { createEditorSlice } from './slices/editorSlice';
 import { createEditorSettingsSlice } from './slices/editorSettingsSlice';
@@ -20,6 +21,7 @@ export const useStore = create<EditorState>((...args) => ({
   ...createTerminalSlice(...args),
   ...createGitSlice(...args),
   ...createRemoteSlice(...args),
+  ...createMarketplaceSlice(...args),
   ...createExtensionSlice(...args),
   ...createEditorSlice(...args),
   ...createEditorSettingsSlice(...args),

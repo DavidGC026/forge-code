@@ -9,7 +9,6 @@ import type {
   ExtensionHostState,
   SafeModeStatus,
   InstalledExtension,
-  MarketplaceSearchResult,
   SidebarPanel,
   WorkspaceTrustStatus,
 } from '../../types';
@@ -41,10 +40,6 @@ export interface ExtensionSlice {
   extBusy: boolean;
   /** Last install error, shown in the Extensions panel. */
   extError: string | null;
-  /** Marketplace search state backed by Open VSX. */
-  marketplaceResults: MarketplaceSearchResult;
-  marketplaceBusy: boolean;
-  marketplaceError: string | null;
   /** id → latest catalog version, for installed extensions with an update. */
   extensionUpdates: Record<string, string>;
   /** Settings contributed by installed extensions, resolved per scope. */
@@ -78,7 +73,6 @@ export interface ExtensionSlice {
   setIconTheme: (theme: string | null) => void;
   setProductIconTheme: (theme: string | null) => void;
   setColorTheme: (themeId: string) => Promise<void>;
-  searchMarketplace: (query: string, size?: number) => Promise<void>;
   /** Open the VSIX picker and install. Resolves with an error message to
    *  show, or null on success/cancel. */
   installVsixExtension: () => Promise<string | null>;
@@ -113,69 +107,6 @@ export interface ExtensionSlice {
   ) => Promise<string | null>;
 }
 
-function asNumber(value: unknown, fallback = 0): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-function normalizeMarketplaceExtension(raw: any) {
-  const namespace = typeof raw?.namespace === 'string' ? raw.namespace : '';
-  const name = typeof raw?.name === 'string' ? raw.name : '';
-  if (!namespace || !name) return null;
-
-  return {
-    id: `${namespace}.${name}`.toLowerCase(),
-    namespace,
-    name,
-    displayName:
-      typeof raw.displayName === 'string' && raw.displayName.trim()
-        ? raw.displayName
-        : name,
-    description: typeof raw.description === 'string' ? raw.description : '',
-    version: typeof raw.version === 'string' ? raw.version : '',
-    iconUrl: typeof raw?.files?.icon === 'string' ? raw.files.icon : null,
-    downloadCount: asNumber(raw.downloadCount),
-    averageRating:
-      typeof raw.averageRating === 'number' && Number.isFinite(raw.averageRating)
-        ? raw.averageRating
-        : null,
-    reviewCount: asNumber(raw.reviewCount),
-    verified: Boolean(raw.verified),
-    deprecated: Boolean(raw.deprecated),
-    lastUpdated: typeof raw.timestamp === 'string' ? raw.timestamp : null,
-  };
-}
-
-/** Browser fallback used when Forge runs outside Electron (plain Vite dev). */
-async function searchOpenVsxFromRenderer(
-  query: string,
-  size: number,
-): Promise<MarketplaceSearchResult> {
-  const url = new URL('https://open-vsx.org/api/-/search');
-  const cleanQuery = query.trim();
-  if (cleanQuery) url.searchParams.set('query', cleanQuery);
-  url.searchParams.set('size', String(Math.max(1, Math.min(50, Math.round(size)))));
-  url.searchParams.set('sortBy', 'relevance');
-  url.searchParams.set('sortOrder', 'desc');
-
-  const res = await fetch(url.toString());
-  if (!res.ok) {
-    throw new Error(`Open VSX respondió ${res.status} al buscar extensiones.`);
-  }
-  const data = await res.json();
-  const extensions = Array.isArray(data?.extensions)
-    ? data.extensions
-        .map(normalizeMarketplaceExtension)
-        .filter((
-          ext: ReturnType<typeof normalizeMarketplaceExtension>,
-        ): ext is NonNullable<ReturnType<typeof normalizeMarketplaceExtension>> => Boolean(ext))
-    : [];
-
-  return {
-    total: asNumber(data?.totalSize, extensions.length),
-    extensions,
-  };
-}
-
 export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
   installedExtensions: [],
   activeTheme: 'forge-dark',
@@ -183,9 +114,6 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
   activeProductIconTheme: null,
   extBusy: false,
   extError: null,
-  marketplaceResults: { total: 0, extensions: [] },
-  marketplaceBusy: false,
-  marketplaceError: null,
   extensionUpdates: {},
   extensionConfiguration: [],
   workspaceTrust: {
@@ -525,23 +453,6 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
       return null;
     } catch (err) {
       return cleanIpcError((err as Error).message || 'No se pudo guardar el setting.');
-    }
-  },
-
-  searchMarketplace: async (query: string, size = 20) => {
-    set({ marketplaceBusy: true, marketplaceError: null, extError: null });
-    try {
-      const results = window.electronAPI?.ext?.searchOpenVsx
-        ? await window.electronAPI.ext.searchOpenVsx(query, size)
-        : await searchOpenVsxFromRenderer(query, size);
-      set({ marketplaceResults: results });
-    } catch (err) {
-      set({
-        marketplaceError: cleanIpcError((err as Error).message || 'No se pudo buscar en Open VSX.'),
-        marketplaceResults: { total: 0, extensions: [] },
-      });
-    } finally {
-      set({ marketplaceBusy: false });
     }
   },
 });

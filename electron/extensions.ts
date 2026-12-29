@@ -16,7 +16,7 @@ import { TreeBridge } from './extensions/ipc/trees';
 import type { TreeChange, HostTreeReveal } from './extensions/domain/trees';
 import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
 import { UI_TIMEOUT } from './extensions/domain/workbench-ui';
-import { app, dialog, net, BrowserWindow, safeStorage } from 'electron';
+import { app, dialog, BrowserWindow, safeStorage } from 'electron';
 import { ExtensionSecrets } from './extensions/application/extension-secrets';
 import { EncryptedSecretStore } from './extensions/infrastructure/encrypted-secret-store';
 import * as path from 'path';
@@ -39,9 +39,6 @@ import {
   EXTENSION_IPC_PROTOCOL_VERSION,
   type ExtensionListPayload,
   type InstalledExtensionPayload,
-  type MarketplaceExtensionDetailPayload,
-  type MarketplaceExtensionPayload,
-  type MarketplaceSearchPayload,
   type WorkspaceTrustStatusPayload,
 } from './extensions/domain/extension-dto';
 import { RoutedExtensionHost } from './extensions/infrastructure/hosts/routed-host';
@@ -491,152 +488,8 @@ export async function installFromOpenVsx(extensionId: string, choice?: CatalogCh
   return entryToPayload(record);
 }
 
-function asNumber(value: unknown, fallback = 0): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-function normalizeMarketplaceExtension(raw: any): MarketplaceExtensionPayload | null {
-  const namespace = typeof raw?.namespace === 'string' ? raw.namespace : '';
-  const name = typeof raw?.name === 'string' ? raw.name : '';
-  if (!namespace || !name) return null;
-
-  return {
-    id: `${namespace}.${name}`.toLowerCase(),
-    namespace,
-    name,
-    displayName:
-      typeof raw.displayName === 'string' && raw.displayName.trim()
-        ? raw.displayName
-        : name,
-    description: typeof raw.description === 'string' ? raw.description : '',
-    version: typeof raw.version === 'string' ? raw.version : '',
-    iconUrl: typeof raw?.files?.icon === 'string' ? raw.files.icon : null,
-    downloadCount: asNumber(raw.downloadCount),
-    averageRating:
-      typeof raw.averageRating === 'number' && Number.isFinite(raw.averageRating)
-        ? raw.averageRating
-        : null,
-    reviewCount: asNumber(raw.reviewCount),
-    verified: Boolean(raw.verified),
-    deprecated: Boolean(raw.deprecated),
-    lastUpdated: typeof raw.timestamp === 'string' ? raw.timestamp : null,
-  };
-}
-
-export async function searchOpenVsx(
-  query: string,
-  size = 20,
-): Promise<MarketplaceSearchPayload> {
-  const cleanQuery = query.trim();
-  const safeSize = Math.max(1, Math.min(50, Math.round(size)));
-  const url = new URL('https://open-vsx.org/api/-/search');
-  if (cleanQuery) url.searchParams.set('query', cleanQuery);
-  url.searchParams.set('size', String(safeSize));
-  url.searchParams.set('sortBy', 'relevance');
-  url.searchParams.set('sortOrder', 'desc');
-
-  const res = await net.fetch(url.toString());
-  if (!res.ok) {
-    throw new Error(`Open VSX respondió ${res.status} al buscar extensiones.`);
-  }
-
-  const data: any = await res.json();
-  const extensions = Array.isArray(data?.extensions)
-    ? data.extensions
-        .map(normalizeMarketplaceExtension)
-        .filter((ext: MarketplaceExtensionPayload | null): ext is MarketplaceExtensionPayload =>
-          Boolean(ext),
-        )
-    : [];
-
-  return {
-    total: asNumber(data?.totalSize, extensions.length),
-    extensions,
-  };
-}
-
-function asStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
-}
-
-function asOptionalString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value : null;
-}
-
-// Full metadata + README for the extension-detail page shown in the editor
-// area. README download is capped so a pathological package can't balloon
-// the renderer payload.
-const README_MAX_BYTES = 512 * 1024;
-
-export async function getOpenVsxDetail(
-  extensionId: string,
-): Promise<MarketplaceExtensionDetailPayload> {
-  const match = extensionId.trim().match(/^([A-Za-z0-9][\w.-]*)\.([A-Za-z0-9][\w-]*)$/);
-  if (!match) {
-    throw new Error(`Identificador inválido: "${extensionId}". Usa el formato publisher.nombre.`);
-  }
-  const [, namespace, name] = match;
-
-  const res = await net.fetch(
-    `https://open-vsx.org/api/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/latest`,
-  );
-  if (res.status === 404) {
-    throw new Error(`No se encontró "${namespace}.${name}" en Open VSX (open-vsx.org).`);
-  }
-  if (!res.ok) {
-    throw new Error(`Open VSX respondió ${res.status} al obtener "${namespace}.${name}".`);
-  }
-  const meta: any = await res.json();
-
-  let readme: string | null = null;
-  const readmeUrl = asOptionalString(meta?.files?.readme);
-  if (readmeUrl) {
-    try {
-      const readmeRes = await net.fetch(readmeUrl);
-      if (readmeRes.ok) {
-        readme = (await readmeRes.text()).slice(0, README_MAX_BYTES);
-      }
-    } catch {
-      /* README is optional — the page still renders without it */
-    }
-  }
-
-  const engines: Record<string, string> = {};
-  if (meta?.engines && typeof meta.engines === 'object') {
-    for (const [key, value] of Object.entries(meta.engines)) {
-      if (typeof value === 'string') engines[key] = value;
-    }
-  }
-
-  return {
-    id: `${namespace}.${name}`.toLowerCase(),
-    namespace,
-    name,
-    displayName: asOptionalString(meta?.displayName) ?? name,
-    description: typeof meta?.description === 'string' ? meta.description : '',
-    version: typeof meta?.version === 'string' ? meta.version : '',
-    iconUrl: asOptionalString(meta?.files?.icon),
-    downloadCount: asNumber(meta?.downloadCount),
-    averageRating:
-      typeof meta?.averageRating === 'number' && Number.isFinite(meta.averageRating)
-        ? meta.averageRating
-        : null,
-    reviewCount: asNumber(meta?.reviewCount),
-    verified: Boolean(meta?.verified),
-    deprecated: Boolean(meta?.deprecated),
-    lastUpdated: asOptionalString(meta?.timestamp),
-    readme,
-    categories: asStringArray(meta?.categories),
-    tags: asStringArray(meta?.tags).filter((t) => !t.startsWith('__')),
-    license: asOptionalString(meta?.license),
-    homepage: asOptionalString(meta?.homepage),
-    repository: asOptionalString(meta?.repository),
-    bugs: asOptionalString(meta?.bugs),
-    engines,
-    preRelease: Boolean(meta?.preRelease),
-    publishedBy: asOptionalString(meta?.publishedBy?.loginName),
-  };
-}
+export const searchOpenVsx = (query: string, size?: number, offset?: number) => catalog.search(query, size, offset);
+export const getOpenVsxDetail = (id: string, version?: string) => catalog.detail(id, version);
 
 /** Toggles an installed extension without uninstalling it. */
 export function setExtensionEnabled(id: string, enabled: boolean): boolean {

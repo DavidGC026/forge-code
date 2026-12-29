@@ -706,40 +706,12 @@ export interface ExtensionUpdateInfo {
   latestVersion: string;
 }
 
-export interface MarketplaceExtension {
-  id: string;
-  name: string;
-  namespace: string;
-  displayName: string;
-  description: string;
-  version: string;
-  iconUrl: string | null;
-  downloadCount: number;
-  averageRating: number | null;
-  reviewCount: number;
-  verified: boolean;
-  deprecated: boolean;
-  lastUpdated: string | null;
-}
-
-export interface MarketplaceSearchResult {
-  total: number;
-  extensions: MarketplaceExtension[];
-}
-
-/** Full Open VSX metadata + README shown in the extension-detail tab. */
-export interface MarketplaceExtensionDetail extends MarketplaceExtension {
-  readme: string | null;
-  categories: string[];
-  tags: string[];
-  license: string | null;
-  homepage: string | null;
-  repository: string | null;
-  bugs: string | null;
-  engines: Record<string, string>;
-  preRelease: boolean;
-  publishedBy: string | null;
-}
+export type { MarketplaceSearchResult, MarketplaceExtension, MarketplaceExtensionDetail };
+import type {
+  MarketplaceSearchPayload as MarketplaceSearchResult,
+  MarketplaceExtensionPayload as MarketplaceExtension,
+  MarketplaceExtensionDetailPayload as MarketplaceExtensionDetail,
+} from '../electron/extensions/domain/extension-dto';
 
 // ── Claude Code IDE bridge ─────────────────────────────────────────────
 
@@ -971,9 +943,9 @@ export interface ElectronAPI {
     /** Downloads and installs `publisher.name` from open-vsx.org. */
     versions: (id: string) => Promise<CatalogVersion[]>;
     installFromOpenVsx: (extensionId: string, choice?: CatalogChoice) => Promise<InstalledExtension>;
-    searchOpenVsx: (query: string, size?: number) => Promise<MarketplaceSearchResult>;
+    searchOpenVsx: (query: string, size?: number, offset?: number) => Promise<MarketplaceSearchResult>;
     /** Full metadata + README for the extension-detail tab. */
-    detail: (extensionId: string) => Promise<MarketplaceExtensionDetail>;
+    detail: (extensionId: string, version?: string) => Promise<MarketplaceExtensionDetail>;
     list: () => Promise<{
       protocolVersion: 1;
       extensions: InstalledExtension[];

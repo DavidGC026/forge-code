@@ -2,9 +2,9 @@ import { catalogVersion, extensionId, type CatalogVersion } from '../../domain/c
 import { ExtensionInstallError } from '../../domain/extension-install-error';
 import { compareExtensionVersions } from '../../domain/extension-version';
 import { checkVscodeEngine } from '../../domain/vscode-engine';
-import type { Artifacts } from './integrity';
 import type { RegistryHttp } from './http';
 
+export type Artifacts = { download: string; sha256?: string; signature?: string; publicKey?: string };
 export type Fields = Record<string, unknown>;
 export function fields(value: unknown): Fields {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Fields : {};

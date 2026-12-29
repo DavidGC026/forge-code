@@ -164,7 +164,7 @@ test('registry traffic is bounded, credential-free and limited to the registry a
   }
   const cdn = 'https://openvsx.eclipsecontent.org/path/a';
   const http = new RegistryHttp(async url => url === cdn ? new Response('ok') : Response.redirect(cdn));
-  assert.equal((await http.bytes(source, 2)).toString(), 'ok');
+  assert.equal(await http.text(source, 2), 'ok');
   await assert.rejects(http.bytes(cdn, 2), { code: 'download-failed' });
   await assert.rejects(http.bytes(source, 1), /tamaño/);
   await assert.rejects(new RegistryHttp(async () => Response.redirect(source)).bytes(source, 1), /redirecciones/);
@@ -175,4 +175,52 @@ test('registry traffic is bounded, credential-free and limited to the registry a
   const slow = new RegistryHttp((_url, { signal }) =>
     new Promise((_ok, reject) => signal.addEventListener('abort', () => reject(Error('cancelled')))));
   await assert.rejects(slow.bytes(source, 5, 10), /tardó/);
+});
+
+test('search offsets account for duplicated or malformed results even if the server echoes zero', async () => {
+  let request;
+  const catalog = new OpenVsxCatalog({ fetchImpl: async input => {
+    request = new URL(input).searchParams;
+    const extension = release();
+    return Response.json({ offset: 0, totalSize: 18, extensions: [extension, null, extension,
+      release('2.0.0', 'universal', { namespace: 'another', files: { icon: 'https://elsewhere.invalid/a.png' } })] });
+  } });
+  const result = await catalog.search('  espacio & más  ', 4, 8);
+  assert.equal(request.get('offset'), '8');
+  assert.equal(request.get('query'), 'espacio & más');
+  assert.equal(request.get('size'), '4');
+  assert.equal(result.total, 18);
+  assert.equal(result.nextOffset, 12);
+  assert.deepEqual(result.extensions.map(ext => ext.id), ['example.ink', 'another.ink']);
+  assert.equal(result.extensions[1].iconUrl, null);
+  assert.equal((await catalog.search('', 999, 14)).nextOffset, null);
+  assert.equal(request.get('size'), '50');
+  assert.equal(request.has('query'), false);
+});
+
+test('details show the requested version, filter links and only read a README belonging to that release', async t => {
+  const current = release('2.0.0', 'universal', { engines: { vscode: '^2.0.0' } });
+  const compatible = release('1.5.0', 'universal', {
+    repository: 'https://example.org/ink', homepage: 'file:///bad', bugs: 'https://someone@example.org',
+    tags: ['ink', null, '__private'], dependencies: ['example.paint'], bundledExtensions: ['example.tools'],
+  });
+  compatible.files.readme = origin + '/api/Example/ink/1.5.0/file/readme.md';
+  current.files.readme = compatible.files.readme;
+  const { catalog, calls } = setup(t, [current, compatible], { 'readme.md': '# Documentación' });
+  const detail = await catalog.detail(id);
+  assert.equal(detail.version, '1.5.0');
+  assert.equal(detail.readme, '# Documentación');
+  assert.equal(detail.repository, 'https://example.org/ink');
+  assert.equal(detail.homepage, null);
+  assert.equal(detail.bugs, null);
+  assert.deepEqual(detail.tags, ['ink']);
+  assert.deepEqual(detail.extensionDependencies, ['example.paint']);
+  assert.deepEqual(detail.extensionPack, ['example.tools']);
+  const other = await catalog.detail(id, '2.0.0');
+  assert.equal(other.version, '2.0.0');
+  assert.equal(other.readme, null);
+  assert.equal(calls.length, 2);
+  await assert.rejects(catalog.detail(id, '0.0.1'), { code: 'not-found' });
+  const oversized = setup(t, [compatible], { 'readme.md': 'a'.repeat(512 * 1024 + 1) });
+  assert.equal((await oversized.catalog.detail(id)).readme, null);
 });

@@ -216,6 +216,7 @@ export interface MarketplaceExtensionPayload {
 
 export interface MarketplaceSearchPayload {
   total: number;
+  nextOffset: number | null;
   extensions: MarketplaceExtensionPayload[];
 }
 
@@ -230,6 +231,9 @@ export interface MarketplaceExtensionDetailPayload extends MarketplaceExtensionP
   engines: Record<string, string>;
   preRelease: boolean;
   publishedBy: string | null;
+  targetPlatform: string;
+  extensionDependencies: string[];
+  extensionPack: string[];
 }
 
 /** A declared setting resolved through every configuration scope. */

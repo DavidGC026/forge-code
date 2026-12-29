@@ -339,8 +339,8 @@ export interface ElectronAPI {
     installVsix: () => Promise<InstalledExtensionPayload | null>;
     versions: (id: string) => Promise<CatalogVersion[]>;
     installFromOpenVsx: (extensionId: string, choice?: CatalogChoice) => Promise<InstalledExtensionPayload>;
-    searchOpenVsx: (query: string, size?: number) => Promise<MarketplaceSearchPayload>;
-    detail: (extensionId: string) => Promise<MarketplaceExtensionDetailPayload>;
+    searchOpenVsx: (query: string, size?: number, offset?: number) => Promise<MarketplaceSearchPayload>;
+    detail: (extensionId: string, version?: string) => Promise<MarketplaceExtensionDetailPayload>;
     list: () => Promise<ExtensionListPayload>;
     uninstall: (id: string) => Promise<boolean>;
     setEnabled: (id: string, enabled: boolean) => Promise<boolean>;
@@ -831,9 +831,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     versions: (id: string) => ipcRenderer.invoke('ext:versions', id),
     installFromOpenVsx: (extensionId: string, choice?: CatalogChoice) =>
       ipcRenderer.invoke('ext:installFromOpenVsx', extensionId, choice),
-    searchOpenVsx: (query: string, size?: number) =>
-      ipcRenderer.invoke('ext:searchOpenVsx', query, size),
-    detail: (extensionId: string) => ipcRenderer.invoke('ext:detail', extensionId),
+    searchOpenVsx: (query: string, size?: number, offset?: number) =>
+      ipcRenderer.invoke('ext:searchOpenVsx', query, size, offset),
+    detail: (extensionId: string, version?: string) => ipcRenderer.invoke('ext:detail', extensionId, version),
     list: () => ipcRenderer.invoke('ext:list'),
     uninstall: (id: string) => ipcRenderer.invoke('ext:uninstall', id),
     setEnabled: (id: string, enabled: boolean) => ipcRenderer.invoke('ext:setEnabled', id, enabled),

@@ -2,8 +2,7 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 import { readZipEntries } from '../../../zip';
 import { ExtensionInstallError } from '../../domain/extension-install-error';
 import type { RegistryHttp } from './http';
-
-export type Artifacts = { download: string; sha256?: string; signature?: string; publicKey?: string };
+import type { Artifacts } from './releases';
 
 const invalid = () => new ExtensionInstallError('integrity-failed',
   'La firma o la huella publicada no coincide con el paquete de Open VSX.');
@@ -11,10 +10,10 @@ const invalid = () => new ExtensionInstallError('integrity-failed',
 /** Open VSX signs the complete VSIX bytes. The public key and digest
  * are acquired from the registry over HTTPS. This authenticates the
  * registry's artifact, not the identity or behavior of its publisher. */
-export async function verifyPackage(http: RegistryHttp, files: Artifacts, bytes: Buffer) {
+export async function verifyPackage(http: RegistryHttp, files: Artifacts, bytes: Uint8Array) {
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   if (files.sha256) {
-    const digest = (await http.bytes(files.sha256, 4096)).toString('utf8').trim().split(/\s+/)[0].toLowerCase();
+    const digest = (await http.text(files.sha256, 4096)).trim().split(/\s+/)[0].toLowerCase();
     if (digest !== sha256) throw invalid();
   }
   if (files.signature || files.publicKey) {
@@ -25,9 +24,9 @@ export async function verifyPackage(http: RegistryHttp, files: Artifacts, bytes:
       http.bytes(files.signature, 4 * 1024 * 1024), http.bytes(files.publicKey, 16 * 1024),
     ]);
     try {
-      const entries = readZipEntries(archive, 16).filter(entry => entry.name === '.signature.sig');
+      const entries = readZipEntries(Buffer.from(archive), 16).filter(entry => entry.name === '.signature.sig');
       if (entries.length !== 1 || entries[0].isSymlink || entries[0].size !== 64) throw invalid();
-      const key = createPublicKey(pem);
+      const key = createPublicKey(Buffer.from(pem));
       if (key.asymmetricKeyType !== 'ed25519' || !verify(null, bytes, key, entries[0].getData(64))) throw invalid();
       return { sha256, verification: 'signature' as const };
     } catch { throw invalid(); }

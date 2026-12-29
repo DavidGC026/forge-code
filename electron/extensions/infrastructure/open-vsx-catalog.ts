@@ -7,6 +7,7 @@ import { catalogChoice, type CatalogChoice } from '../domain/catalog';
 import { ExtensionInstallError } from '../domain/extension-install-error';
 import { FORGE_VSCODE_API_VERSION } from '../domain/vscode-engine';
 import { RegistryHttp, type CatalogFetch } from './open-vsx/http';
+import { catalogDetail, searchCatalog } from './open-vsx/browse';
 import { verifyPackage } from './open-vsx/integrity';
 import { artifacts, fields, preferPlatform, referenceIds, registryId, release, type Release } from './open-vsx/releases';
 
@@ -62,6 +63,21 @@ export class OpenVsxCatalog implements ExtensionCatalog {
     this.cache.set(key, { timestamp: Date.now(), releases });
     releases.catch(() => { if (this.cache.get(key)?.releases === releases) this.cache.delete(key); });
     return releases;
+  }
+
+  search(query: string, size?: number, offset?: number) {
+    return searchCatalog(this.http, query, size, offset);
+  }
+
+  async detail(extension: string, version?: string) {
+    const id = registryId(extension);
+    catalogChoice({ version });
+    let candidates = await this.list(id);
+    if (version && !candidates.some(entry => entry.info.version === version)) candidates = await this.list(id, version);
+    const selected = version ? candidates.find(entry => entry.info.version === version)
+      : candidates.find(({ info }) => info.available && info.compatible && !info.preRelease) ?? candidates[0];
+    if (!selected && version) throw new ExtensionInstallError('not-found', 'Esta versión no está disponible.');
+    return catalogDetail(this.http, id, selected?.data);
   }
 
   async versions(extension: string) {
