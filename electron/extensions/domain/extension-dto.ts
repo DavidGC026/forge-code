@@ -47,6 +47,7 @@ export interface ExtensionLanguagePayload {
 /** One setting contributed via `contributes.configuration`, with the value
  *  the ConfigurationService currently resolves for it. */
 export interface ExtensionSettingPayload {
+  languageOverridable?: true;
   key: string;
   type: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object' | null;
   default: unknown;
@@ -240,6 +241,8 @@ export interface MarketplaceExtensionDetailPayload extends MarketplaceExtensionP
 
 /** A declared setting resolved through every configuration scope. */
 export interface ExtensionConfigurationValuePayload {
+  languageOverridable?: true;
+  languageBlocks?: import('./language-settings').LanguageBlock[];
   key: string;
   /** Extension that declares the setting. */
   ownerId: string;

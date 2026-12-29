@@ -112,3 +112,83 @@ test('workspace settings preserve corrupt input and refuse linked directories an
   assert.throws(() => store.write({}));
   assert.equal(fs.readFileSync(file, 'utf8'), '{"private":true}');
 });
+
+test('language defaults, user and workspace scopes retain other settings and restrict untrusted project values', async () => {
+  const { ConfigurationService } = require('../../dist-electron/extensions/application/configuration-service.js');
+  const { configurationChanges } = require('../../dist-electron/extension-host/vscode-api/configuration.js');
+  const { VscodeManifestReader } = require('../../dist-electron/extensions/infrastructure/vscode-manifest-reader.js');
+  const record = new VscodeManifestReader().read(JSON.stringify({
+    publisher: 'forge', name: 'lang', engines: { vscode: '*' }, version: '1.0.0',
+    contributes: { configuration: { properties: {
+      'a.width': { scope: 'language-overridable', type: 'integer', enum: [0, 1, 2, 4, 8], default: 2 },
+      'a.binary': { scope: 'machine', type: 'string', default: 'default' },
+    } }, configurationDefaults: { '[javascript][typescript]': { 'a.width': 4, 'a.binary': 'never' } } },
+  }));
+  let project = { 'a.width': 8, '[javascript]': { 'a.width': 0, 'another.setting': 'keep' } };
+  let user = { '[javascript]': { 'a.width': 1 } };
+  const service = new ConfigurationService({
+    records: () => [record], userStore: { read: () => user, write: val => { user = val; } },
+    workspaceStore: () => ({ read: () => project, write: val => { project = val; } }),
+  });
+  const js = { languageId: 'javascript' }, ts = { languageId: 'typescript' };
+  const make = (...restricted) => hostSettings(service.inspectAll(), new Set(restricted));
+  let snapshot = make();
+  const host = new HostConfiguration({ trusted: true, configuration: () => snapshot.configuration,
+    scopes: () => snapshot.scopes, request: async (_, payload, owner) => writeHostSetting(service, true, owner, payload),
+  }, record.id);
+  const section = host.getConfiguration('a', js);
+  assert.equal(section.width, 0);
+  assert.equal(section.binary, 'default');
+  assert.equal(host.getConfiguration('a', ts).width, 4);
+  assert.equal(host.getConfiguration('a').width, 8);
+  assert.equal(section.inspect('width').globalLanguageValue, 1);
+  assert.equal(section.inspect('width').workspaceLanguageValue, 0);
+  assert.equal(section.inspect('width').languageBlocks, undefined);
+  const restricted = make('a.width');
+  snapshot = restricted;
+  assert.equal(host.getConfiguration('a', js).width, 1);
+  assert.equal(host.getConfiguration('a', js).inspect('width').workspaceLanguageValue, undefined);
+  snapshot = make();
+  const previous = snapshot;
+  await section.update('width', undefined, false);
+  assert.deepEqual(project['[javascript]'], { 'another.setting': 'keep' });
+  snapshot = make();
+  const diff = configurationChanges(previous.configuration, snapshot.configuration, previous.scopes, snapshot.scopes);
+  const changes = [];
+  host.onDidChangeConfiguration(e => changes.push(e));
+  host.changed(diff.keys, diff.languages);
+  assert.equal(changes[0].affectsConfiguration('a'), true);
+  assert.equal(changes[0].affectsConfiguration('a.width', js), true);
+  assert.equal(changes[0].affectsConfiguration('a.width', ts), false);
+  assert.equal(changes[0].affectsConfiguration('a.binary', js), false);
+  assert.equal(section.width, 0, 'earlier reads keep their snapshot');
+  assert.equal(host.getConfiguration('a', js).width, 1);
+  await section.update('width', 0, true, true);
+  assert.equal(user['[javascript]']['a.width'], 0);
+  await section.update('width', undefined, true, true);
+  assert.equal('[javascript]' in user, false);
+  await section.update('width', 4, true, false);
+  assert.equal(user['a.width'], 4);
+  await assert.rejects(section.update('binary', 'illegal', false, true), /lenguaje/);
+  await assert.rejects(section.update('width', 'text', false, true), /integer/);
+  await assert.rejects(section.update('width', 3, false, true), /admite/);
+  await assert.rejects(host.getConfiguration('a').update('width', 4, false, true), /lenguaje/);
+  for (const languageId of ['__proto__', 'constructor', 'a][b', '', '../file']) {
+    assert.throws(() => writeHostSetting(service, true, record.id, {
+      key: 'a.width', scope: 'user', languageId, value: 4, clear: false,
+    }), /lenguaje/);
+  }
+});
+
+test('specific language selectors override combined ones, nested objects merge and arrays replace', () => {
+  const { resolveLanguage, languageIds } = require('../../dist-electron/extensions/domain/language-settings.js');
+  assert.deepEqual(languageIds('[cpp][cpp][c++]'), ['cpp', 'c++']);
+  assert.deepEqual(languageIds('[js][__proto__]'), []);
+  const base = { x: { a: 4, b: true }, tags: [1], other: true };
+  const result = resolveLanguage([
+    { ids: ['js'], globalLanguageValue: { x: { b: false }, tags: [] } },
+    { ids: ['js', 'ts'], workspaceLanguageValue: { x: { c: null, b: true }, tags: [3] } },
+  ], 'js', base);
+  assert.deepEqual(result.value, { x: { a: 4, b: false, c: null }, tags: [], other: true });
+  assert.equal(base.x.b, true);
+});

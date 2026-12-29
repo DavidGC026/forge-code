@@ -17,7 +17,7 @@ import type {
 import type { ExtensionRuntime } from './extension-runtime';
 import type { ExtensionRuntimeOptions } from './extension-runtime';
 import type { CommandBridge } from './host-commands';
-import { changedSettings } from './vscode-api/configuration';
+import { configurationChanges } from './vscode-api/configuration';
 
 export interface BootstrapResponderOptions {
   /** Monotonic-ish clock used for uptime; injected for tests. */
@@ -301,15 +301,14 @@ export function createHostResponder(options: Required<Pick<BootstrapResponderOpt
           return reply(message, 'response', { ok: true, editors: editors.length });
         }
         case 'configuration.update': {
-          // Main owns precedence (default < override < user < workspace) and
-          // ships the resolved values; the host never merges scopes itself.
+          // Main validates each layer. Scoped reads and events use the same language resolution.
           const payload = message.payload as { values?: unknown; scopes?: unknown } | null;
           const values = plainRecord(payload?.values);
           const details = plainRecord(payload?.scopes);
-          const keys = [...new Set([...changedSettings(configuration, values), ...changedSettings(scopes, details)])];
+          const { keys, languages } = configurationChanges(configuration, values, scopes, details);
           configuration = values;
           scopes = details;
-          requireRuntime().acceptConfiguration(keys);
+          requireRuntime().acceptConfiguration(keys, languages);
           return reply(message, 'response', { ok: true, keys: Object.keys(configuration).length });
         }
         case 'commands.execute': {

@@ -108,11 +108,11 @@ export function registerWindowRuntime(window: BrowserWindow, runtime: ExtensionR
 
   ipcMain.handle(
     'ext:config:set',
-    async (_event, key: string, value: unknown, scope?: string) => {
+    async (_event, key: string, value: unknown, scope?: string, language?: string) => {
       if (typeof key !== 'string' || !key.trim()) {
         throw new Error('Clave de setting requerida.');
       }
-      setConfigurationValue(key, value, scope === 'workspace' ? 'workspace' : 'user');
+      setConfigurationValue(key, value, scope === 'workspace' ? 'workspace' : 'user', language);
       return true;
     },
   );

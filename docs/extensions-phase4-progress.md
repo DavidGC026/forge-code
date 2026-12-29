@@ -494,3 +494,34 @@ ordinario. Los cuadernos y editores personalizados siguen su propio flujo.
 que aporta una edición asíncrona y compara el texto final en Monaco, disco
 y el evento posterior. Los contratos cubren espera acotada, dos propietarios,
 revocación de la sesión, cambios concurrentes y guardado recursivo.
+
+### Configuración por lenguaje
+
+Un ajuste declarado con `scope: "language-overridable"` permite excepciones
+por lenguaje en el perfil y en `.forge/settings.json`. La pestaña
+**Configuración** de una extensión instalada permite elegir el lenguaje y
+el destino de los cambios. Volver a **General** conserva los bloques.
+La escritura de una clave deja intactas las demás.
+
+```json
+{
+  "sample.width": 2,
+  "[javascript][typescript]": { "sample.width": 4 },
+  "[javascript]": { "sample.width": 6 }
+}
+```
+
+El ajuste específico de JavaScript gana al combinado. Para un selector
+se aplican los valores del manifiesto, del usuario y de la carpeta. Los
+objetos combinan propiedades y las listas se reemplazan. Se aceptan hasta
+16 identificadores por selector y 128 bloques por clave. La API admite
+`getConfiguration` con documento, URI de un documento abierto u objeto
+con `languageId`, `inspect` con los valores de cada ámbito y `languageIds`,
+y el cuarto argumento de `update`. Las notificaciones distinguen cambios
+por lenguaje. La extensión solo modifica claves propias, válidas y
+declaradas, en una carpeta de confianza. Las restricciones de lectura de
+la carpeta también cubren los bloques de lenguaje.
+
+`tests/smoke/settings.cjs` comprueba los dos lenguajes, la edición desde
+el host y la interfaz y la persistencia al recargar. El host SSH mantiene
+sus preferencias explícitas de conexión.

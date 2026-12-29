@@ -39,6 +39,7 @@ export type ExtensionSettingType =
 
 /** One setting declared under `contributes.configuration`. */
 export interface ExtensionSettingManifest {
+  languageOverridable?: true;
   key: string;
   /** Null when the schema omits the type or uses one Forge does not know. */
   type: ExtensionSettingType | null;

@@ -100,6 +100,7 @@ const SETTING_TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'objec
 function settings(value: unknown): ExtensionSettingManifest[] {
   return records(value).flatMap((item) => typeof item.key === 'string' && item.key ? [{
     key: item.key,
+    ...(item.languageOverridable === true && { languageOverridable: true as const }),
     type: SETTING_TYPES.includes(item.type as string)
       ? item.type as ExtensionSettingType
       : null,

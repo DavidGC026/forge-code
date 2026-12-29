@@ -1,3 +1,5 @@
+import { collectLanguageBlocks, writeLanguageBlock } from './language-settings';
+import { validLanguageId, type LanguageBlock } from '../domain/language-settings';
 import type { ConfigurationScopeStore } from './ports/user-configuration-store';
 import type {
   ExtensionSettingManifest,
@@ -16,6 +18,8 @@ export type WritableConfigurationScope = 'user' | 'workspace';
 
 /** A declared setting with every scope the service resolved for it. */
 export interface ConfigurationInspection {
+  languageOverridable?: true;
+  languageBlocks?: LanguageBlock[];
   key: string;
   /** Extension that declares the setting. */
   ownerId: string;
@@ -129,6 +133,12 @@ export class ConfigurationService {
       }
     }
 
+    const languages = collectLanguageBlocks(enabled.map(record => record.configurationDefaults),
+      userValues, workspaceValues, (key, value) => {
+        const schema = owners.get(key)?.schema;
+        return !!schema?.languageOverridable && matchesType(value, schema.type) &&
+          (!schema.enum || schema.enum.includes(value));
+      });
     const entries = [...owners.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, { ownerId, schema }]) => {
@@ -148,6 +158,9 @@ export class ConfigurationService {
           key,
           ownerId,
           type: schema.type,
+          ...(schema.languageOverridable && {
+            languageOverridable: true as const, languageBlocks: [...(languages.get(key)?.values() ?? [])],
+          }),
           description: schema.description,
           enum: schema.enum,
           defaultValue,
@@ -177,13 +190,15 @@ export class ConfigurationService {
    * like VS Code does for settings of not-yet-installed extensions.
    * Workspace writes require a local workspace to be open.
    */
-  setValue(key: string, value: unknown, scope: WritableConfigurationScope): void {
+  setValue(key: string, value: unknown, scope: WritableConfigurationScope, language?: string): void {
     if (!key.trim()) throw new ConfigurationValueError('La clave del setting está vacía.');
     if (key.split('.').some(part => ['__proto__', 'prototype', 'constructor'].includes(part))) {
       throw new ConfigurationValueError('Clave de configuración no permitida.');
     }
+    const declared = value === undefined && language === undefined ? undefined : this.inspectAll().find(entry => entry.key === key);
+    if (language !== undefined && (!validLanguageId(language) || !declared?.languageOverridable))
+      throw new ConfigurationValueError('La preferencia no admite ese lenguaje.');
     if (value !== undefined) {
-      const declared = this.inspectAll().find((entry) => entry.key === key);
       if (declared && !matchesType(value, declared.type)) {
         throw new ConfigurationValueError(
           `"${key}" espera un valor de tipo ${declared.type}.`,
@@ -203,7 +218,8 @@ export class ConfigurationService {
       );
     }
     const values = { ...store.read() };
-    if (value === undefined) delete values[key];
+    if (language !== undefined) writeLanguageBlock(values, language, key, value);
+    else if (value === undefined) delete values[key];
     else values[key] = value;
     store.write(values);
 

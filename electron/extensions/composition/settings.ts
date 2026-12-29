@@ -96,9 +96,9 @@ export function createWindowSettings() {
   function setConfigurationValue(
     key: string,
     value: unknown,
-    scope: WritableConfigurationScope = 'user',
+    scope: WritableConfigurationScope = 'user', language?: string,
   ): void {
-    configurationService.setValue(key, value, scope);
+    configurationService.setValue(key, value, scope, language);
   }
 
   /** Notifies after every configuration write. Returns the unsubscribe. */

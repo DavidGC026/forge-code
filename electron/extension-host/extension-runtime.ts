@@ -667,8 +667,8 @@ export class ExtensionRuntime {
     return workspace.api;
   }
 
-  acceptConfiguration(keys: string[]) {
-    for (const workspace of this.workspaces.values()) workspace.settings.changed(keys);
+  acceptConfiguration(keys: string[], languages?: Map<string, string[]>) {
+    for (const workspace of this.workspaces.values()) workspace.settings.changed(keys, languages);
   }
 
   private resultFor(entry: LoadedExtension, durationMs: number): ExtensionActivationResult {

@@ -5,7 +5,7 @@ import type { InstalledExtensionRecord, NormalizedExtensionManifest } from '../d
 import { EXTENSION_IDENTIFIER_PATTERN } from '../domain/extension-manifest';
 import { readPackageMessages, translateLabels } from './manifest-localization';
 
-export const CONTRIBUTION_SCHEMA = 12;
+export const CONTRIBUTION_SCHEMA = 13;
 type Source = { manifest: NormalizedExtensionManifest; labels: Map<string, string> };
 
 /** Installed versions are immutable. Fill in metadata added after a VSIX
@@ -51,6 +51,11 @@ export class InstalledContributions {
       for (const field of ['commands', 'configuration', 'iconThemes', 'grammars', 'languages', 'menus',
         'keybindings', 'themes', 'snippets'] as const) {
         if (parts.has(field) && !entry[field].length) Object.assign(legacy, { [field]: source[field] });
+      }
+      if (parts.has('configuration')) {
+        const languages = new Set(source.configuration.filter(s => s.languageOverridable).map(s => s.key));
+        legacy.configuration = legacy.configuration.map(s =>
+          languages.has(s.key) ? { ...s, languageOverridable: true } : s);
       }
       if (parts.has('menus') && parts.has('submenus') && !entry.menus.some(item => item.trail) &&
           source.menus.some(item => item.trail)) legacy.menus = source.menus;

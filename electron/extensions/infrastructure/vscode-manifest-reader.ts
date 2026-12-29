@@ -142,6 +142,7 @@ function normalizeSettings(properties: unknown): ExtensionSettingManifest[] {
     return [{
       key,
       type: settingType(schema.type),
+      ...(schema.scope === 'language-overridable' && { languageOverridable: true as const }),
       ...(schema.default !== undefined ? { default: schema.default } : {}),
       description,
       enum: Array.isArray(schema.enum) && schema.enum.length > 0 ? schema.enum : null,

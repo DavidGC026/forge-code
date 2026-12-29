@@ -407,8 +407,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     checkUpdates: () => ipcRenderer.invoke('ext:checkUpdates'),
     rollback: (id: string) => ipcRenderer.invoke('ext:rollback', id),
     listConfiguration: () => ipcRenderer.invoke('ext:config:list'),
-    setConfigurationValue: (key: string, value: unknown, scope?: 'user' | 'workspace') =>
-      ipcRenderer.invoke('ext:config:set', key, value, scope),
+    setConfigurationValue: (key: string, value: unknown, scope?: 'user' | 'workspace', language?: string) =>
+      ipcRenderer.invoke('ext:config:set', key, value, scope, language),
     onConfigurationChanged: (callback: (key: string) => void) => {
       const handler = (_event: unknown, payload: { key?: string }) => {
         try {

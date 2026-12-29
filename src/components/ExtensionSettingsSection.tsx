@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { resolveLanguage, validLanguageId } from '../../electron/extensions/domain/language-settings';
 import { useStore } from '../store';
 import { RotateCcw } from 'lucide-react';
 import type { ExtensionConfigurationValue } from '../types';
@@ -33,7 +34,19 @@ function parseInputValue(
 /** One editable row: control shape follows the declared schema. Edits land
  *  in the scope currently providing the effective value (workspace when the
  *  workspace already overrides, user otherwise). */
-function SettingRow({ setting }: { setting: ExtensionConfigurationValue }) {
+type Scope = 'user' | 'workspace';
+function SettingRow({ original, language, scope }: { original: ExtensionConfigurationValue; language: string; scope: Scope }) {
+  const exact = original.languageBlocks?.find(block => block.ids.length === 1 && block.ids[0] === language);
+  const custom = scope === 'user' ? exact?.globalLanguageValue : exact?.workspaceLanguageValue;
+  const setting = useMemo(() => {
+    if (!language) return original;
+    const layers = original.languageBlocks ?? [];
+    const visible = scope === 'workspace' ? layers : layers.map(({ workspaceLanguageValue: _, ...rest }) => rest);
+    const base = scope === 'workspace' || original.workspaceValue === undefined ? original.effectiveValue :
+      [original.userValue, original.overrideValue, original.defaultValue].find(value => value !== undefined);
+    const value = resolveLanguage(visible, language, base).value;
+    return { ...original, effectiveValue: value };
+  }, [language, original, scope]);
   const setExtensionSetting = useStore((s) => s.setExtensionSetting);
   const [draft, setDraft] = useState(() => formatValue(setting.effectiveValue));
   const [error, setError] = useState<string | null>(null);
@@ -42,9 +55,10 @@ function SettingRow({ setting }: { setting: ExtensionConfigurationValue }) {
     setDraft(formatValue(setting.effectiveValue));
   }, [setting.effectiveValue]);
 
-  const editScope = setting.effectiveSource === 'workspace' ? 'workspace' : 'user';
+  const editScope = language ? scope : setting.effectiveSource === 'workspace' ? 'workspace' : 'user';
+  const canReset = language ? custom !== undefined : setting.effectiveSource === 'user' || setting.effectiveSource === 'workspace';
   const submit = async (value: unknown) => {
-    setError(await setExtensionSetting(setting.key, value, editScope));
+    setError(await setExtensionSetting(setting.key, value, editScope, language || undefined));
   };
 
   return (
@@ -52,7 +66,7 @@ function SettingRow({ setting }: { setting: ExtensionConfigurationValue }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <code className="text-[12px] text-forge-text-strong break-all">{setting.key}</code>
         <div className="flex items-center gap-1.5 flex-shrink-0">
-          {(setting.effectiveSource === 'user' || setting.effectiveSource === 'workspace') && (
+          {canReset && (
             <button
               title={editScope === 'workspace' ? 'Borrar valor de la carpeta' : 'Restablecer valor'}
               onClick={() => void submit(undefined)}
@@ -109,7 +123,8 @@ function SettingRow({ setting }: { setting: ExtensionConfigurationValue }) {
         </p>
       )}
       <div className="mt-0.5 text-[10px] text-forge-text-dim">
-        {setting.effectiveSource === 'workspace'
+        {language ? (canReset ? 'Valor para ' + language : 'Heredado para ' + language) :
+          setting.effectiveSource === 'workspace'
           ? 'Definido en .forge/settings.json'
           : setting.effectiveSource === 'user'
             ? 'Modificado por ti'
@@ -124,6 +139,11 @@ function SettingRow({ setting }: { setting: ExtensionConfigurationValue }) {
 
 /** Settings declared by one installed extension, editable in place. */
 export default function ExtensionSettingsSection({ extensionId }: { extensionId: string }) {
+  const [language, selectLanguage] = useState('');
+  const [scope, selectScope] = useState<Scope>('user');
+  const openTabs = useStore(s => s.openTabs);
+  const installed = useStore(s => s.installedExtensions);
+  const local = useStore(s => !!s.workspacePath && !s.workspacePath.startsWith('ssh://'));
   const extensionConfiguration = useStore((s) => s.extensionConfiguration);
   const refreshExtensionConfiguration = useStore((s) => s.refreshExtensionConfiguration);
 
@@ -135,14 +155,37 @@ export default function ExtensionSettingsSection({ extensionId }: { extensionId:
     (setting) => setting.ownerId === extensionId.toLowerCase(),
   );
   if (owned.length === 0) return null;
+  const supported = owned.filter(entry => entry.languageOverridable);
+  const visible = language ? supported : owned;
+  const languages = new Set([
+    ...openTabs.map(tab => tab.language),
+    ...supported.flatMap(entry => entry.languageBlocks?.flatMap(block => block.ids) ?? []),
+    ...installed.flatMap(extension => extension.languages.map(item => item.id)),
+    ...((window as Window & { monaco?: typeof import('monaco-editor') }).monaco?.languages.getLanguages().map(l => l.id) ?? []),
+    'javascript', 'typescript', 'plaintext', 'python', 'java', 'json', 'html', 'css', 'markdown', language,
+  ].filter(validLanguageId));
+  const field = 'rounded border border-forge-border bg-forge-input px-2 py-1 text-[12px] text-forge-text';
 
   return (
     <div className="mb-5">
       <div className="text-[11px] uppercase tracking-wide text-forge-text-dim mb-1">
-        Configuración ({owned.length})
+        Configuración ({visible.length})
       </div>
-      {owned.map((setting) => (
-        <SettingRow key={setting.key} setting={setting} />
+      {!!supported.length && <div className="flex flex-wrap items-center gap-2 mt-2 mb-3">
+        <label className="text-[11px] text-forge-text-dim" htmlFor="extension-setting-language">Lenguaje</label>
+        <select id="extension-setting-language" className={field} value={language} onChange={e => selectLanguage(e.target.value)}>
+          <option value="">General</option>
+          {[...languages].sort().map(id => <option key={id}>{id}</option>)}
+        </select>
+        {language && <select aria-label="Guardar ajustes de lenguaje en" className={field}
+          value={local ? scope : 'user'} onChange={e => selectScope(e.target.value as Scope)}>
+          <option value="user">Perfil de usuario</option>
+          {local && <option value="workspace">Esta carpeta</option>}
+        </select>}
+      </div>}
+      {visible.map((setting) => (
+        <SettingRow key={[setting.key, language, scope].join('/')} original={setting} language={language}
+          scope={local ? scope : 'user'} />
       ))}
     </div>
   );

@@ -1,0 +1,23 @@
+{
+  "name": "settings",
+  "publisher": "forge-tests",
+  "displayName": "Forge · Ajustes por lenguaje",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "configuration": {
+      "title": "Ajustes de ejemplo",
+      "properties": {
+        "sample.width": { "scope": "language-overridable", "type": "integer", "enum": [2,4,6,8], "default": 2 },
+        "sample.general": { "scope": "machine", "type": "boolean", "default": true }
+      }
+    },
+    "configurationDefaults": { "[javascript][typescript]": { "sample.width": 4 } },
+    "commands": [
+      { "command": "fixture.settings.state", "title": "Consultar preferencias" },
+      { "command": "fixture.settings.write", "title": "Editar preferencias" }
+    ]
+  }
+}

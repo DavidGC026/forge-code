@@ -39,7 +39,10 @@ export function createWorkspaceApi(options: ExtensionRuntimeOptions, registry: D
     },
     warn: (message) => options.log('warn', message, extensionId),
   });
-  const settings = new HostConfiguration(options, extensionId);
+  const settings = new HostConfiguration(options, extensionId, scope => {
+    const uri = scope instanceof Uri ? scope : (scope as { uri?: unknown })?.uri;
+    return uri instanceof Uri ? registry.get(resourcePath(uri))?.languageId : undefined;
+  });
   const folderChanges = new EventEmitter<{ added: unknown[]; removed: unknown[] }>();
   const grants = new EventEmitter<void>();
   const workspacePath = options.workspacePath;

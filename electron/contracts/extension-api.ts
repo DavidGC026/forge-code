@@ -156,6 +156,7 @@ export type ExtensionApi = {
     key: string,
     value: unknown,
     scope?: 'user' | 'workspace',
+    language?: string,
   ) => Promise<boolean>;
   /** Fires after every configuration write ('*' = workspace switched). */
   onConfigurationChanged: (

@@ -98,6 +98,7 @@ export interface ExtensionSlice {
     key: string,
     value: unknown,
     scope?: 'user' | 'workspace',
+    language?: string,
   ) => Promise<string | null>;
 }
 
@@ -418,9 +419,9 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
     }
   },
 
-  setExtensionSetting: async (key: string, value: unknown, scope = 'user') => {
+  setExtensionSetting: async (key: string, value: unknown, scope = 'user', language?: string) => {
     try {
-      await window.electronAPI.ext.setConfigurationValue(key, value, scope);
+      await window.electronAPI.ext.setConfigurationValue(key, value, scope, language);
       // The main process also broadcasts ext:config:changed; refreshing here
       // keeps the write path responsive without waiting for the event.
       await get().refreshExtensionConfiguration();

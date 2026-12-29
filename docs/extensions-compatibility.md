@@ -51,7 +51,7 @@ de cada función, con los límites conocidos.
 | Recursos declarativos | `partial` | Readers aislados, path traversal y symlinks bloqueados en extract; falta validación de corpus público |
 | Analyzer | `partial` | Análisis de contribuciones y, por separado, veredicto de sesión por extensión con respuestas, fallos, esperas y API faltantes. Una respuesta vacía no demuestra corrección |
 | Grammars | `declarative` | TextMate real (vscode-textmate + oniguruma WASM) con estado multi-línea e inyecciones |
-| Configuration | `partial` | Valores de fábrica, ajustes del usuario y de la carpeta, `inspect` y `onDidChangeConfiguration`. Una extensión puede escribir sus propios ajustes declarados en carpetas de confianza. Sin ámbitos por lenguaje |
+| Configuration | `partial` | Valores de fábrica, ajustes del usuario y de la carpeta, `inspect` y `onDidChangeConfiguration`. Una extensión puede escribir sus propios ajustes declarados en carpetas de confianza. Para `language-overridable` admite bloques por lenguaje, selectores combinados, valores por perfil y carpeta, inspección y eventos por documento |
 | Commands | `partial` | `registerCommand`/`executeCommand`/`getCommands` ejecutan en el host desde la paleta, el menú del editor y keybindings; incluye `setContext` y `vscode.openWith` con restricciones. En carpetas de confianza admite 16 acciones concretas del editor y del grupo en la misma ventana, sin transportar argumentos |
 | Keybindings | `declarative` | Atajos de una o dos pulsaciones por plataforma, con `when`, cancelación y reglas nativas en Monaco |
 | Menús | `partial` | `explorer/context`, `editor/context`, `editor/title`, `view/title` y `view/item/context` con condiciones, grupos, iconos y hasta cinco niveles de submenús de la misma extensión |

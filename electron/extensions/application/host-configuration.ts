@@ -1,7 +1,11 @@
+import { validLanguageId, type LanguageBlock } from '../domain/language-settings';
 import { RpcError } from '../domain/rpc-protocol';
 import type { ConfigurationInspection, ConfigurationService } from './configuration-service';
 
-interface SettingScopes { defaultValue?: unknown; globalValue?: unknown; workspaceValue?: unknown }
+interface SettingScopes {
+  defaultValue?: unknown; globalValue?: unknown; workspaceValue?: unknown;
+  languageBlocks?: LanguageBlock[];
+}
 
 /** Keep the origin of a value. Extensions use inspect() to tell an explicit
  * user choice from a default supplied by the manifest. */
@@ -15,18 +19,23 @@ export function hostSettings(entries: ConfigurationInspection[], restricted: Rea
     const local = restricted.has(key) ? undefined : entry.workspaceValue;
     configuration[key] = local !== undefined ? local : userValue !== undefined ? userValue : fallback;
     scopes[key] = { defaultValue: fallback, globalValue: userValue, workspaceValue: local };
+    if (entry.languageOverridable) scopes[key].languageBlocks = (entry.languageBlocks ?? []).flatMap(block => {
+      if (!restricted.has(key)) return [block];
+      const { workspaceLanguageValue: _, ...safe } = block;
+      return safe.defaultLanguageValue !== undefined || safe.globalLanguageValue !== undefined ? [safe] : [];
+    });
   }
   return { configuration, scopes };
 }
 
 function allowedKey(key: string) {
-  return typeof key === 'string' && key.length <= 512 && key.split('.').every(part =>
+  return typeof key === 'string' && key.length <= 512 && !key.startsWith('[') && key.split('.').every(part =>
     part && !['__proto__', 'prototype', 'constructor'].includes(part));
 }
 
 export function writeHostSetting(service: Pick<ConfigurationService, 'inspectAll' | 'setValue'>,
   trusted: boolean, owner: string, payload: unknown) {
-  const body = payload as { key: string; clear: boolean; value?: unknown; scope: string };
+  const body = payload as { key: string; clear: boolean; value?: unknown; scope: string; languageId?: string };
   if (!owner || !trusted) throw new RpcError('CANCELLED', 'Cambiar preferencias requiere una carpeta de confianza.');
   if (!body || !allowedKey(body.key) || (body.scope !== 'user' && body.scope !== 'workspace')
       || typeof body.clear !== 'boolean' || (!body.clear && body.value === undefined)) {
@@ -36,6 +45,8 @@ export function writeHostSetting(service: Pick<ConfigurationService, 'inspectAll
   if (!setting || setting.ownerId !== owner) {
     throw new RpcError('CANCELLED', 'Cada extensión solo puede modificar sus propias preferencias.');
   }
+  if (body.languageId !== undefined && (!validLanguageId(body.languageId) || !setting.languageOverridable))
+    throw new RpcError('INVALID_PAYLOAD', 'La preferencia no admite ese lenguaje.');
   let value;
   if (!body.clear) {
     try {
@@ -46,6 +57,7 @@ export function writeHostSetting(service: Pick<ConfigurationService, 'inspectAll
       throw new RpcError('INVALID_PAYLOAD', 'La preferencia debe ser JSON de hasta 128 Ki caracteres.');
     }
   }
-  service.setValue(body.key, value, body.scope);
+  if (body.languageId) service.setValue(body.key, value, body.scope, body.languageId);
+  else service.setValue(body.key, value, body.scope);
   return { ok: true };
 }
