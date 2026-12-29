@@ -838,7 +838,10 @@ function hostConfigurationSnapshot() {
 // alimentada por el renderer, y la usa para responder lo único que importa:
 // qué ve el usuario en ese archivo ahora mismo.
 
-export const languageBridge: LanguageBridge = new LanguageBridge(extensionHost, uri => documentMirror.get(uri)?.version);
+export const languageBridge: LanguageBridge = new LanguageBridge(
+  extensionHost, uri => documentMirror.get(uri)?.version,
+  (owner, uri) => extensionFileSystem.authorise(owner, uri, 'read'),
+);
 
 const changedDuringStartup = new Set<string>();
 

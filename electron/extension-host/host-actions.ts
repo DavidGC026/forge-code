@@ -2,7 +2,7 @@ import type { HostProviderQuery, ProviderOutput, ProviderOutputs } from '../exte
 import { asExtension } from './owner';
 import { CancellationTokenSource, Range, type CancellationToken } from './vscode-api/primitives';
 import { CodeActionKind, type CodeAction, type CodeLens, type Command } from './vscode-api/action-types';
-import { span } from './vscode-api/language-output';
+import { span } from './vscode-api/spans';
 import type { Diagnostic } from './vscode-api/diagnostics';
 import type { TextDocument } from './vscode-api/text-document';
 import type { DocumentRegistry } from './document-registry';

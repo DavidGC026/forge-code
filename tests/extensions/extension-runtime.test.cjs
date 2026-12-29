@@ -876,3 +876,37 @@ test('status fixture executes its command with host-only arguments and follows t
   await runtime.deactivate(owner);
   assert.deepEqual(ui.snapshot().status, []);
 });
+
+test('language fixture answers the nine navigation providers with the live workspace', async t => {
+  const owner = 'forge-tests.language';
+  const uri = '/w/origen.txt';
+  const ids = new Map();
+  const { runtime } = createRuntime({
+    documents: [{ uri, languageId: 'plaintext', content: 'ver destino\notro destino\nfin', version: 1, isDirty: false }],
+    request: async (method, update) => {
+      if (method === 'languages.register' && update.op === 'register') ids.set(update.definition.kind, update.definition.id);
+    },
+  });
+  runtime.setExtensions([descriptorFor('language')]);
+  t.after(() => runtime.deactivateAll());
+  await runtime.activate(owner);
+  let sequence = 0;
+  const position = { line: 0, character: 6 };
+  const call = async (kind, extra = {}) => {
+    const out = await runtime.providers.provide(owner, {
+      id: ids.get(kind), requestId: ++sequence, uri, version: 1, input: { position, ...extra },
+    });
+    assert.equal(out?.kind, kind);
+    return out.value;
+  };
+  assert.equal((await call('definition'))[0].uri, '/w/definición final.txt');
+  assert.equal((await call('implementation'))[0].selection.startCharacter, 2);
+  assert.equal((await call('declaration'))[0].uri, uri);
+  assert.equal((await call('typeDefinition'))[0].range.startCharacter, 4);
+  assert.equal((await call('references', { includeDeclaration: true })).length, 3);
+  assert.equal((await call('references', { includeDeclaration: false })).length, 2);
+  assert.equal((await call('symbols'))[0].children[1].name, 'Destino 2');
+  assert.equal((await call('highlights'))[0].kind, 1);
+  assert.deepEqual((await call('folding'))[0], { start: 0, end: 2, kind: 3 });
+  assert.equal((await call('selections', { positions: [position] }))[0].length, 2);
+});

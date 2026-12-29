@@ -111,3 +111,27 @@ Un clic incrementó el contador. La acción **Marcar como revisado**
 cambió el texto por `HECHO` y ocultó la lente. Deshacer la restauró.
 El [VSIX de ESLint](./extensions-public-corpus.md) también publicó
 diagnósticos y aplicó correcciones con su propio servidor.
+
+## 5.3 — Navegación y símbolos
+
+**F12** abre la definición. **Mayús+F12** muestra las referencias y
+**Ctrl+Mayús+O** permite filtrar los símbolos del archivo. La paleta también
+ofrece declaración, definición de tipo e implementación. Monaco usa los
+proveedores de resaltado, plegado y expansión de selección. **Símbolos** en
+el explorador presenta los resultados a medida que llegan, conserva la
+jerarquía y unifica los duplicados por nombre y posición.
+
+El host convierte tanto `Location` como `LocationLink` y respeta los rangos
+de origen y selección. Admite hasta 2000 ubicaciones y verifica permisos de
+lectura para hasta 128 rutas distintas por consulta, en lotes de ocho. El
+proceso principal vuelve a comprobar el destino al abrirlo. La autorización
+se asocia a ventana, registro, documento y versión. Caduca al cerrar,
+cambiar el texto o retirar el proveedor. Solo se admiten archivos y SSH.
+
+Prueba en Linux con el VSIX `language` y la aplicación empaquetada. En
+`origen.txt`, escribe tres líneas con `ver destino`, `otro destino` y `fin`.
+En `definición final.txt`, coloca `destino` después de dos espacios al inicio
+de la segunda línea. Se verificaron tres símbolos, tres referencias en dos
+archivos y la selección exacta de la palabra al navegar desde la paleta,
+el explorador y el teclado. También se comprobaron el plegado y la selección
+expandida. El caso remoto se probó con un servicio simulado.

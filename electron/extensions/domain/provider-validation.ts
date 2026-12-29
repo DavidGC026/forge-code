@@ -1,3 +1,4 @@
+import { validTarget, validSymbols } from './navigation';
 import { validSpan } from './diagnostics';
 import { isTextEditPayload } from './text-edits';
 import { providerKinds, type ProviderDefinition, type ProviderInput, type ProviderKind, type ProviderOutput } from './providers';
@@ -44,7 +45,13 @@ export function validInput(kind: ProviderKind, input: ProviderInput) {
   if (input.triggerKind !== undefined && (!Number.isInteger(input.triggerKind) ||
       input.triggerKind < 0 || input.triggerKind > 3)) return false;
   if (input.retrigger !== undefined && typeof input.retrigger !== 'boolean') return false;
-  if (position && ![position.line, position.character].every(n => Number.isSafeInteger(n) && n >= 0)) return false;
+  const validPosition = (p: NonNullable<ProviderInput['position']>) =>
+    !!p && [p.line, p.character].every(n => Number.isSafeInteger(n) && n >= 0 && n < 0x7fffffff);
+  if (position && !validPosition(position)) return false;
+  if (input.includeDeclaration !== undefined && typeof input.includeDeclaration !== 'boolean') return false;
+  if (kind === 'selections') return Array.isArray(input.positions) && input.positions.length > 0 &&
+    input.positions.length <= 256 && input.positions.every(validPosition);
+  if (kind === 'symbols' || kind === 'folding') return true;
   if (triggerCharacter !== undefined && (typeof triggerCharacter !== 'string' || triggerCharacter.length > 32)) return false;
   if (options && (!Number.isInteger(options.tabSize) || options.tabSize < 1 || options.tabSize > 1024 ||
       typeof options.insertSpaces !== 'boolean')) return false;
@@ -61,6 +68,22 @@ export function validOutput(kind: ProviderKind, output: ProviderOutput | null) {
   if (!output || kind !== output.kind) return false;
   const validEdit = (item: unknown) => isTextEditPayload(item) && validSpan(item);
   switch (output.kind) {
+    case 'definition':
+    case 'declaration':
+    case 'typeDefinition':
+    case 'implementation':
+    case 'references':
+      return Array.isArray(output.value) && output.value.length <= 2000 && output.value.every(validTarget);
+    case 'symbols': return validSymbols(output.value);
+    case 'highlights':
+      return Array.isArray(output.value) && output.value.length <= 2000 &&
+        output.value.every(item => item && validSpan(item.range) && [0, 1, 2].includes(item.kind));
+    case 'folding':
+      return Array.isArray(output.value) && output.value.length <= 5000 && output.value.every(item => item &&
+        Number.isSafeInteger(item.start) && Number.isSafeInteger(item.end) && item.start >= 0 && item.start < item.end);
+    case 'selections':
+      return Array.isArray(output.value) && output.value.length <= 256 && output.value.every(chain =>
+        Array.isArray(chain) && chain.length <= 64 && chain.every(validSpan));
     case 'actions':
     case 'lenses':
       return Array.isArray(output.value) && output.value.length <= 256 &&

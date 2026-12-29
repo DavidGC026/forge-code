@@ -2,12 +2,14 @@ import type {
   ActionQuery, HostProviderQuery, ProviderChange, ProviderOutput, ProviderQuery, ProviderSnapshot, RegisteredProvider,
 } from '../domain/providers';
 import { providerDefinition, validInput, validOutput } from '../domain/provider-validation';
+import { locationKinds, type LocationKind, type RevealQuery, type Target } from '../domain/navigation';
 import { RpcError } from '../domain/rpc-protocol';
 
 interface Ports {
   version(uri: string): number | undefined;
   request(owner: string, query: HostProviderQuery): Promise<ProviderOutput | null>;
   cancel(owner: string, requestId: number): void;
+  authorise?(owner: string, target: string): Promise<string>;
   invoke?(owner: string, id: number, handle: number): Promise<unknown>;
   changed(): void;
 }
@@ -20,6 +22,7 @@ export class LanguageService {
   private revision = 0;
   private registrations = new Map<number, RegisteredProvider>();
   private pending = new Map<string, Active>();
+  private targets = new Map<string, Active & { version: number; target: string }>();
   private actions = new Map<number, Active & { version: number }>();
 
   constructor(private readonly ports: Ports) {}
@@ -66,6 +69,7 @@ export class LanguageService {
   private cancelWhere(test: (entry: Active) => boolean) {
     for (const [key, entry] of this.pending) if (test(entry)) this.abort(key);
     for (const [key, entry] of this.actions) if (test(entry)) this.actions.delete(key);
+    for (const [key, entry] of this.targets) if (test(entry)) this.targets.delete(key);
   }
 
   private abort(key: string) {
@@ -77,6 +81,42 @@ export class LanguageService {
   cancel(sender: number, requestId: number) { this.abort(sender + '/' + requestId); }
   close(sender: number) { this.cancelWhere(entry => entry.sender === sender); }
   invalidate(uri: string) { this.cancelWhere(entry => entry.uri === uri); }
+
+  private async filterLocations(items: Target[], entry: Active, version: number, current: () => boolean) {
+    const allowed = new Set<string>();
+    const paths = [...new Set(items.map(item => item.uri))].slice(0, 128);
+    const { sender, provider, uri } = entry;
+    // Bound concurrent stat calls for remote folders and recheck the
+    // revision after every batch of potentially asynchronous policy checks.
+    for (let offset = 0; offset < paths.length && current(); offset += 8) {
+      await Promise.all(paths.slice(offset, offset + 8).map(async target => {
+        if (target === uri) { allowed.add(target); return; }
+        if (!this.ports.authorise || !/^(?:\/|[a-zA-Z]:[\\/]|ssh:\/\/[^/]+\/)/.test(target)) return;
+        try {
+          const real = await this.ports.authorise(provider.owner, target);
+          if (!current() || !real) return;
+          allowed.add(target);
+          if (this.targets.size >= 4096) this.targets.delete(this.targets.keys().next().value!);
+          const key = JSON.stringify([sender, provider.key, uri, target]);
+          this.targets.set(key, { ...entry, version, target });
+        } catch { /* out of scope */ }
+      }));
+    }
+    return items.filter(item => allowed.has(item.uri));
+  }
+
+  async reveal(sender: number, query: RevealQuery): Promise<string | null> {
+    if (!query || typeof query.target !== 'string' || typeof query.uri !== 'string' ||
+        !Number.isSafeInteger(query.key) || !this.ports.authorise) return null;
+    const key = JSON.stringify([sender, query.key, query.uri, query.target]);
+    const entry = this.targets.get(key);
+    if (!entry || entry.version !== query.version || this.ports.version(entry.uri) !== entry.version) return null;
+    try {
+      const real = await this.ports.authorise(entry.provider.owner, entry.target);
+      if (this.targets.get(key) !== entry || this.ports.version(entry.uri) !== entry.version) return null;
+      return real;
+    } catch { return null; }
+  }
 
   async invoke(sender: number, query: ActionQuery) {
     const entry = this.actions.get(query?.handle);
@@ -102,6 +142,11 @@ export class LanguageService {
       const output = await this.ports.request(provider.owner, { id: provider.id, requestId, uri, version, input });
       if (this.pending.get(key) !== entry || this.ports.version(uri) !== version ||
           !validOutput(provider.kind, output) || JSON.stringify(output).length > 4 * 1024 * 1024) return null;
+      if (output && locationKinds.includes(output.kind as LocationKind)) {
+        const current = () => this.pending.get(key) === entry && this.ports.version(uri) === version;
+        const filtered = await this.filterLocations(output.value as Target[], entry, version, current);
+        return current() ? { kind: output.kind as LocationKind, value: filtered } : null;
+      }
       if (output?.kind === 'actions' || output?.kind === 'lenses') {
         for (const item of output.value) {
           if (this.actions.size >= 2048) this.actions.delete(this.actions.keys().next().value!);

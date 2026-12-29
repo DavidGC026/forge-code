@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useStore } from '../../store';
-import { lspClient } from '../../lsp/client';
+import { OutlineSection } from './OutlineSection';
 import { isHtmlFile, type GitChange, type Tab, type TreeNode } from '../../types';
 import { gitStatusLabel } from '../../utils/gitHelpers';
 import { fileIconUrl, findIconTheme, folderIconUrl } from '../../extensions/iconTheme';
@@ -1041,7 +1041,9 @@ function CollapsibleSection({
 export function BottomSections() {
   return (
     <div className="flex-shrink-0">
-      <OutlineSection />
+      <CollapsibleSection title="Símbolos" icon={<ListTree size={12} />} defaultOpen>
+        <OutlineSection />
+      </CollapsibleSection>
       <TimelineSection />
     </div>
   );
@@ -1057,83 +1059,6 @@ function activeEditorFilePath(
   if (tab.gitDiff) return tab.gitDiff.relPath;
   const rel = toWorkspaceRelPath(workspacePath, tab.path);
   return rel || null;
-}
-
-function symbolKindLabel(kind: number): string {
-  const labels: Record<number, string> = {
-    5: 'class', 6: 'method', 12: 'func', 11: 'func', 10: 'prop', 13: 'var',
-    22: 'const', 4: 'field', 8: 'interface', 9: 'module', 3: 'ctor',
-  };
-  return labels[kind] ?? 'sym';
-}
-
-function OutlineSection() {
-  const openTabs = useStore((s) => s.openTabs);
-  const activeTabId = useStore((s) => s.activeTabId);
-  const openFilePath = useStore((s) => s.openFilePath);
-
-  const tab = openTabs.find((t) => t.id === activeTabId);
-  const filePath = tab && !tab.imageDataUrl && !tab.gitDiff ? tab.path : null;
-
-  const [symbols, setSymbols] = useState<import('../../lsp/client').OutlineSymbol[]>([]);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!filePath) {
-      setSymbols([]);
-      return;
-    }
-    setBusy(true);
-    const timer = window.setTimeout(() => {
-      void lspClient.fetchDocumentSymbols(filePath).then((result) => {
-        if (!cancelled) {
-          setSymbols(result);
-          setBusy(false);
-        }
-      });
-    }, 180);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [filePath, tab?.content]);
-
-  const jumpTo = (line: number) => {
-    if (!filePath) return;
-    void openFilePath(filePath, { line });
-  };
-
-  return (
-    <CollapsibleSection title="Símbolos" icon={<ListTree size={12} />} defaultOpen>
-      {!filePath ? (
-        <p className="italic">No hay un archivo activo.</p>
-      ) : busy ? (
-        <p className="italic flex items-center gap-1.5">
-          <Loader2 size={12} className="animate-spin" /> Cargando símbolos…
-        </p>
-      ) : symbols.length === 0 ? (
-        <p className="italic">No se encontraron símbolos en el archivo activo.</p>
-      ) : (
-        <div className="space-y-0.5">
-          {symbols.map((sym, i) => (
-            <button
-              key={`${sym.name}-${sym.startLine}-${i}`}
-              onClick={() => jumpTo(sym.startLine)}
-              className="w-full flex items-center gap-1.5 text-left hover:text-forge-accent transition-colors truncate"
-              style={{ paddingLeft: `${sym.depth * 10}px` }}
-              title={`${sym.name} · línea ${sym.startLine}`}
-            >
-              <span className="text-[9px] uppercase text-forge-text/35 flex-shrink-0 w-8">
-                {symbolKindLabel(sym.kind)}
-              </span>
-              <span className="truncate">{sym.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </CollapsibleSection>
-  );
 }
 
 function TimelineSection() {

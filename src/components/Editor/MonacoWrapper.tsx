@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Editor, { type OnMount, type BeforeMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
 import { useStore } from '../../store';
-import { lspClient, getLspLanguageId } from '../../lsp/client';
+import { lspClient, getLspLanguageId, pathToFileUri } from '../../lsp/client';
 import { documentSyncService, attachMonaco as attachExtensionMonaco, isThemeAvailable } from '../../extensions/registry';
 import { runEditorAIAction, type EditorAIActionKind } from '../../ai/quickActions';
 import { defineForgeTheme } from './forgeTheme';
@@ -12,10 +12,8 @@ import ImageViewer from '../ImageViewer';
 import GitDiffEditor from '../GitDiffEditor';
 import ExtensionDetailView from '../ExtensionDetailView';
 
-function toFileUri(filePath: string): string {
-  const normalized = filePath.replace(/\\/g, '/');
-  const prefix = normalized.startsWith('/') ? 'file://' : 'file:///';
-  return prefix + encodeURI(normalized);
+function modelUri(filePath: string) {
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(filePath) ? filePath : pathToFileUri(filePath);
 }
 
 export default function MonacoWrapper() {
@@ -33,6 +31,7 @@ export default function MonacoWrapper() {
   const pendingEditorReveal = useStore((s) => s.pendingEditorReveal);
   const clearPendingEditorReveal = useStore((s) => s.clearPendingEditorReveal);
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const [mounted, setMounted] = useState<{ editor: editor.IStandaloneCodeEditor; file: string }>();
 
   const { selectionsRef, publishEditorLayout } = useEditorSync(editorRef);
 
@@ -87,6 +86,13 @@ export default function MonacoWrapper() {
 
   const handleMount: OnMount = useCallback((editor) => {
     editorRef.current = editor;
+    if (activeTabRef.current) setMounted({ editor, file: activeTabRef.current.path });
+    editor.onDidDispose(() => {
+      if (editorRef.current !== editor) return;
+      editorRef.current = null;
+      registerFormatActiveDocument(null);
+      useStore.getState().registerRunEditorAction(null);
+    });
     editor.focus();
 
     registerFormatActiveDocument(async () => {
@@ -98,6 +104,11 @@ export default function MonacoWrapper() {
       editor.focus();
       const action = editor.getAction(actionId);
       if (action) await action.run();
+      else if (['editor.action.revealDefinition', 'editor.action.goToReferences', 'editor.action.revealDeclaration',
+        'editor.action.goToImplementation', 'editor.action.goToTypeDefinition'].includes(actionId)) {
+        // Monaco registers these as commands instead of standalone actions.
+        editor.trigger('forge.palette', actionId, null);
+      }
     });
 
     // ── AI quick actions (context menu) ───────────────────────────────
@@ -178,7 +189,7 @@ export default function MonacoWrapper() {
       window.electronAPI?.claudeIde?.updateSelection({
         text,
         filePath: tab.path,
-        fileUrl: toFileUri(tab.path),
+        fileUrl: modelUri(tab.path),
         selection: {
           start: {
             line: selection.startLineNumber - 1,
@@ -215,16 +226,19 @@ export default function MonacoWrapper() {
   }, [formatOnType, wordWrap, minimapEnabled, tabSize]);
 
   useEffect(() => {
-    const editor = editorRef.current;
-    if (!editor || !activeTab || !pendingEditorReveal) return;
-    if (activeTab.path !== pendingEditorReveal.filePath) return;
+    // Changing the key remounts Monaco asynchronously. A stale editor ref
+    // must never consume the destination tab's reveal request.
+    if (!mounted || !activeTab || !pendingEditorReveal) return;
+    const { editor, file } = mounted;
+    if (file !== activeTab.path || file !== pendingEditorReveal.filePath ||
+        editorRef.current !== editor || !editor.getModel()) return;
     if (pendingEditorReveal.selection) {
       editor.setSelection(pendingEditorReveal.selection);
       editor.revealRangeInCenter(pendingEditorReveal.selection);
       editor.focus();
     }
     clearPendingEditorReveal(pendingEditorReveal.id);
-  }, [activeTab, pendingEditorReveal, clearPendingEditorReveal]);
+  }, [activeTab, mounted, pendingEditorReveal, clearPendingEditorReveal]);
 
   useEffect(() => {
     if (!activeTab || activeTab.imageDataUrl) {
@@ -301,7 +315,7 @@ export default function MonacoWrapper() {
         key={activeTab.id}
         // path becomes part of the Monaco model URI so completion / hover
         // providers can identify which file the request is for.
-        path={activeTab.path}
+        path={modelUri(activeTab.path)}
         language={activeTab.language}
         value={activeTab.content}
         theme={isThemeAvailable(activeTheme) ? activeTheme : 'forge-dark'}

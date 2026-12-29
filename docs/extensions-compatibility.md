@@ -61,6 +61,7 @@ El motor declarativo cerró en el Milestone 2.
 | Almacenamiento | `partial` | `globalState` y `workspaceState` locales. `context.secrets` cifra con el llavero del sistema en carpetas de confianza y comunica cambios locales. Verificado en GNOME. Sin sincronización entre máquinas |
 | VS Code API | `partial` | Facade por extensión con primitivas (`Disposable`, `EventEmitter`, `Uri`, cancelación), enums, `commands`, `window.show*Message`, `workspace.getConfiguration`, `workspace.isTrusted` y `ExtensionContext`; el resto lanza `UnsupportedApiError` y se reporta para el análisis de compatibilidad |
 | Acciones y CodeLens | `partial` | Acciones rápidas con resolución diferida, ediciones, comandos y validación por revisión. CodeLens admite resolución y actualización por evento |
+| Navegación | `partial` | Definiciones, declaraciones, implementaciones, tipos y referencias con autorización del destino. Símbolos de documento, resaltado, plegado y selección. Sin búsqueda global de símbolos |
 | Servidores de lenguaje | `partial` | El cliente de ESLint ejecuta su propio servidor. [Resultados en Linux](./extensions-public-corpus.md). El LSP integrado funciona en paralelo |
 | DAP/tasks/testing | `unsupported` | Falta exponer estas API a las extensiones |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |

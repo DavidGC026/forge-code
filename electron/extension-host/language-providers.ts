@@ -32,6 +32,9 @@ const methods: Record<ProviderKind, string> = {
   typeFormat: 'provideOnTypeFormattingEdits', hover: 'provideHover',
   completion: 'provideCompletionItems', signature: 'provideSignatureHelp',
   actions: 'provideCodeActions', lenses: 'provideCodeLenses',
+  definition: 'provideDefinition', declaration: 'provideDeclaration', implementation: 'provideImplementation',
+  typeDefinition: 'provideTypeDefinition', references: 'provideReferences', symbols: 'provideDocumentSymbols',
+  highlights: 'provideDocumentHighlights', folding: 'provideFoldingRanges', selections: 'provideSelectionRanges',
 };
 
 function argumentsFor(kind: ProviderKind, doc: TextDocument, input: ProviderInput, token: CancellationToken) {
@@ -39,7 +42,16 @@ function argumentsFor(kind: ProviderKind, doc: TextDocument, input: ProviderInpu
   const range = input.range;
   const options = input.options ?? { insertSpaces: true, tabSize: 4 };
   switch (kind) {
+    case 'symbols':
     case 'lenses': return [doc, token];
+    case 'definition':
+    case 'declaration':
+    case 'typeDefinition':
+    case 'implementation':
+    case 'highlights': return [doc, position, token];
+    case 'references': return [doc, position, { includeDeclaration: !!input.includeDeclaration }, token];
+    case 'folding': return [doc, {}, token];
+    case 'selections': return [doc, input.positions?.map(p => new Position(p.line, p.character)), token];
     case 'actions': throw new Error('Las acciones requieren diagnósticos.');
     case 'format': return [doc, options, token];
     case 'rangeFormat': return [doc, range && new Range(range.startLine, range.startCharacter,
@@ -81,6 +93,15 @@ export class LanguageProviders {
       registerDocumentFormattingEditProvider: register('format'),
       registerDocumentRangeFormattingEditProvider: register('rangeFormat'),
       registerOnTypeFormattingEditProvider: register('typeFormat'),
+      registerDefinitionProvider: register('definition'),
+      registerDeclarationProvider: register('declaration'),
+      registerTypeDefinitionProvider: register('typeDefinition'),
+      registerImplementationProvider: register('implementation'),
+      registerReferenceProvider: register('references'),
+      registerDocumentSymbolProvider: register('symbols'),
+      registerDocumentHighlightProvider: register('highlights'),
+      registerFoldingRangeProvider: register('folding'),
+      registerSelectionRangeProvider: register('selections'),
       registerHoverProvider: register('hover'),
       registerCodeLensProvider: register('lenses'),
       registerCodeActionsProvider: (selector: Selector, provider: Provider,
@@ -111,7 +132,8 @@ export class LanguageProviders {
       for (const call of this.pending.values()) if (call.id === id) call.source.cancel();
       void this.options.send(owner, { op: 'dispose', id }).catch(() => undefined);
     });
-    const refresh = kind === 'lenses' ? provider.onDidChangeCodeLenses : undefined;
+    const refresh = kind === 'lenses' ? provider.onDidChangeCodeLenses
+      : kind === 'folding' ? provider.onDidChangeFoldingRanges : undefined;
     if (typeof refresh === 'function') {
       changes = refresh(() => {
         if (!this.registrations.has(id)) return;
@@ -155,7 +177,7 @@ export class LanguageProviders {
         return await Promise.race([cancelled, asExtension(owner, () => this.actions.collect(
           kind, owner, entry.provider, document, query, result, source.token, versions))]);
       }
-      return serializeProviderOutput(entry.kind, result);
+      return serializeProviderOutput(entry.kind, result, uri);
     } catch (err) {
       if (!source.token.isCancellationRequested && (err as Error)?.name !== 'Canceled') {
         this.options.warn(owner, 'Falló el proveedor de lenguaje ' + entry.kind + '.');

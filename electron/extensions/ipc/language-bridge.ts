@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain, type WebContents } from 'electron';
 import { LanguageService } from '../application/language-service';
 import type { ExtensionHost } from '../application/ports/extension-host';
+import type { RevealQuery } from '../domain/navigation';
 import type { ActionQuery, ProviderOutput, ProviderQuery } from '../domain/providers';
 import { publishSnapshot } from './snapshot';
 
@@ -10,9 +11,10 @@ export class LanguageBridge {
   private readonly feed = publishSnapshot('ext:providers', () => this.service.snapshot());
   readonly service: LanguageService;
 
-  constructor(host: ExtensionHost, version: (uri: string) => number | undefined) {
+  constructor(host: ExtensionHost, version: (uri: string) => number | undefined,
+    authorise: (owner: string, target: string) => Promise<string>) {
     this.service = new LanguageService({
-      version,
+      version, authorise,
       changed: () => this.feed.changed(),
       request: (owner, query) => host.request('languages.provide', query, {
         extensionId: owner, timeoutMs: 10_000,
@@ -39,6 +41,10 @@ export class LanguageBridge {
         sender.on('render-process-gone', () => this.service.close(id));
       }
       return this.service.provide(sender.id, query);
+    });
+    ipcMain.handle('ext:providers:reveal', ({ sender, senderFrame }, query: RevealQuery) => {
+      if (senderFrame !== sender.mainFrame || !BrowserWindow.fromWebContents(sender)) return null;
+      return this.service.reveal(sender.id, query);
     });
     ipcMain.handle('ext:providers:invoke', ({ sender, senderFrame }, query: ActionQuery) => {
       if (senderFrame !== sender.mainFrame || !BrowserWindow.fromWebContents(sender)) return false;

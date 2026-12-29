@@ -94,7 +94,7 @@ test('a late snapshot cannot resurrect markers cleared by a newer event', async 
   const model = { isDisposed: () => false, uri: { toString: () => data.uri } };
   const mono = {
     MarkerSeverity: { Error: 8, Warning: 4, Info: 2, Hint: 1 },
-    Uri: { parse: str => str },
+    Uri: { parse: str => str, file: str => str },
     editor: {
       onDidCreateModel: fn => { publish = fn; return { dispose() {} }; }, getModels: () => [model],
       setModelMarkers: (_model, owner, markers) => changed.push([owner, markers.length]),

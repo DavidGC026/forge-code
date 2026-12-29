@@ -322,7 +322,8 @@ export default function App() {
 
   const defaultFormatter = useStore(state => state.defaultFormatter);
   useEffect(() => monacoProviders.setFormatter(defaultFormatter), [defaultFormatter]);
-  useEffect(() => monacoProviders.watch(window.electronAPI?.ext?.providers), []);
+  useEffect(() => monacoProviders.watch(window.electronAPI?.ext?.providers,
+    async (target, options) => (await useStore.getState().openFilePath(target, options)).success), []);
 
   useEffect(() => diagnosticMarkers.watch(
     window.electronAPI?.ext?.diagnostics, useStore.getState().replaceExtensionProblems,

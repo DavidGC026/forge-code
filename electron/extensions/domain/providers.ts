@@ -1,7 +1,9 @@
+import { locationKinds, type NavigationOutputs, type RevealQuery } from './navigation';
 import type { Span } from './diagnostics';
 import type { TextEditPayload } from './text-edits';
 
 export const providerKinds = [
+  ...locationKinds, 'highlights', 'symbols', 'folding', 'selections',
   'format', 'rangeFormat', 'typeFormat', 'hover', 'completion', 'signature', 'actions', 'lenses',
 ] as const;
 export type ProviderKind = typeof providerKinds[number];
@@ -27,6 +29,8 @@ export interface ProviderSnapshot {
   providers: RegisteredProvider[];
 }
 export type ProviderInput = {
+  includeDeclaration?: boolean;
+  positions?: { line: number; character: number }[];
   position?: { line: number; character: number };
   range?: Span;
   triggerCharacter?: string;
@@ -51,7 +55,7 @@ export type Suggestion = {
 };
 export type ActionHandle = { handle: number; title: string; tooltip?: string };
 export type ActionQuery = { key: number; handle: number; uri: string; version: number };
-export type ProviderOutputs = {
+export type ProviderOutputs = NavigationOutputs & {
   actions: (ActionHandle & { kind?: string; preferred?: boolean; disabled?: string })[];
   lenses: (ActionHandle & { range: Span })[];
   format: TextEditPayload[];
@@ -69,6 +73,7 @@ export type ProvidersApi = {
   onChange(fn: (state: ProviderSnapshot) => void): { dispose(): void };
   provide(query: ProviderQuery): Promise<ProviderOutput | null>;
   invoke(query: ActionQuery): Promise<boolean>;
+  reveal(query: RevealQuery): Promise<string | null>;
   cancel(requestId: number): void;
   languages(ids: string[]): void;
 };

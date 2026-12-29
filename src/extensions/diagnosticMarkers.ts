@@ -59,7 +59,8 @@ export class DiagnosticMarkers {
     const severity = [levels.Error, levels.Warning, levels.Info, levels.Hint];
     const markers: Monaco.editor.IMarkerData[] = [];
     for (const group of this.latest.groups) {
-      if (model.uri.toString() !== monaco.Uri.parse(group.uri).toString()) continue;
+      const uri = group.uri.includes('://') ? monaco.Uri.parse(group.uri) : monaco.Uri.file(group.uri);
+      if (model.uri.toString() !== uri.toString()) continue;
       for (const item of group.items) {
         markers.push({
           startLineNumber: item.startLine + 1, startColumn: item.startCharacter + 1,

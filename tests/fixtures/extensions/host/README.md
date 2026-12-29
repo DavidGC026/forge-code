@@ -18,7 +18,7 @@ resultados que el modelo de fallos del diseño §6 distingue:
 | `documents` | `workspace.textDocuments` y los cuatro eventos de documento (4.1) |
 | `editors` | `window.activeTextEditor`, selección y sus eventos (4.2) |
 | `watching` | Watchers, cancelación y búsquedas (4.4) |
-| `language` | Diagnósticos, formato de documento y selección, formato al escribir, sugerencias, hover cancelable, firmas, acciones rápidas y CodeLens |
+| `language` | Diagnósticos, formato de documento y selección, formato al escribir, sugerencias, hover cancelable, firmas, acciones rápidas, CodeLens y navegación entre `origen.txt` y `definición final.txt` |
 | `save` | Apertura de una pestaña secundaria, edición y guardado |
 | `secrets` | Persistencia y eventos de secretos con datos sintéticos (4.6) |
 | `status` | Contador con argumentos privados del host, mensaje temporal y estado por lenguaje |

@@ -1,7 +1,8 @@
 import type { IDisposable } from 'monaco-editor';
 import type { ProvidersApi, ProviderSnapshot } from '../../../electron/extensions/domain/providers';
 import type { DocumentSyncService } from '../documentSync';
-import { ProviderBinding, type MonacoApi } from './binding';
+import { navigation, type OpenTarget } from './navigation';
+import { nextTicket, ProviderBinding, type MonacoApi } from './binding';
 import { enabledProviders, formatterOwners } from './formatters';
 import { codeActions } from './actions';
 import { primary } from './primary';
@@ -12,6 +13,37 @@ class MonacoProviders {
   private monaco?: MonacoApi;
   private docs?: DocumentSyncService;
   private api?: ProvidersApi;
+  private open?: OpenTarget;
+  private revision = 0;
+  private outlineListeners = new Set<() => void>();
+  outlineRevision = () => this.revision;
+  subscribeOutline = (listener: () => void) => {
+    this.outlineListeners.add(listener);
+    return () => { this.outlineListeners.delete(listener); };
+  };
+
+  private refreshOutline() {
+    this.revision++;
+    this.outlineListeners.forEach(listener => listener());
+  }
+
+  symbols(uri: string, content: string, signal: AbortSignal) {
+    const api = this.api;
+    const providers = this.state.providers.filter(entry => entry.kind === 'symbols');
+    if (!api || !providers.length || signal.aborted) return [];
+    const version = this.docs?.revisionFor(uri, content);
+    if (version === undefined) return [];
+    return providers.slice(0, 32).map(async entry => {
+      const requestId = nextTicket();
+      const cancel = () => api.cancel(requestId);
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        const reply = await api.provide({ key: entry.key, requestId, uri, version, input: {} });
+        return reply?.kind === 'symbols' && !signal.aborted ? reply.value : [];
+      } catch { return []; }
+      finally { signal.removeEventListener('abort', cancel); }
+    });
+  }
 
   private choice = 'auto';
   private owners: string[] = [];
@@ -29,13 +61,17 @@ class MonacoProviders {
     this.sync();
   }
 
-  watch(api: ProvidersApi | undefined) {
+  watch(api: ProvidersApi | undefined, open?: OpenTarget) {
     if (!api) return;
     this.api = api;
+    this.open = open;
     let active = true;
     const accept = (state: ProviderSnapshot) => {
       if (!active || state.revision <= this.state.revision) return;
+      const symbolKeys = (s: ProviderSnapshot) => s.providers.filter(p => p.kind === 'symbols').map(p => p.key).join(',');
+      const refresh = symbolKeys(state) !== symbolKeys(this.state);
       this.state = state;
+      if (refresh) this.refreshOutline();
       const owners = formatterOwners(state.providers);
       if (owners.join('\n') !== this.owners.join('\n')) {
         this.owners = owners;
@@ -55,9 +91,11 @@ class MonacoProviders {
   }
 
   attach(monaco: MonacoApi, docs: DocumentSyncService) {
-    if (this.monaco !== monaco) this.clear();
+    const first = this.monaco !== monaco;
+    if (first) this.clear();
     this.monaco = monaco;
     this.docs = docs;
+    if (first) this.refreshOutline();
     this.sync();
   }
 
@@ -80,7 +118,7 @@ class MonacoProviders {
       if (this.applied.has(entry.key)) continue;
       const binding = new ProviderBinding(this.monaco, entry, this.api, this.docs);
       try {
-        const registration = primary(binding) ?? codeActions(binding);
+        const registration = primary(binding) ?? codeActions(binding) ?? navigation(binding, this.open);
         if (!registration) { binding.dispose(); continue; }
         this.applied.set(entry.key, { dispose() {
           binding.dispose();

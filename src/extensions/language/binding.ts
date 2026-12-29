@@ -1,4 +1,5 @@
 import type * as Monaco from 'monaco-editor';
+import type { RevealQuery } from '../../../electron/extensions/domain/navigation';
 import type { Span } from '../../../electron/extensions/domain/diagnostics';
 import type { TextEditPayload } from '../../../electron/extensions/domain/text-edits';
 import type { ProviderKind, ProviderInput, ProviderOutputs, ProvidersApi, RegisteredProvider } from '../../../electron/extensions/domain/providers';
@@ -21,10 +22,12 @@ export const markdown = (value: string): Monaco.IMarkdownString => ({
 });
 
 let ticket = 1;
+export const nextTicket = () => ticket++;
 export class ProviderBinding {
   readonly selector: Monaco.languages.LanguageSelector;
   private pending = new Map<number, () => void>();
   private active = true;
+  private references = new Map<string, { query: RevealQuery; ranges: Span[] }>();
   private commands = new Map<number, () => Promise<boolean>>();
   constructor(
     readonly monaco: MonacoApi,
@@ -46,12 +49,12 @@ export class ProviderBinding {
   ): Promise<ProviderOutputs[K] | null> {
     if (!this.active || model.isDisposed() || token.isCancellationRequested) return null;
     const resource = model.uri.toString();
-    const uri = this.docs.tracked.find(file => this.monaco.Uri.parse(file).toString() === resource);
+    const uri = this.docs.tracked.find(file => this.resource(file).toString() === resource);
     if (!uri) return null;
     const localVersion = model.getVersionId();
     const version = this.docs.revisionFor(uri, model.getValue());
     if (version === undefined) return null;
-    const requestId = ticket++;
+    const requestId = nextTicket();
     const cancel = () => {
       if (this.pending.delete(requestId)) this.api.cancel(requestId);
     };
@@ -65,6 +68,20 @@ export class ProviderBinding {
       const result = await this.api.provide({ key: this.entry.key, uri, version, requestId, input });
       if (!this.pending.has(requestId) || model.isDisposed() || model.getVersionId() !== localVersion ||
           token.isCancellationRequested || result?.kind !== kind) return null;
+      if (result.kind === 'references' || result.kind === 'definition' || result.kind === 'declaration' ||
+          result.kind === 'implementation' || result.kind === 'typeDefinition') {
+        const current = new Set<string>();
+        for (const { uri: target, range, selection } of result.value) {
+          if (target === uri) continue;
+          const key = resource + '\n' + this.resource(target).toString();
+          if (!current.has(key)) {
+            current.add(key);
+            if (this.references.size >= 2048) this.references.delete(this.references.keys().next().value!);
+            this.references.set(key, { query: { key: this.entry.key, uri, version, target }, ranges: [] });
+          }
+          this.references.get(key)?.ranges.push(selection ?? range);
+        }
+      }
       if (result.kind === 'actions' || result.kind === 'lenses') {
         for (const { handle } of result.value) {
           if (this.commands.size >= 1024) this.commands.delete(this.commands.keys().next().value!);
@@ -82,6 +99,19 @@ export class ProviderBinding {
     }
   }
 
+  resource(path: string) {
+    return path.includes('://') ? this.monaco.Uri.parse(path) : this.monaco.Uri.file(path);
+  }
+
+  async resolve(source: Monaco.Uri, target: Monaco.Uri) {
+    const record = this.references.get(source.toString() + '\n' + target.toString());
+    if (!this.active || !record) return null;
+    try {
+      const path = await this.api.reveal(record.query);
+      return this.active && path ? { path, ranges: record.ranges } : null;
+    } catch { return null; }
+  }
+
   async invoke(handle: number) {
     try { return await this.commands.get(handle)?.() === true; }
     catch { return false; }
@@ -90,6 +120,7 @@ export class ProviderBinding {
   dispose() {
     this.active = false;
     this.commands.clear();
+    this.references.clear();
     for (const cancel of this.pending.values()) cancel();
   }
 }

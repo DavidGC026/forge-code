@@ -248,6 +248,31 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
         keywords: ['ir a línea', 'jump'],
         action: wrap(monaco('editor.action.gotoLine')),
       }),
+      withCategory('Ir a la definición', 'Editor', {
+        id: 'editor-definition', shortcut: 'F12', keywords: ['definition', 'declaración'],
+        action: wrap(monaco('editor.action.revealDefinition')),
+      }),
+      withCategory('Ir a la declaración', 'Editor', {
+        id: 'editor-declaration', keywords: ['declaration'], action: wrap(monaco('editor.action.revealDeclaration')),
+      }),
+      withCategory('Ir a la implementación', 'Editor', {
+        id: 'editor-implementation', keywords: ['implementation'], action: wrap(monaco('editor.action.goToImplementation')),
+      }),
+      withCategory('Ir a la definición de tipo', 'Editor', {
+        id: 'editor-type-definition', keywords: ['type definition'], action: wrap(monaco('editor.action.goToTypeDefinition')),
+      }),
+      withCategory('Buscar referencias', 'Editor', {
+        id: 'editor-references', shortcut: 'Shift+F12', keywords: ['references', 'usos'],
+        action: wrap(monaco('editor.action.goToReferences')),
+      }),
+      withCategory('Ir a un símbolo del archivo', 'Editor', {
+        id: 'editor-outline', shortcut: 'Ctrl+Shift+O', keywords: ['symbols', 'outline'],
+        action: wrap(monaco('editor.action.quickOutline')),
+      }),
+      withCategory('Corrección rápida', 'Editor', {
+        id: 'editor-quick-fix', shortcut: 'Ctrl+.', keywords: ['quick fix', 'acciones', 'eslint'],
+        action: wrap(monaco('editor.action.quickFix')),
+      }),
       withCategory('Format Document', 'Editor', {
         id: 'editor-format',
         shortcut: 'Shift+Alt+F',

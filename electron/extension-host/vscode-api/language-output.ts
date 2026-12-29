@@ -1,15 +1,9 @@
-import { validSpan, type Span } from '../../extensions/domain/diagnostics';
+import { span } from './spans';
+import { navigationOutput } from './navigation-output';
 import type { ProviderKind, ProviderOutput, Suggestion } from '../../extensions/domain/providers';
-import type { Range } from './primitives';
 import { serializeEdit, type TextEdit } from './workspace-edit';
 import { MarkdownString, type CompletionItem, type CompletionList, type Hover, type SignatureHelp } from './language-types';
 
-export function span(range?: Range): Span | undefined {
-  if (!range?.start || !range.end) return;
-  const value = { startLine: range.start.line, startCharacter: range.start.character,
-    endLine: range.end.line, endCharacter: range.end.character };
-  return validSpan(value) ? value : undefined;
-}
 function text(value: unknown, length = 2048) {
   return typeof value === 'string' ? value.slice(0, length) : undefined;
 }
@@ -56,9 +50,10 @@ function suggestion(item: CompletionItem): Suggestion | null {
 
 const index = (value: number) => Number.isInteger(value) && value >= 0 ? value : 0;
 
-export function serializeProviderOutput(kind: ProviderKind, data: unknown): ProviderOutput | null {
+export function serializeProviderOutput(kind: ProviderKind, data: unknown, uri?: string): ProviderOutput | null {
   if (data == null) return null;
   switch (kind) {
+    default: return navigationOutput(kind, data, uri);
     case 'actions':
     case 'lenses': return null; // Stored in HostActions with command arguments kept in the host.
     case 'format':

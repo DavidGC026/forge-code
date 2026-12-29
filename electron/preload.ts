@@ -727,6 +727,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       },
       provide: query => ipcRenderer.invoke('ext:providers:provide', query),
       invoke: query => ipcRenderer.invoke('ext:providers:invoke', query),
+      reveal: query => ipcRenderer.invoke('ext:providers:reveal', query),
       cancel: id => ipcRenderer.send('ext:providers:cancel', id),
       languages: ids => ipcRenderer.send('ext:providers:languages', ids),
     },
