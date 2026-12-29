@@ -1,0 +1,336 @@
+import type { Slice, EditorSlice, OpenFilePathOptions, SelectedNodeKind } from '../contract';
+import { getLanguageFromPath, isImageFile, type InstalledExtension, type MarketplaceExtension, type Tab, type TreeNode, type CursorPosition, type Problem } from '../../types';
+import { countLines, findTextReveal, notifyActiveLanguage, resolveWorkspacePath } from '../utils/editorPaths';
+
+export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
+  openTabs: [],
+  activeTabId: null,
+  pendingEditorReveal: null,
+
+  cursorPosition: { line: 1, column: 1 },
+  commandPaletteOpen: false,
+
+  // Quick Open initial state
+  quickOpenOpen: false,
+
+  problems: [],
+  formatActiveDocument: null,
+  runEditorAction: null,
+
+  // ── Quick Open actions ──────────────────────────────────────────────
+  setQuickOpenOpen: (open: boolean) => {
+    set({ quickOpenOpen: open });
+  },
+
+  registerRunEditorAction: (fn) => {
+    set({ runEditorAction: fn });
+  },
+
+  registerFormatActiveDocument: (fn) => {
+    set({ formatActiveDocument: fn });
+  },
+
+  updateProblemsForFile: (filePath: string, problems: Problem[]) => {
+    set((state) => ({
+      problems: [
+        ...state.problems.filter((p) => p.filePath !== filePath),
+        ...problems,
+      ].sort((a, b) => (
+        a.filePath.localeCompare(b.filePath) ||
+        a.startLine - b.startLine ||
+        a.startColumn - b.startColumn
+      )),
+    }));
+  },
+
+  clearProblems: () => {
+    set({ problems: [] });
+  },
+
+  // ── Extension actions (rest live in extensionSlice) ─────────────────
+  openExtensionDetail: (ext: InstalledExtension | MarketplaceExtension) => {
+    const tabId = `extension:${ext.id}`;
+    const { openTabs } = get();
+    const existing = openTabs.find((t) => t.id === tabId);
+    if (existing) {
+      set({ activeTabId: tabId });
+      return;
+    }
+    const newTab: Tab = {
+      id: tabId,
+      name: ext.displayName || ('name' in ext ? ext.name : ext.id),
+      path: `openvsx:${ext.id}`,
+      content: '',
+      savedContent: '',
+      language: 'plaintext',
+      isUnsaved: false,
+      extension: ext as MarketplaceExtension,
+    };
+    set((state) => ({
+      openTabs: [...state.openTabs, newTab],
+      activeTabId: tabId,
+    }));
+  },
+
+  openFile: async (node: TreeNode) => {
+    if (node.type !== 'file') return;
+    await get().openFilePath(node.path);
+  },
+
+  openFilePath: async (filePath: string, options?: OpenFilePathOptions) => {
+    const { workspacePath, openTabs } = get();
+    if (!filePath) {
+      return { success: false, filePath, message: 'Missing file path.' };
+    }
+
+    const resolvedPath = workspacePath
+      ? resolveWorkspacePath(workspacePath, filePath)
+      : filePath;
+    const existingTab = openTabs.find((t) => t.path === resolvedPath);
+    const makeFrontmost = options?.makeFrontmost !== false;
+
+    if (existingTab) {
+      const reveal = findTextReveal(existingTab.content, options);
+      set((state) => ({
+        ...(makeFrontmost ? { activeTabId: existingTab.id } : {}),
+        selectedPath: resolvedPath,
+        selectedKind: 'file',
+        pendingEditorReveal: reveal
+          ? {
+              id: Date.now(),
+              filePath: resolvedPath,
+              selection: reveal,
+            }
+          : state.pendingEditorReveal,
+      }));
+      return {
+        success: true,
+        filePath: resolvedPath,
+        languageId: existingTab.language,
+        lineCount: countLines(existingTab.content),
+      };
+    }
+
+    try {
+      // Image files (png/jpg/jpeg/gif/webp/bmp/ico/svg) are opened as
+      // image-preview tabs rather than text editors. Reading the bytes as a
+      // utf-8 string would produce garbage for binary formats and break
+      // SVGs that contain non-utf-8 binary attachments. We ship a base64
+      // data URL to the renderer instead so <img> can decode it natively.
+      if (isImageFile(resolvedPath)) {
+        const { dataUrl, size } = await window.electronAPI.readImageDataUrl(resolvedPath);
+        const name = resolvedPath.split(/[\\/]/).pop() || resolvedPath;
+        const newTab: Tab = {
+          id: resolvedPath,
+          name,
+          path: resolvedPath,
+          // Empty content — the image is rendered from `imageDataUrl`.
+          content: '',
+          savedContent: '',
+          // Use 'image' as a sentinel value so the UI can opt-out of LSP /
+          // Monaco wiring for these tabs.
+          language: 'image',
+          isUnsaved: false,
+          imageDataUrl: dataUrl,
+          fileSize: size,
+        };
+
+        set((state) => ({
+          openTabs: [...state.openTabs, newTab],
+          activeTabId: makeFrontmost ? newTab.id : state.activeTabId,
+          selectedPath: resolvedPath,
+          selectedKind: 'file',
+        }));
+        return {
+          success: true,
+          filePath: resolvedPath,
+          languageId: 'image',
+          lineCount: 1,
+        };
+      }
+
+      const content = await window.electronAPI.readFile(resolvedPath);
+      const language = getLanguageFromPath(resolvedPath);
+      notifyActiveLanguage(language);
+      const name = resolvedPath.split(/[\\/]/).pop() || resolvedPath;
+      const reveal = findTextReveal(content, options);
+
+      const newTab: Tab = {
+        id: resolvedPath,
+        name,
+        path: resolvedPath,
+        content,
+        savedContent: content,
+        language,
+        isUnsaved: false,
+      };
+
+      set((state) => ({
+        openTabs: [...state.openTabs, newTab],
+        activeTabId: makeFrontmost ? newTab.id : state.activeTabId,
+        selectedPath: resolvedPath,
+        selectedKind: 'file',
+        pendingEditorReveal: reveal
+          ? {
+              id: Date.now(),
+              filePath: resolvedPath,
+              selection: reveal,
+            }
+          : state.pendingEditorReveal,
+      }));
+      return {
+        success: true,
+        filePath: resolvedPath,
+        languageId: language,
+        lineCount: countLines(content),
+      };
+    } catch (err) {
+      console.error('Failed to open file:', err);
+      return {
+        success: false,
+        filePath: resolvedPath,
+        message: (err as Error)?.message || 'Failed to open file.',
+      };
+    }
+  },
+
+  closeTab: (tabId: string) => {
+    set((state) => {
+      const idx = state.openTabs.findIndex((t) => t.id === tabId);
+      const newTabs = state.openTabs.filter((t) => t.id !== tabId);
+      let newActiveId = state.activeTabId;
+
+      if (state.activeTabId === tabId) {
+        if (newTabs.length === 0) {
+          newActiveId = null;
+        } else if (idx >= newTabs.length) {
+          newActiveId = newTabs[newTabs.length - 1].id;
+        } else {
+          newActiveId = newTabs[idx].id;
+        }
+      }
+
+      return { openTabs: newTabs, activeTabId: newActiveId };
+    });
+  },
+
+  closeOtherTabs: (tabId: string) => {
+    set((state) => {
+      const keep = state.openTabs.filter((t) => t.id === tabId || t.pinned);
+      return {
+        openTabs: keep,
+        activeTabId: keep.some((t) => t.id === tabId) ? tabId : state.activeTabId,
+      };
+    });
+  },
+
+  closeAllTabs: () => {
+    set((state) => {
+      const keep = state.openTabs.filter((t) => t.pinned);
+      const stillActive = keep.some((t) => t.id === state.activeTabId);
+      return {
+        openTabs: keep,
+        activeTabId: stillActive
+          ? state.activeTabId
+          : keep.length > 0
+            ? keep[0].id
+            : null,
+      };
+    });
+  },
+
+  closeSavedTabs: () => {
+    set((state) => {
+      const keep = state.openTabs.filter((t) => t.isUnsaved || t.pinned);
+      const stillActive = keep.some((t) => t.id === state.activeTabId);
+      return {
+        openTabs: keep,
+        activeTabId: stillActive
+          ? state.activeTabId
+          : keep.length > 0
+            ? keep[keep.length - 1].id
+            : null,
+      };
+    });
+  },
+
+  togglePinTab: (tabId: string) => {
+    set((state) => {
+      const tabs = [...state.openTabs];
+      const idx = tabs.findIndex((t) => t.id === tabId);
+      if (idx === -1) return {};
+      const tab = { ...tabs[idx], pinned: !tabs[idx].pinned };
+      tabs.splice(idx, 1);
+      const pinnedCount = tabs.filter((t) => t.pinned).length;
+      // Pinning appends at the end of the pinned region; unpinning drops the
+      // tab right after it (start of the unpinned region).
+      tabs.splice(pinnedCount, 0, tab);
+      return { openTabs: tabs };
+    });
+  },
+
+  moveTab: (sourceId: string, targetId: string) => {
+    if (sourceId === targetId) return;
+    set((state) => {
+      const tabs = [...state.openTabs];
+      const from = tabs.findIndex((t) => t.id === sourceId);
+      if (from === -1) return {};
+      const [tab] = tabs.splice(from, 1);
+      let to = tabs.findIndex((t) => t.id === targetId);
+      if (to === -1) return {};
+      // Dragging rightwards drops after the target; leftwards, before it.
+      if (from <= to) to += 1;
+      // Keep each tab inside its own region (pinned first, then unpinned).
+      const pinnedCount = tabs.filter((t) => t.pinned).length;
+      to = tab.pinned ? Math.min(to, pinnedCount) : Math.max(to, pinnedCount);
+      tabs.splice(to, 0, tab);
+      return { openTabs: tabs };
+    });
+  },
+
+  cycleTab: (direction: 1 | -1) => {
+    const { openTabs, activeTabId } = get();
+    if (openTabs.length < 2) return;
+    const idx = openTabs.findIndex((t) => t.id === activeTabId);
+    const next = openTabs[(idx + direction + openTabs.length) % openTabs.length];
+    get().setActiveTab(next.id);
+  },
+
+  setActiveTab: (tabId: string) => {
+    // Switching tabs also moves the sidebar selection to the active file so
+    // the folder-highlight chain follows the active editor.
+    const tab = get().openTabs.find((t) => t.id === tabId);
+    set({
+      activeTabId: tabId,
+      ...(tab ? { selectedPath: tab.path, selectedKind: 'file' as SelectedNodeKind } : {}),
+    });
+    notifyActiveLanguage(tab?.language);
+  },
+
+  updateTabContent: (tabId: string, content: string) => {
+    set((state) => ({
+      openTabs: state.openTabs.map((t) =>
+        t.id === tabId
+          ? { ...t, content, isUnsaved: content !== t.savedContent }
+          : t
+      ),
+    }));
+    get().scheduleAutoSave(tabId);
+  },
+
+  clearPendingEditorReveal: (id: number) => {
+    set((state) => (
+      state.pendingEditorReveal?.id === id
+        ? { pendingEditorReveal: null }
+        : {}
+    ));
+  },
+
+  setCursorPosition: (pos: CursorPosition) => {
+    set({ cursorPosition: pos });
+  },
+
+  setCommandPaletteOpen: (open: boolean) => {
+    set({ commandPaletteOpen: open });
+  },
+});

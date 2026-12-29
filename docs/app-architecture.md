@@ -35,7 +35,7 @@ Reglas que ya se cumplen y no hay que romper:
 
 | Dominio | Main | Renderer | Doc |
 | --- | --- | --- | --- |
-| FS, watcher, ventanas, Live Server | `electron/main.ts` | `store.ts`, Explorer, StatusBar | este archivo |
+| FS, watcher, ventanas, Live Server | `electron/main.ts` | `store/slices/`, Explorer, StatusBar | este archivo |
 | Workspace remoto | `main.ts` (`ssh://`) | `remoteSlice.ts` | [remote-workspaces.md](./remote-workspaces.md) |
 | Terminal / PTY | `main.ts` | `terminalSlice.ts`, `TerminalSessionManager` | [terminal-session-persistence.md](./terminal-session-persistence.md) |
 | Git + GitHub | `git.ts`, `github-auth.ts` | `gitSlice.ts`, SourceControl | [git-and-scm.md](./git-and-scm.md) |
@@ -49,7 +49,7 @@ extensiones, no el composition root de Forge Code.
 
 ## Estado global
 
-Zustand combina slices en `src/store.ts`. Extraídos:
+Zustand combina los módulos en `src/store/index.ts`. Los contratos viven en `src/store/contract.ts`.
 
 - `layoutSlice` — visibilidad, anchos, dock de agentes, `localStorage`
   (`forge.layout.v1`)
@@ -58,12 +58,10 @@ Zustand combina slices en `src/store.ts`. Extraídos:
 - `remoteSlice` — modal y conexión SSH
 - `extensionSlice` — inventario, tienda, trust, host
 
-Siguen en el monolito (~1 750 líneas): workspace, árbol, tabs, editor,
-IA, Live Server, problems, command palette y Quick Open. El TODO vigente
-está en [REFACTORING_PROGRESS.md](./REFACTORING_PROGRESS.md):
-`editorSlice`, `aiSlice` y un `store/index.ts` unificado.
-
-Las slices se cruzan con `get()`. No hay combinador aparte todavía.
+- `workspaceSlice` y `filesSlice` gestionan el proyecto, el árbol y los archivos.
+- `editorSlice`, `editorSettingsSlice` y `saveSlice` gestionan pestañas, ajustes y escrituras.
+- `aiSlice` mantiene proveedores, conversación y escrituras en directo.
+- `liveServerSlice` controla la vista previa local.
 
 ## Superficie IPC
 

@@ -1,4 +1,4 @@
-import { StateCreator } from 'zustand';
+import type { Slice } from '../contract';
 import { AgentTerminalId, TerminalSession, SidebarPanel, BottomTab } from '../../types';
 import { terminalSessionManager } from '../../services/terminalSessionManager';
 
@@ -42,12 +42,7 @@ export interface TerminalSlice {
   sendCdToActiveTerminal: (workspacePath: string) => void;
 }
 
-export const createTerminalSlice: StateCreator<
-  TerminalSlice & TerminalDependencies,
-  [],
-  [],
-  TerminalSlice
-> = (set, get) => ({
+export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
   terminalSessions: [],
   activeTerminalSessionId: null,
 

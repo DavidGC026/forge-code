@@ -1,4 +1,4 @@
-import { StateCreator } from 'zustand';
+import type { Slice } from '../contract';
 import type {
   ExtensionActivationReport,
   ExtensionConfigurationValue,
@@ -169,12 +169,7 @@ async function searchOpenVsxFromRenderer(
   };
 }
 
-export const createExtensionSlice: StateCreator<
-  ExtensionSlice & ExtensionDependencies,
-  [],
-  [],
-  ExtensionSlice
-> = (set, get) => ({
+export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
   installedExtensions: [],
   activeTheme: 'forge-dark',
   activeIconTheme: null,

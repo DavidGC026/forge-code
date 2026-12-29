@@ -15,21 +15,20 @@ Se extrajo la lógica pesada de los paneles de la barra lateral hacia componente
 
 > **Resultado:** `SideBar.tsx` se redujo de ~2,600 líneas a apenas 106 líneas, siendo responsable únicamente de la orquestación y renderizado condicional de sus paneles.
 
-### 2. Refactorización de `store.ts` (En Progreso)
-El archivo principal de estado global (`store.ts`) sigue en ~1 750 líneas
-(bajó de ~2 600). Las slices viven en `src/store/slices/`.
+### 2. Estado por módulos de Zustand
+El 2026-12-29 se completó la separación de `store.ts`. `src/store/index.ts` combina las acciones y usa el contrato de `src/store/contract.ts`. Las implementaciones viven en `src/store/slices/`.
 
 - **`layoutSlice.ts`**: visibilidad, anchos, panel activo, persistencia de layout.
 - **`remoteSlice.ts`**: modal SSH y `connectRemoteWorkspace`.
 
 ## Próximos Pasos (To-Do)
-- [ ] Extraer `editorSlice.ts` (archivos abiertos, pestañas, guardado, fuente).
+- [x] Extraer `editorSlice.ts` (archivos abiertos, pestañas, guardado, fuente).
 - [x] Extraer `gitSlice.ts` (ramas, staging, log).
 - [x] Extraer `terminalSlice.ts` (PTY, sesiones nativas y de agentes).
 - [x] Extraer `remoteSlice.ts` (modal y conexión SSH).
-- [ ] Extraer `aiSlice.ts` (chat, proveedores, modelo activo).
+- [x] Extraer `aiSlice.ts` (chat, proveedores, modelo activo).
 - [x] Extraer `extensionSlice.ts` (inventario, tema, Open VSX, trust, host).
-- [ ] Construir un `store/index.ts` unificado con el combinador de slices.
+- [x] Construir un `store/index.ts` unificado con el combinador de slices.
 
 Monolitos fuera del store que siguen por encima de la guía (300–400
 líneas): `electron/main.ts`, `ExplorerPanel.tsx`,
@@ -228,8 +227,8 @@ líneas): `electron/main.ts`, `ExplorerPanel.tsx`,
   paso de undo y uno cerrado en disco. `editor.edit()` comparte camino, para
   que no haya dos formas de saltarse el version check.
 
-Actualmente `store.ts` ha delegado Layout, Terminal, Git, Remote y Extensiones a
-slices específicos. Siguen inline: workspace, tabs, editor, IA, Live Server,
+Antes de la separación final, `store.ts` había delegado Layout, Terminal, Git, Remote y Extensiones a
+slices específicos. Seguían inline los módulos de workspace, tabs, editor, IA, Live Server,
 problems, command palette y Quick Open.
 
 Documentación de producto añadida en 2026-08-22: README de raíz,

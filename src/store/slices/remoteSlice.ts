@@ -1,4 +1,4 @@
-import { StateCreator } from 'zustand';
+import type { Slice } from '../contract';
 
 /** Actions the remote slice needs from the rest of the store. */
 export interface RemoteDependencies {
@@ -18,12 +18,7 @@ export interface RemoteSlice {
   connectRemoteWorkspace: (target: string, path: string) => Promise<void>;
 }
 
-export const createRemoteSlice: StateCreator<
-  RemoteSlice & RemoteDependencies,
-  [],
-  [],
-  RemoteSlice
-> = (set, get) => ({
+export const createRemoteSlice: Slice<RemoteSlice> = (set, get) => ({
   remoteSSHModalOpen: false,
 
   setRemoteSSHModalOpen: (open: boolean) => set({ remoteSSHModalOpen: open }),

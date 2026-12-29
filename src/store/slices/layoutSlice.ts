@@ -1,4 +1,4 @@
-import { StateCreator } from 'zustand';
+import type { Slice } from '../contract';
 import { SidebarPanel, BottomTab, AgentTerminalId } from '../../types';
 
 export const LAYOUT_STORAGE_KEY = 'forge.layout.v1';
@@ -70,7 +70,7 @@ export interface LayoutSlice {
   setAgentTerminalDock: (dock: 'bottom' | 'sidebar' | 'right') => void;
 }
 
-export const createLayoutSlice: StateCreator<any, [], [], LayoutSlice> = (set) => ({
+export const createLayoutSlice: Slice<LayoutSlice> = (set) => ({
   sidebarVisible: true,
   bottomPanelVisible: false,
   activeSidebarPanel: 'explorer',
@@ -81,11 +81,11 @@ export const createLayoutSlice: StateCreator<any, [], [], LayoutSlice> = (set) =
   aiPanelWidth: initialLayoutSettings.aiPanelWidth,
   agentTerminalDock: initialLayoutSettings.agentTerminalDock,
 
-  toggleSidebar: () => set((state: any) => ({ sidebarVisible: !state.sidebarVisible })),
+  toggleSidebar: () => set((state) => ({ sidebarVisible: !state.sidebarVisible })),
   
-  togglePanel: () => set((state: any) => ({ bottomPanelVisible: !state.bottomPanelVisible })),
+  togglePanel: () => set((state) => ({ bottomPanelVisible: !state.bottomPanelVisible })),
   
-  setSidebarPanel: (panel: SidebarPanel) => set((state: any) => {
+  setSidebarPanel: (panel: SidebarPanel) => set((state) => {
     if (state.activeSidebarPanel === panel && state.sidebarVisible) {
       return { sidebarVisible: false };
     }

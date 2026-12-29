@@ -1,4 +1,4 @@
-import { StateCreator } from 'zustand';
+import type { Slice } from '../contract';
 import {
   GitChange,
   GitBranchEntry,
@@ -62,12 +62,7 @@ export interface GitSlice {
   toggleActiveGitDiffMode: () => void;
 }
 
-export const createGitSlice: StateCreator<
-  GitSlice & GitDependencies & { selectedPath?: string | null; selectedKind?: string | null; activeTabId: string | null },
-  [],
-  [],
-  GitSlice
-> = (set, get) => ({
+export const createGitSlice: Slice<GitSlice> = (set, get) => ({
   gitIsRepo: false,
   gitBranch: null,
   gitBranches: [],
