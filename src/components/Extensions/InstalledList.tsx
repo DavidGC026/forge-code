@@ -9,14 +9,15 @@ import { SshPermission } from './SshPermission';
 function Runtime({ item }: { item: InstalledExtension }) {
   const report = useStore(s => s.extensionActivation);
   const safeMode = useStore(s => s.safeMode.active);
+  const stopped = useStore(s => s.extensionHostState?.status === 'disabled');
   const placement = item.placement;
   const runtime = summarizeExtensionRuntime(report, item.id);
   const label = !item.enabled ? 'Deshabilitada' : safeMode ? 'Modo seguro'
     : placement?.target === 'blocked' ? 'Bloqueada'
     : placement?.target === 'declarative' ? 'Declarativa'
-    : runtime.state === 'failed' ? 'Falló' : runtime.state === 'active' ? 'Activa' : 'En espera';
+    : stopped ? 'Proceso detenido' : runtime.state === 'failed' ? 'Falló' : runtime.state === 'active' ? 'Activa' : 'En espera';
   const color = label === 'Activa' ? 'bg-emerald-400' : label === 'Falló' ? 'bg-red-400'
-    : ['Bloqueada', 'Modo seguro'].includes(label) ? 'bg-forge-gold' : 'bg-forge-text-dim/60';
+    : ['Bloqueada', 'Modo seguro', 'Proceso detenido'].includes(label) ? 'bg-forge-gold' : 'bg-forge-text-dim/60';
   return <span className="inline-flex gap-1.5 items-center shrink-0" title={runtime.error?.message ?? placement?.reason}>
     <span className={'h-1.5 w-1.5 rounded-full ' + color} />{label}
   </span>;

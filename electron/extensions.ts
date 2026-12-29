@@ -8,6 +8,7 @@ import { RemotePermissions } from './extensions/application/remote-permissions';
 import { bindUpdates } from './extensions/ipc/updates';
 import { UpdateStore } from './extensions/infrastructure/update-store';
 import { HostSession } from './extensions/application/host-session';
+import { bindExtensionHealth } from './extensions/ipc/extension-health';
 import { effectiveActivationEvents } from './extensions/domain/activation-events';
 import type { EditorRequests } from './extensions/ipc/editor-requests';
 import { LanguageBridge } from './extensions/ipc/language-bridge';
@@ -625,6 +626,8 @@ export const extensionUiBridge: WorkbenchUiBridge = new WorkbenchUiBridge(
   (owner, event) => extensionHost.request('window.uiEvent', event, { extensionId: owner }),
 );
 
+export const extensionHealth = bindExtensionHealth();
+
 function runtimeSnapshot() {
   return {
     apiVersion: FORGE_VSCODE_API_VERSION,
@@ -661,6 +664,7 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
     });
     const renderers = safeModeService.active || !localWorkspaceDir() || getWorkspaceTrustStatus().state !== 'trusted'
       ? [] : extensionRegistry.list().filter(entry => entry.enabled && !!entry.notebookRenderer?.length);
+    extensionHealth.health.begin(extensions);
     const targets = new Map(extensions.map(entry => [entry.id, entry.target]));
     const portable = records.filter(entry => targets.get(entry.id) !== 'ssh');
     const desktop = portable.filter(entry => targets.get(entry.id) === 'node');
@@ -1162,6 +1166,7 @@ const hostSession: HostSession = new HostSession(extensionHost, () => activatabl
 });
 
 extensionHost.onEvent((event) => {
+  extensionHealth.health.observe(event);
   if (event.type === 'state' && event.state.status !== 'running') {
     releaseHostResources();
   }

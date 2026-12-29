@@ -1,0 +1,110 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { ExtensionHealth } = require('../../dist-electron/extensions/application/extension-health.js');
+const { healthReport } = require('../../dist-electron/extensions/application/health-report.js');
+
+const owner = { id: 'forge-tests.test', version: '1.0.0' };
+const state = (status, generation = 1, lastError = null) => ({
+  type: 'state', state: { generation, status, lastError, restartsInWindow: 0 },
+});
+const notification = (api, id = owner.id, generation = 1) => ({
+  type: 'notification', generation, envelope: {
+    method: 'diagnostics.unsupportedApi', extensionId: id, payload: { api, extensionId: id }, gen: generation,
+  },
+});
+const logs = (values, id = owner.id) => ({
+  type: 'logs', generation: 1, entries: values.map(message => ({ extensionId: id, level: 'error', at: 12, message })),
+});
+function history(opts = {}) {
+  const health = new ExtensionHealth({ read: () => [], write() {}, changed() {}, now: () => 111, ...opts });
+  health.observe(state('starting'));
+  health.begin([owner]);
+  health.observe(state('running'));
+  return health;
+}
+
+test('el diagnóstico cuenta llamadas por versión, con generación y propietario verificables', () => {
+  const h = history();
+  const mismatched = notification('window.createInputBox');
+  mismatched.envelope.payload.extensionId = 'unregistered.owner';
+  for (const n of [mismatched, notification('abc', 'unknown.owner'), notification('test', owner.id, 0), notification('/path'),
+    notification('invalid name'), notification('x'.repeat(200)), notification(null)]) h.observe(n);
+  assert.deepEqual(h.snapshot().entries, []);
+  h.observe(notification('window.createInputBox'));
+  h.observe(notification('window.createInputBox'));
+  h.observe({ type: 'request-timeout', extensionId: owner.id, generation: 1 });
+  const entry = h.snapshot().entries[0];
+  assert.equal(entry.timeouts, 1);
+  assert.deepEqual(entry.missing, [{ api: 'window.createInputBox', calls: 2 }]);
+  entry.missing[0].calls++;
+  h.observe(state('stopped'));
+  h.observe(notification('ignored'));
+  assert.equal(h.snapshot().entries[0].missing[0].calls, 2);
+  h.observe(state('starting', 2));
+  h.begin([{ ...owner, version: '2.0.0' }]);
+  assert.deepEqual(h.snapshot().entries, []);
+});
+
+test('el historial distingue fallos compartidos y aislados, y omite el texto al persistir', () => {
+  let saved;
+  const h = history({ write: value => { saved = value; } });
+  h.observe({ type: 'separate-error', generation: 1, extensionId: owner.id, message: 'PRIVATE' });
+  h.observe({ type: 'separate-error', generation: 1, extensionId: 'unknown.test', message: 'PRIVATE' });
+  h.observe(state('restarting', 1, { code: 'UNKNOWN', message: 'PRIVATE' }));
+  h.observe(state('starting', 2));
+  h.observe(state('disabled', 2, { code: 'UNKNOWN', message: 'PRIVATE' }));
+  h.observe(state('stopped', 2, { code: 'UNKNOWN', message: 'PRIVATE' }));
+  assert.deepEqual(saved.map(i => i.kind), ['isolated', 'restart', 'disabled']);
+  assert.equal(saved[0].id, owner.id);
+  assert.equal(saved[1].id, undefined);
+  assert.doesNotMatch(JSON.stringify(saved), /PRIVATE/);
+  const restored = history({ read: () => [...saved, {}, null, { ...saved[0], id: '../other' }] });
+  assert.deepEqual(restored.snapshot().incidents, saved);
+  h.clear();
+  assert.deepEqual(saved, []);
+});
+
+test('se acotan sesiones ruidosas y se toleran fallos de escritura de historial', () => {
+  const h = history({ write() { throw Error('disco lleno'); } });
+  for (let i = 0; i < 95; i++) h.observe(notification('window.test' + i));
+  h.observe(logs(Array(400).fill('z'.repeat(900))));
+  h.observe(logs(['password=PRIVATE', 'oauth token PRIVATE', 'visible']));
+  const data = h.snapshot();
+  assert.equal(data.entries[0].missing.length, 64);
+  assert.equal(data.entries[0].omitted, 31);
+  assert.equal(data.logs.length, 200);
+  assert.equal(data.logs[0].message.length, 768);
+  assert.doesNotMatch(JSON.stringify(data.logs), /PRIVATE/);
+  for (let i = 2; i < 50; i++) {
+    h.observe(state('starting', i));
+    h.observe(state('stopped', i, { code: 'START', message: 'PRIVATE' }));
+  }
+  const result = h.snapshot();
+  assert.equal(result.incidents.length, 32);
+  assert.ok(result.persistenceFailed);
+  assert.equal(result.incidents[0].kind, 'start-failed');
+  assert.equal(result.incidents.at(-1).generation, 49);
+});
+
+test('la exportación de una extensión contiene métricas sin texto libre ni identificadores de otras extensiones', () => {
+  const h = history();
+  h.observe(notification('window.PRIVATE'));
+  h.observe(logs(['PRIVATE']));
+  const local = { ...owner, enabled: true, displayName: 'PRIVATE', placement: { target: 'node', entry: '/PRIVATE' },
+    compatibility: { supportedContributions: ['PRIVATE'], pendingContributions: [], blockers: [] } };
+  const context = { forgeVersion: '1.0.0', host: state('running', 1, { message: 'PRIVATE' }).state, safeMode: false,
+    installed: [local, { ...local, id: 'other.test' }], activation: {
+      metrics: [{ id: owner.id, durationMs: 12, reason: 'PRIVATE' }],
+      failures: [{ id: owner.id, message: 'PRIVATE' }],
+    } };
+  const summary = healthReport(h.snapshot(), context, owner.id);
+  assert.equal(summary.packages.length, 1);
+  assert.equal(summary.packages[0].unsupportedCalls, 1);
+  assert.equal(summary.packages[0].lastActivationMs, 12);
+  assert.equal(summary.packages[0].activationFailures, 1);
+  assert.equal(summary.packages[0].errorRecords, 1);
+  assert.doesNotMatch(JSON.stringify(summary), /PRIVATE|other.test/);
+  assert.throws(() => healthReport(h.snapshot(), context, 'gone.extension'));
+  assert.equal(healthReport(h.snapshot(), context).packages.length, 2);
+});

@@ -9,7 +9,7 @@
     "build:electron": "tsc -p tsconfig.electron.json && node scripts/build-web-host.mjs && node scripts/build-ssh-host.mjs && pnpm run prep:electron",
     "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && pnpm run build:electron && electron .\"",
     "build": "pnpm run build:electron && vite build",
-    "test:desktop": "node tests/smoke/execution.cjs && node tests/smoke/webviews.cjs && node tests/smoke/recovery.cjs && node tests/smoke/editors.cjs && node tests/smoke/notebooks.cjs && node tests/smoke/browser.cjs && node tests/smoke/virtual.cjs && node tests/smoke/marketplace.cjs",
+    "test:desktop": "node tests/smoke/execution.cjs && node tests/smoke/webviews.cjs && node tests/smoke/recovery.cjs && node tests/smoke/editors.cjs && node tests/smoke/notebooks.cjs && node tests/smoke/browser.cjs && node tests/smoke/virtual.cjs && node tests/smoke/marketplace.cjs && node tests/smoke/health.cjs",
     "test:extensions": "pnpm run build:electron && node --test tests/extensions/*.test.cjs",
     "package": "pnpm run build && node scripts/prepare-pack.mjs && electron-builder --project .electron-pack",
     "postinstall": "electron-builder install-app-deps",

@@ -930,6 +930,7 @@ export interface ElectronAPI {
     debug: import('../electron/extensions/domain/debug').DebugApi;
     webviews: import('../electron/extensions/domain/webviews').WebApi;
     notebooks: import('../electron/extensions/domain/notebook-protocol').NotebookApi;
+    health: import('../electron/extensions/domain/extension-health').HealthApi;
     updates: import('../electron/extensions/domain/extension-updates').UpdateApi;
     auth: import('../electron/extensions/domain/authentication').AuthApi;
     scm: import('../electron/extensions/domain/scm').ScmApi;

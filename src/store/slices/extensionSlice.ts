@@ -126,8 +126,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
     const api = window.electronAPI?.ext;
     if (!api?.onHostEvent) return () => {};
     void api.hostState().then((state) => set({ extensionHostState: state }));
-    // Only `state` events change what the workbench shows; logs and dropped
-    // notices belong to diagnostics, which lands with the host UI (3.6).
+    // The diagnostic panel subscribes to its own bounded feed on demand.
     const subscription = api.onHostEvent((event) => {
       if (event.type === 'state') set({ extensionHostState: event.state });
     });

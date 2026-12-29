@@ -182,3 +182,12 @@ El host real fue verificado con una fixture VSIX local: arranque, reinicio,
 comandos, búsquedas, eventos de archivos y edición/guardado de un buffer.
 Los escenarios hostiles de crash/timeout siguen usando transporte
 simulado. Ver [la evidencia y sus límites](./verification-2026-10-31.md).
+
+### Recuperación en escritorio Linux · 2026-12-29
+
+La [prueba de diagnóstico](./extensions-phase10-progress.md) incluye
+un cierre real de `utilityProcess` durante la activación de una extensión
+controlada. La guarda contra reinicios, el modo seguro y la recuperación
+del proceso se prueban en `tests/smoke/health.cjs`. La prueba de
+[extensiones de navegador](./extensions-phase9-progress.md) comprueba
+también la detención de un Worker que deja de responder.

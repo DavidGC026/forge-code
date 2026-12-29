@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Cpu, RefreshCw, ShieldOff, AlertTriangle } from 'lucide-react';
+import { showHealth } from '../extensions/health';
+import { Activity, Cpu, RefreshCw, ShieldOff, AlertTriangle } from 'lucide-react';
 import { useStore } from '../store';
 import { describeHostStatus } from '../extensions/hostStatus';
 import type { HostTone } from '../extensions/hostStatus';
@@ -32,6 +33,12 @@ export default function ExtensionHostStatus() {
   const setSafeMode = useStore((s) => s.setSafeMode);
   const [busy, setBusy] = useState<'restart' | 'safe-mode' | null>(null);
 
+  const stopped = hostState?.status === 'disabled';
+  const leaveSafeMode = async () => {
+    const problem = await setSafeMode(false);
+    if (!problem && stopped && !useStore.getState().safeMode.active && useStore.getState().extensionHostState?.status === 'disabled')
+      await restartExtensionHost();
+  };
   const status = describeHostStatus(hostState);
   const tone = TONE[status.tone];
 
@@ -61,11 +68,11 @@ export default function ExtensionHostStatus() {
           </p>
           {safeMode.canDisable ? (
             <button
-              onClick={() => void run('safe-mode', () => setSafeMode(false))}
+              onClick={() => void run('safe-mode', leaveSafeMode)}
               disabled={busy !== null}
               className="mt-1.5 w-full rounded bg-forge-input px-2 py-1 text-[11px] text-forge-text border border-forge-border/70 hover:border-forge-accent/60 hover:text-forge-accent transition-colors disabled:opacity-50"
             >
-              {busy === 'safe-mode' ? 'Aplicando…' : 'Salir del modo seguro'}
+              {busy === 'safe-mode' ? 'Aplicando…' : stopped ? 'Salir y reiniciar el proceso' : 'Salir del modo seguro'}
             </button>
           ) : (
             <p className="mt-1.5 text-[11px] leading-snug text-forge-text/45">
@@ -96,6 +103,11 @@ export default function ExtensionHostStatus() {
             <p className="mt-1 text-[11px] leading-snug text-forge-text/60">{status.detail}</p>
           )}
 
+          {stopped && <>
+            <button className="mt-2 w-full rounded py-1.5 text-[11px] bg-forge-accent/15 text-rose-300 hover:bg-forge-accent/25"
+              disabled={busy !== null} onClick={() => void run('safe-mode', () => setSafeMode(true))}>Entrar en modo seguro</button>
+            {safeModeError && <p role="alert" className="text-[11px] text-rose-300">{safeModeError}</p>}
+          </>}
           {(status.tone === 'danger' || (hostState.restartsInWindow > 0 && status.canRestart)) && (
             <button
               onClick={() => void run('restart', restartExtensionHost)}
@@ -108,6 +120,8 @@ export default function ExtensionHostStatus() {
           )}
         </div>
       )}
+      {window.electronAPI?.ext?.health && <button className="flex items-center gap-1.5 py-0.5 text-[11px] text-forge-text-dim hover:text-forge-text-strong"
+        aria-label="Diagnóstico de extensiones" onClick={() => showHealth()}><Activity size={12}/> Ver diagnóstico</button>}
     </div>
   );
 }

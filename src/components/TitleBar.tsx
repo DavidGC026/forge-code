@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { Minus, Search, Square, X } from 'lucide-react';
 import type { SidebarPanel } from '../types';
+import HealthDialog from './Extensions/HealthDialog';
 import { ProfileButton, ProfileDialog, showProfiles } from './Extensions/Profiles';
 import WorkbenchHelp from './WorkbenchHelp';
 
@@ -253,6 +254,7 @@ export default function TitleBar() {
       </div>
     </div>
     <ProfileDialog/>
+    <HealthDialog/>
     {helpMode && <WorkbenchHelp mode={helpMode} onClose={() => { setHelpMode(null); document.querySelector<HTMLButtonElement>('[data-help-menu]')?.focus(); }} />}
     </>
   );

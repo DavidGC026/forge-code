@@ -89,6 +89,7 @@ El motor declarativo cerró en el Milestone 2.
 | Webviews | `partial` | Paneles de una columna, vistas laterales por proveedor, restauración cifrada con serializador, recursos locales, mensajería JSON, estado y retención limitada en carpetas de confianza. [Política y pruebas](./extensions-phase8-progress.md) |
 | Host remoto SSH | `partial` | [Ejecución por carpeta y versión](./extensions-phase9-progress.md) de extensiones Node en un servidor POSIX. Archivos, edición, lenguaje y parte de la interfaz. Sin acceso al llavero ni a procesos del equipo local |
 | Workspace Trust | `compatible` | Trust por workspace y Restricted Mode con política de activación honrada por el host: una extensión bloqueada ni siquiera viaja en el handshake. Safe Mode (`--disable-extensions` o decisión persistida) vacía el conjunto activable en el origen |
+| Diagnóstico del proceso | `partial` | Activaciones, API faltantes notificadas, tiempos de espera, registros de sesión, historial acotado por perfil y exportación de métricas. Los fallos del proceso Node compartido no se atribuyen a una extensión |
 | Extension Host (kernel) | `compatible` | `utilityProcess` con handshake, envelope RPC, heartbeat, backoff y circuit breaker; carga extensiones, activa por evento, ejecuta comandos y se diagnostica en la UI (estado, tiempos, fallos). Safe Mode disponible. El Hello World oficial corre sin modificar |
 
 ## Matriz objetivo por contribution point

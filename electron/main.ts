@@ -67,6 +67,7 @@ import {
   changeExtensionWorkspace,
   getExtensionHostState,
   onExtensionHostEvent,
+  extensionHealth,
   getExtensionCommandRegistry,
   executeExtensionCommand,
   getExtensionActivationReport,
@@ -1889,7 +1890,15 @@ onWorkspaceTrustChanged((status) => {
 // The renderer never talks to the host directly (design §1.2): it observes
 // state through these channels and main stays the only broker.
 
+extensionHealth.register(() => ({
+  forgeVersion: app.getVersion(), host: getExtensionHostState(), safeMode: getSafeModeStatus().active,
+  activation: getExtensionActivationReport(), installed: listExtensions().extensions,
+}));
+
 onExtensionHostEvent((event) => {
+  // The workbench listens to state. Diagnostics have a bounded, on-demand
+  // feed and raw notifications may contain data belonging to another panel.
+  if (event.type !== 'state') return;
   for (const win of BrowserWindow.getAllWindows()) {
     win.webContents.send('ext:host:event', event);
   }

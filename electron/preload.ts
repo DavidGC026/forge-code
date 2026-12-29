@@ -329,6 +329,7 @@ export interface ElectronAPI {
     debug: import('./extensions/domain/debug').DebugApi;
     webviews: import('./extensions/domain/webviews').WebApi;
     notebooks: import('./extensions/domain/notebook-protocol').NotebookApi;
+    health: import('./extensions/domain/extension-health').HealthApi;
     updates: import('./extensions/domain/extension-updates').UpdateApi;
     auth: import('./extensions/domain/authentication').AuthApi;
     scm: import('./extensions/domain/scm').ScmApi;
@@ -797,6 +798,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
       },
       open: query => ipcRenderer.invoke('ext:notebooks:open', query),
       request: query => ipcRenderer.invoke('ext:notebooks:request', query),
+    },
+    health: {
+      ...extensionFeed<import('./extensions/domain/extension-health').HealthSnapshot>('ext:health'),
+      clear: () => ipcRenderer.invoke('ext:health:clear'),
+      save: id => ipcRenderer.invoke('ext:health:save', id),
     },
     updates: {
       ...extensionFeed<import('./extensions/domain/extension-updates').UpdateSnapshot>('ext:updates'),

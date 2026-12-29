@@ -1,5 +1,6 @@
 import { Activity, CheckCircle2, Ban, AlertTriangle } from 'lucide-react';
 import { SshPermission } from './Extensions/SshPermission';
+import { showHealth } from '../extensions/health';
 import { useStore } from '../store';
 import {
   describeActivationReason,
@@ -50,6 +51,8 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
           <Ban size={12} className="mt-0.5 flex-shrink-0" />
           <span>Ejecución bloqueada por el modo seguro.</span>
         </div>
+      ) : hostState.status === 'disabled' ? (
+        <p className="text-[12px] text-forge-gold">Proceso detenido tras varios fallos. Revisa las extensiones en modo seguro.</p>
       ) : runtime.state === 'active' ? (
         <div className="flex items-start gap-1.5 py-1 text-[12px] text-forge-text-strong">
           <CheckCircle2 size={12} className="mt-0.5 flex-shrink-0 text-emerald-400/80" />
@@ -83,6 +86,8 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
           </span>
         </div>
       )}
+      {window.electronAPI?.ext?.health && <button onClick={() => showHealth(extensionId)}
+        className="mt-2 text-[12px] text-rose-300 hover:underline">Diagnóstico y registros</button>}
     </div>
   );
 }

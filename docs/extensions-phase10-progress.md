@@ -241,3 +241,29 @@ Se comprobaron enlaces, documentos demasiado grandes o dañados, exclusiones
 y mayúsculas. La prueba de escritorio sin red cubre la apertura local,
 ocultar y restaurar tras recargar, consulta explícita de una ficha pública
 y revocación de la confianza. No hay lectura de espacios multirraíz ni SSH.
+
+## M10.11 · Diagnóstico y recuperación
+
+El panel combina el manifiesto instalado, la ubicación elegida, las
+activaciones y las observaciones de la sesión. Las llamadas notificadas
+a API ausentes se cuentan por extensión y versión. Se comprueban dueño
+y generación. La vista enumera hasta 64 API por extensión, cuenta el
+excedente y mantiene datos para un máximo de 256 extensiones. La ausencia
+de avisos no certifica compatibilidad.
+
+Se conservan en memoria 200 líneas de hasta 768 caracteres. Se ocultan
+algunos patrones sensibles, sin garantía de detectar todos. El renderer
+pide el registro solo mientras consulta el panel. Los eventos comunes
+del proceso llevan únicamente cambios de estado. El historial en disco
+retiene los últimos 32 incidentes con fecha, tipo y generación. Guarda el
+identificador y la versión solo para un proceso individual. El JSON de
+exportación utiliza campos seleccionados y contadores, sin textos de log,
+disparadores, datos del proyecto ni nombres dinámicos de funciones.
+
+En Linux se abrió el diálogo nativo de guardado y se verificó el archivo de
+una sola extensión con permisos 0600. `tests/smoke/health.cjs` provoca
+fallos del proceso real, comprueba el freno tras tres reinicios, entra al
+modo seguro, deshabilita el paquete problemático y vuelve a activar una
+extensión sana. La prueba comprueba el registro de API ausente y el borrado
+del historial. Se comprobó también la persistencia de los cuatro incidentes
+al cerrar y volver a abrir la aplicación con el mismo perfil.

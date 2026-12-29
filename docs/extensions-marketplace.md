@@ -67,6 +67,26 @@ Las extensiones instaladas abren su ficha local. El enlace **Ver en Open VSX**
 consulta el identificador elegido. La lista se prepara sin enviar datos a la
 tienda y sin instalar paquetes.
 
+## Diagnosticar una extensión
+
+Pulsa **Ver diagnóstico** en Extensiones o **Diagnóstico y registros** en la
+ficha de una instalada. Busca por identificador o API y usa **Solo con
+avisos**. El resumen muestra el proceso y sus fallos. Al elegir un paquete
+puedes ver el tiempo de activación, las contribuciones pendientes y las
+llamadas que Forge detectó a funciones sin implementar.
+
+**Exportar todo** o **Exportar extensión** genera un archivo JSON nuevo
+con las versiones, identificadores y métricas. Revísalo si hay extensiones
+privadas. Los registros de sesión se muestran solo en el equipo.
+**Borrar historial** elimina los fallos almacenados, los registros y los
+contadores del perfil actual. Conserva el estado de activación en vivo.
+
+Si el proceso se detuvo tras varios reinicios, pulsa **Entrar en modo
+seguro**, deshabilita la extensión que quieras descartar y elige **Salir y
+reiniciar el proceso**. También puedes iniciar Forge con
+`--disable-extensions`. En ese caso necesitas volver a abrirlo sin la
+opción para permitir la ejecución.
+
 ## Instalar
 
 - El botón **VSIX** acepta un archivo local `.vsix` o `.zip`. Los paquetes
