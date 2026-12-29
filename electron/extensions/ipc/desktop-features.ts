@@ -28,6 +28,8 @@ import type { ExtensionFileSystem, ExtensionFileSystemPort } from '../applicatio
 import type { ScmRequest, ScmUpdate } from '../domain/scm';
 import { publishSnapshot } from './snapshot';
 
+type FeatureOwner = ScmContribution & UriOwner & AuthOwner & TaskOwner & DebugOwner & WebOwner & NotebookOwner;
+
 type Options = {
   showEditor(client: number, file: string): Promise<boolean>;
   webviewStorage?: import('../application/extension-secrets').SecretRepository;
@@ -149,18 +151,26 @@ export class DesktopFeatures {
     });
   }
 
-  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner & DebugOwner & WebOwner & NotebookOwner)[], renderers?: NotebookOwner[]) {
+  begin(records: FeatureOwner[], renderers?: NotebookOwner[], desktop = records) {
     this.consent.reset();
-    this.webviews.service.begin(records);
+    this.webviews.service.begin(desktop);
     this.notebooks.service.begin(records, renderers);
-    this.terminals?.begin(records.map(record => record.id));
-    this.debug.begin(records);
+    this.terminals?.begin(desktop.map(record => record.id));
+    this.debug.begin(desktop);
     this.tests.begin(records.map(record => record.id));
-    this.tasks.begin(records);
+    this.tasks.begin(desktop);
     this.auth.begin(records);
     this.links.begin(records);
     this.scm.begin(records);
   }
+  releaseIsolated(owner: string) {
+    this.links.release(owner);
+    this.scm.release(owner);
+    this.auth.release(owner);
+    this.tests.release(owner);
+    this.notebooks.service.release(owner);
+  }
+
   handle(owner: string, method: string, data: unknown) {
     if (method === 'features.notebooks')
       return this.notebooks.service.update(owner, data as import('../domain/notebook-protocol').BookUpdate);

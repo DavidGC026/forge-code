@@ -47,6 +47,14 @@ export class DiagnosticService {
     return true;
   }
 
+  release(owner: string) {
+    this.owners.delete(owner);
+    for (const key of this.pending.keys()) if (key.startsWith(owner + '\n')) this.pending.delete(key);
+    let changed = false;
+    for (const [key, group] of this.groups) if (group.owner === owner && this.remove(key)) changed = true;
+    if (changed) this.changed();
+  }
+
   invalidate(uri: string) {
     let changed = false;
     for (const owner of this.owners) if (this.remove(owner + '\n' + uri)) changed = true;

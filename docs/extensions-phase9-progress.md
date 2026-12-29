@@ -159,3 +159,23 @@ ayuda sobre el mismo texto. La primera editó y guardó el documento y la
 segunda recibió la nueva versión. Se comprobó la revocación, el reinicio y
 el rechazo de un paquete modificado. `ssh-adapter.test.cjs` cubre el límite
 entre las rutas, permisos, ajustes y documentos de ambos equipos.
+
+## M9.7 · Interrupción de un proceso aislado
+
+Al caer un Worker o un proceso SSH, Forge retira sus comandos, proveedores
+de lenguaje, diagnósticos, marcas, árboles, diálogos y demás registros. Los
+diagnósticos pendientes de autorización se descartan. Los demás procesos
+conservan sus registros. Las tareas, terminales, depuradores y vistas web
+solo se anuncian para el entorno de escritorio que las admite.
+
+Si el proceso deja de responder tres veces seguidas, el supervisor cierra el
+transporte aunque este no avise de su salida. La ficha registra la falla.
+**Reiniciar Extension Host** permite otra activación. Los cuadernos abiertos
+conservan en memoria las celdas confirmadas y quedan desconectados hasta
+recuperar su serializador. El contenido sin guardar se pierde si termina
+la aplicación.
+
+En Linux, `tests/smoke/browser.cjs` cierra el Worker desde la propia extensión,
+espera la detección, comprueba la retirada de comandos y ayuda de lenguaje,
+ejecuta un comando de Node en paralelo y recupera el estado tras reiniciar.
+Las pruebas de servicios cubren diagnósticos tardíos y celdas modificadas.

@@ -233,14 +233,14 @@ export class UtilityProcessExtensionHost implements ExtensionHost {
     };
   }
 
-  private handleExit(generation: number, code: number | null): void {
+  private handleExit(generation: number, code: number | null, reason?: string): void {
     if (generation !== this.current.generation) return;
     this.teardownCurrent();
     if (this.intentional) return;
     if (this.current.status === 'stopped' || this.current.status === 'disabled') return;
     this.scheduleRestart(new RpcError(
       'HOST_UNAVAILABLE',
-      `El Extension Host terminó (código ${code === null ? 'desconocido' : code}).`,
+      reason ?? `El Extension Host terminó (código ${code === null ? 'desconocido' : code}).`,
     ));
   }
 
@@ -316,14 +316,9 @@ export class UtilityProcessExtensionHost implements ExtensionHost {
   }
 
   private killUnresponsive(): void {
-    const handle = this.handle;
-    this.heartbeatFailures = 0;
-    if (!handle) return;
-    try {
-      handle.kill();
-    } catch (err) {
-      this.warn(`no se pudo matar al host colgado: ${describe(err)}`);
-    }
+    // Teardown detaches the exit callback before stopping the transport.
+    // Some Workers and pipes never send an exit event after kill().
+    if (this.handle) this.handleExit(this.current.generation, null, 'El proceso de extensiones dejó de responder.');
   }
 
   // ── Housekeeping ──────────────────────────────────────────────────────

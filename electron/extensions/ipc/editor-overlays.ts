@@ -31,6 +31,7 @@ export class EditorOverlays {
 
   register() { this.diagnosticFeed.register(); this.decorationFeed.register(); }
   begin(owners: string[]) { this.diagnostics.begin(owners); this.decorations.begin(owners); }
+  release(owner: string) { this.diagnostics.release(owner); this.decorations.release(owner); }
   invalidate(uri: string, closed: boolean) {
     this.diagnostics.invalidate(uri);
     if (closed) this.decorations.close(uri);

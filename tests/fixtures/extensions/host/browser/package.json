@@ -9,6 +9,7 @@
     "commands": [
       { "command": "fixture.web.report", "title": "Comprobar entorno de navegador" },
       { "command": "fixture.web.write", "title": "Guardar desde el Worker" },
+      { "command": "fixture.web.quit", "title": "Cerrar Worker de prueba" },
       { "command": "fixture.web.read", "title": "Leer desde el Worker" }
     ]
   }

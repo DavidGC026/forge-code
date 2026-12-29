@@ -41,6 +41,13 @@ export class TestService {
     this.entries.clear();
     this.changed();
   }
+  release(owner: string) {
+    this.owners.delete(owner);
+    const size = this.entries.size;
+    for (const [key, item] of this.entries) if (item.view.owner === owner) this.entries.delete(key);
+    if (size !== this.entries.size) this.changed();
+  }
+
   private changed() { this.revision++; this.options.changed(); }
   private allowed() { return this.options.trusted() && !!this.options.workspace(); }
   snapshot(): TestSnapshot {

@@ -25,6 +25,13 @@ export class ScmService {
     this.changed();
   }
 
+  release(owner: string) {
+    this.owners.delete(owner);
+    const size = this.entries.size;
+    for (const [key, item] of this.entries) if (item.source.owner === owner) this.entries.delete(key);
+    if (size !== this.entries.size) this.changed();
+  }
+
   private changed() { this.revision++; this.ports.changed(); }
   snapshot(): ScmSnapshot {
     return { revision: this.revision, sources: Array.from(this.entries.values(), item => item.source),

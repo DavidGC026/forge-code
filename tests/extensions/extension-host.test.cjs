@@ -175,6 +175,18 @@ test('two missed beats are tolerated; the third kills and respawns the host', as
   assert.equal(h.launcher.generations.length, 2);
 });
 
+test('la falta de un evento de salida tras detener un Worker no deja el host en ejecución', async () => {
+  const h = createHost({ maxRestartsInWindow: 0 });
+  await h.host.start();
+  const child = h.launcher.latest();
+  child.hung = true;
+  child.exit = () => {};
+  await h.timers.advance(12_000);
+  assert.equal(child.killed, true);
+  assert.deepEqual(statuses(h.events), ['starting', 'running', 'disabled']);
+  assert.equal(h.timers.pendingTimers(), 0);
+});
+
 test('an answered beat resets the failure counter', async () => {
   const h = createHost();
   await h.host.start();

@@ -96,7 +96,7 @@ async function connect(profile, child) {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
     return result.result.value;
   }
-  const wait = (label, expression) => until(label, () => evaluate(expression));
+  const wait = (label, expression, timeout) => until(label, () => evaluate(expression), timeout);
   const click = text => wait(text, '(() => { const button = [...document.querySelectorAll("button")].find(el => ' +
     '!el.disabled && (el.getAttribute("aria-label") || el.textContent.trim()) === ' + JSON.stringify(text) +
     '); if (button) { button.click(); return true; } })()');

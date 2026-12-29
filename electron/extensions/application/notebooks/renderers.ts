@@ -46,6 +46,11 @@ export class NotebookRenderers {
     }
   }
 
+  release(owner: string) {
+    for (const [key, item] of this.catalog) if (item.owner === owner) this.catalog.delete(key);
+    for (const slot of this.slots.values()) if (slot.provider.owner === owner) this.dismiss(slot.book);
+  }
+
   providers(): OutputProvider[] {
     return [...this.catalog.values()].map(({ owner, renderer }) =>
       ({ owner, id: renderer.id, label: renderer.displayName, mimeTypes: renderer.mimeTypes }));

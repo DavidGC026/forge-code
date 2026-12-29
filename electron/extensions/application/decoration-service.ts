@@ -31,6 +31,11 @@ export class DecorationService {
     return { revision: this.revision, groups: [...this.groups.values()].map(item => item.group) };
   }
 
+  release(owner: string) {
+    this.owners.delete(owner);
+    this.drop(group => group.owner === owner);
+  }
+
   close(uri: string) { this.drop(group => group.uri === uri); }
   private drop(test: (group: MarkGroup) => boolean) {
     const before = this.groups.size;

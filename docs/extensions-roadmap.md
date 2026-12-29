@@ -356,6 +356,7 @@ Trabajo:
 - [Web Worker por extensión](./extensions-phase9-progress.md) con una entrada CommonJS empaquetada y pruebas en Electron.
 - [Proceso remoto temporal por OpenSSH](./extensions-phase9-progress.md) para paquetes Node autorizados.
 - [Selección de ubicación](./extensions-phase9-progress.md) por entradas y preferencias, con motivo en la ficha.
+- [Recuperación ante cierres y bloqueos](./extensions-phase9-progress.md) por extensión web o remota.
 - Virtual workspace capability y schemes no-file.
 - Sincronización selectiva de extensiones/perfiles con remoto.
 

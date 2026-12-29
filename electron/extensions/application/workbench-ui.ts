@@ -40,6 +40,11 @@ export class WorkbenchUi {
     owners.forEach(id => this.owners.add(id));
   }
 
+  releaseOwner(owner: string) {
+    this.owners.delete(owner);
+    this.reset(owner);
+  }
+
   reset(owner?: string) {
     if (this.context.release(owner)) this.update();
     for (const [key, entry] of this.resources) {

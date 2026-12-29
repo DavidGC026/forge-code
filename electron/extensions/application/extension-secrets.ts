@@ -17,6 +17,8 @@ export class ExtensionSecrets {
     this.owners = new Set(owners);
   }
 
+  release(owner: string) { this.owners.delete(owner); }
+
   handle(owner: string, payload: unknown): SecretAnswer {
     if (!owner || !this.owners.has(owner) || !this.trusted()) {
       throw new RpcError('HOST_UNAVAILABLE', 'El almacenamiento seguro requiere una extensión activa y una carpeta de confianza.');

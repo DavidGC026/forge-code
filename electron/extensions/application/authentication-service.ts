@@ -38,6 +38,13 @@ export class AuthenticationService {
     this.changed();
   }
 
+  release(owner: string) {
+    this.owners.delete(owner);
+    const size = this.registry.size;
+    for (const [key, item] of this.registry) if (item.owner === owner) this.registry.delete(key);
+    if (size !== this.registry.size) this.changed();
+  }
+
   private changed() { this.revision++; this.options.changed(); }
 
   snapshot(): AuthSnapshot {
@@ -87,7 +94,7 @@ export class AuthenticationService {
     const info = provider.label + ' (' + provider.id + ') · ' + provider.owner;
     const access = requester + ' solicita acceso mediante ' + info + '.\nPermisos solicitados\n' +
       (scopes.length ? scopes.join('\n') : 'Predeterminados del proveedor');
-    const live = () => this.registry.get(ask.id) === provider && this.options.trusted();
+    const live = () => this.owners.has(requester) && this.registry.get(ask.id) === provider && this.options.trusted();
     if (ask.intent === 'create') {
       const detail = authText(ask.detail, 256);
       const result = await this.options.choose('¿Iniciar sesión y compartirla con la extensión?',

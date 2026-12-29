@@ -795,8 +795,13 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
     });
     const renderers = safeModeService.active || !localWorkspaceDir() || getWorkspaceTrustStatus().state !== 'trusted'
       ? [] : extensionRegistry.list().filter(entry => entry.enabled && !!entry.notebookRenderer?.length);
-    desktopFeatures.begin(records, renderers);
-    treeBridge.service.begin(records, getWorkspaceTrustStatus().state === 'trusted' && !!localWorkspaceDir());
+    const targets = new Map(extensions.map(entry => [entry.id, entry.target]));
+    const portable = records.filter(entry => targets.get(entry.id) !== 'ssh');
+    const desktop = portable.filter(entry => targets.get(entry.id) === 'node');
+    desktopFeatures.begin(portable, renderers, desktop);
+    treeBridge.service.begin(records.map(entry => targets.get(entry.id) === 'node' ? entry : {
+      ...entry, views: entry.views?.filter(view => view.type === 'tree'),
+    }), trust === 'trusted' && !!localWorkspaceDir());
     const owners = extensions.map(d => d.id);
     extensionUiBridge.service.begin(owners);
     extensionSecrets.begin(owners);
@@ -1148,6 +1153,7 @@ const workspaceEditService = new WorkspaceEditService({
 // as long as the user takes — or never come, if they dismiss it.
 
 interface PendingMessage {
+  extensionId: string | null;
   resolve: (selected: string | undefined) => void;
   timer: ReturnType<typeof setTimeout>;
   items: string[];
@@ -1184,7 +1190,7 @@ async function showExtensionMessage(
   const id = nextMessageId++;
   const selected = await new Promise<string | undefined>((resolve) => {
     const timer = setTimeout(() => resolveExtensionMessage(id, null), UI_TIMEOUT);
-    pendingMessages.set(id, { resolve, timer, items });
+    pendingMessages.set(id, { resolve, timer, items, extensionId });
     for (const win of windows) {
       win.webContents.send('ext:host:message', { id, severity, message, items, extensionId });
     }
@@ -1278,6 +1284,17 @@ const hostSession: HostSession = new HostSession(extensionHost, () => activatabl
 extensionHost.onEvent((event) => {
   if (event.type === 'state' && event.state.status !== 'running') {
     releaseHostResources();
+  }
+  if (event.type === 'separate-error' && event.generation === extensionHost.state.generation && hostSession.current) {
+    const owner = event.extensionId;
+    workspaceFilesService.disposeOwner(owner);
+    extensionUiBridge.service.releaseOwner(owner);
+    extensionSecrets.release(owner);
+    editorOverlays.release(owner);
+    languageBridge.service.release(owner);
+    treeBridge.service.release(owner);
+    desktopFeatures.releaseIsolated(owner);
+    for (const [id, pending] of pendingMessages) if (pending.extensionId === owner) resolveExtensionMessage(id, null);
   }
   commandDispatcher.handleHostEvent(event);
   activationService.handleHostEvent(event);

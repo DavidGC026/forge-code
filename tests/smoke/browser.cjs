@@ -36,6 +36,17 @@ async function run({ evaluate, wait }, workspace) {
   assert.deepEqual((await evaluate('electronAPI.ext.executeCommand("fixture.link.state", [])')).result, []);
   console.log('Proveedor de lenguaje web y comando de Node simultáneos OK');
   console.log('Archivos binarios y eventos de documentos en el Worker OK');
+  assert.equal(await command('quit'), true);
+  await wait('la retirada del Worker sin respuesta',
+    'electronAPI.ext.providers.snapshot().then(s => !s.providers.some(p => p.owner === "forge-tests.browser"))', 22000);
+  assert.equal((await evaluate('electronAPI.ext.hostState()')).status, 'running');
+  assert.equal((await evaluate('electronAPI.ext.executeCommand("fixture.web.report", [])')).ok, false);
+  const commands = await evaluate('electronAPI.ext.hostCommands()');
+  assert.ok(!commands.some(item => item.extensionId === 'forge-tests.browser'));
+  const failures = await evaluate('electronAPI.ext.activationReport().then(s => s.failures)');
+  assert.ok(failures.some(item => item.id === 'forge-tests.browser' && item.reason === 'host' && /responder/.test(item.message)));
+  assert.deepEqual((await evaluate('electronAPI.ext.executeCommand("fixture.link.state", [])')).result, []);
+  console.log('Retirada independiente del Worker sin respuesta OK');
   assert.equal((await evaluate('electronAPI.ext.restartHost()')).status, 'running');
   const state = await command('report');
   assert.equal(state.previous, 1);

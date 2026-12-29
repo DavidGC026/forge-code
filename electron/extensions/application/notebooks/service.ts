@@ -74,6 +74,26 @@ export class NotebookService {
     }
   }
 
+  release(owner: string) {
+    this.owners.delete(owner);
+    this.outputs.release(owner);
+    this.runs.catalogChange(owner, []);
+    for (const book of this.books.values()) {
+      if (book.model.owner === owner) {
+        this.outputs.dismiss(book);
+        if (!book.shown) { this.books.delete(book.model.key); continue; }
+        book.model.online = false;
+        book.model.controller = undefined;
+        book.model.controllers = [];
+        book.model.run = undefined;
+        book.model.notice = 'El proceso del cuaderno se detuvo. Reinicia las extensiones para continuar.';
+        book.queue = Promise.resolve();
+      } else if (!book.model.renderers.some(item => item.owner === owner)) continue;
+      book.model.renderers = this.outputs.providers();
+      this.changed(book);
+    }
+  }
+
   private live(client: number, root: string, generation = this.generation) {
     return generation === this.generation && this.options.trusted() &&
       root === this.options.workspace() && this.options.ready(client) === root;
@@ -146,13 +166,14 @@ export class NotebookService {
     const record = this.owners.get(owner);
     if (!record) return failure();
     const generation = this.generation, key = ++this.next;
+    const live = () => this.live(client, root, generation) && this.owners.get(owner) === record;
     const load = async () => {
       const revision = await this.storage.read({ root, file, owner });
-      if (!this.live(client, root, generation)) return failure();
+      if (!live()) return failure();
       if (show) await this.options.activate(owner, 'onNotebook:' + type);
-      if (!this.live(client, root, generation)) return failure();
+      if (!live()) return failure();
       const answer = await this.options.send(owner, { key, action: 'load', file, type, bytes: revision.bytes });
-      if (!this.live(client, root, generation)) {
+      if (!live()) {
         if (generation === this.generation) this.notifyClose(owner, key);
         return failure();
       }
@@ -213,7 +234,8 @@ export class NotebookService {
         if (book.client !== client || book.dir !== dir || model.owner !== owner || model.type !== type ||
           model.online || this.resumes.has(model.key)) continue;
         this.resumes.add(model.key);
-        const active = () => this.live(client, root, generation) && this.books.get(model.key) === book;
+        const active = () => this.live(client, root, generation) && this.owners.has(model.owner) &&
+          this.books.get(model.key) === book;
         try {
           await this.options.activate(owner, 'onNotebook:' + type);
           if (!active()) return;

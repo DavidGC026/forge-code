@@ -62,17 +62,28 @@ test('source messages, ranges and tags are bounded, invalid diagnostics and extr
 });
 
 test('new publications, edits and restarts supersede a slow authorization', async () => {
-  for (const reason of ['clear', 'edit', 'restart']) {
+  for (const reason of ['clear', 'edit', 'restart', 'release']) {
     let release;
     const broker = service(() => new Promise(resolve => { release = resolve; }));
     const slow = broker.publish('a.test', data);
     if (reason === 'edit') broker.invalidate(data.uri);
     if (reason === 'clear') await broker.publish('a.test', { ...data, items: [] });
+    if (reason === 'release') broker.release('a.test');
     if (reason === 'restart') broker.begin(['a.test']);
     release();
     assert.equal(await slow, false);
     assert.deepEqual(broker.snapshot().groups, []);
   }
+});
+
+test('la salida de un proveedor conserva los diagnósticos de sus vecinos', async () => {
+  const broker = service();
+  await broker.publish('a.test', data);
+  await broker.publish('b.test', data);
+  broker.release('a.test');
+  assert.deepEqual(broker.snapshot().groups.map(item => item.owner), ['b.test']);
+  await assert.rejects(broker.publish('a.test', data), { code: 'INVALID_PAYLOAD' });
+  assert.equal(await broker.publish('b.test', data), true);
 });
 
 test('problems retain native LSP and extension sources independently', () => {

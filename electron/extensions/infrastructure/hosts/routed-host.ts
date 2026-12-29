@@ -80,16 +80,23 @@ export class RoutedExtensionHost implements ExtensionHost {
     }));
   }
 
-  private live(child: Child) {
+  private attached(child: Child) {
     return this.children.get(child.owner) === child && child.generation === this.state.generation &&
       this.state.status === 'running';
   }
 
+  private live(child: Child) {
+    const status = child.host.state.status;
+    return this.attached(child) && (status === 'starting' || status === 'running');
+  }
+
   private event(child: Child, event: ExtensionHostEvent) {
-    if (!this.live(child)) return;
+    if (!this.attached(child)) return;
     const { generation, owner } = child;
     if (event.type === 'state') {
       if (event.state.status !== 'disabled' && event.state.status !== 'stopped') return;
+      child.pending.length = 0;
+      child.detach();
       const message = event.state.lastError?.message ?? 'El proceso de la extensión se detuvo.';
       for (const command of child.commands) this.emit({ type: 'notification', generation,
         envelope: { v: RPC_PROTOCOL_VERSION, gen: generation, kind: 'event', id: 0, extensionId: owner,

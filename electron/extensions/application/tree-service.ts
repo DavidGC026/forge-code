@@ -45,6 +45,16 @@ export class TreeService {
     this.changed();
   }
 
+  release(owner: string) {
+    const size = this.views.size;
+    for (const [key, view] of this.views) if (view.info.owner === owner) {
+      this.byId.delete(view.info.id);
+      this.views.delete(key);
+      view.windows.clear();
+    }
+    if (size !== this.views.size) this.changed();
+  }
+
   private changed() { this.sequence++; this.ports.changed(); }
   snapshot(): TreeSnapshot {
     const views = [...this.views.values()].map(view => ({ ...view.info, ...view.options }));

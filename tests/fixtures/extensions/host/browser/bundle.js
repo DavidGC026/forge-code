@@ -31,5 +31,6 @@ exports.activate = context => {
     ]);
     return true;
   });
+  register('quit', () => { setTimeout(() => self.close(), 30); return true; });
   register('read', async () => [...await workspace.fs.readFile(file)]);
 };

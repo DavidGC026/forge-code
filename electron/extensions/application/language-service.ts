@@ -39,6 +39,14 @@ export class LanguageService {
     }
   }
 
+  release(owner: string) {
+    this.owners.delete(owner);
+    this.cancelWhere(entry => entry.provider.owner === owner);
+    const size = this.registrations.size;
+    for (const [key, item] of this.registrations) if (item.owner === owner) this.registrations.delete(key);
+    if (size !== this.registrations.size) this.changed();
+  }
+
   snapshot(): ProviderSnapshot {
     return { revision: this.revision, providers: [...this.registrations.values()] };
   }

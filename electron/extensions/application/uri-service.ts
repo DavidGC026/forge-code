@@ -21,6 +21,11 @@ export class UriService {
     this.pending = new Set();
   }
 
+  release(owner: string) {
+    this.handlers.delete(owner);
+    this.owners.delete(owner.toLowerCase());
+  }
+
   register(owner: string, change: UriRegistration) {
     if (this.owners.get(owner.toLowerCase())?.id !== owner || !Number.isSafeInteger(change?.id) || change.id <= 0)
       return false;
@@ -33,8 +38,9 @@ export class UriService {
   async open(value: unknown, caller?: string) {
     const link = parseExternalLink(value);
     const owners = this.owners;
-    const live = () => this.options.trusted() && this.owners === owners;
-    if (!link || !live() || (caller !== undefined && owners.get(caller.toLowerCase())?.id !== caller)) return false;
+    const live = () => this.options.trusted() && this.owners === owners &&
+      (caller === undefined || owners.get(caller.toLowerCase())?.id === caller);
+    if (!link || !live()) return false;
     const key = link.kind === 'extension' ? link.owner : caller;
     const active = this.pending;
     if (!key || active.has(key) || active.size >= 8) return false;
@@ -55,6 +61,7 @@ export class UriService {
         target.id + '. Puede incluir datos de inicio de sesión. Continúa solo si esperabas esta solicitud.';
       if (!await this.options.approve('¿Permitir que la extensión reciba el enlace?', detail, 'Entregar enlace') || !live())
         return false;
+      if (!owners.has(link.owner)) return false;
       if (!id) await this.options.activate(target.id, 'onUri');
       const current = this.handlers.get(target.id);
       if (!current || (id && id !== current) || !live()) return false;

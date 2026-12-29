@@ -193,6 +193,25 @@ test('la recarga inválida conserva el documento y una revocación cancela el gu
   assert.equal(snapshot().dirty, true);
 });
 
+test('la pérdida del proceso conserva celdas sin guardar hasta reiniciar', async t => {
+  const { service, open, edit, request, start, host, snapshot, registry } = setup(t);
+  await open();
+  await request('edit', { content: edit('pendiente') });
+  service.release('other');
+  assert.equal(snapshot().online, true);
+  service.release(owner);
+  host.release();
+  assert.equal(snapshot().online, false);
+  assert.equal(snapshot().dirty, true);
+  assert.match(snapshot().notice, /Reinicia/);
+  assert.equal((await request('save', { content: snapshot().content })).ok, false);
+  start();
+  await service.restore(1);
+  assert.equal(snapshot().online, true);
+  assert.equal(registry.all[0].cellAt(1).document.getText(), 'pendiente');
+  assert.equal(registry.all[0].isDirty, true);
+});
+
 test('reactiva el host con los cambios en memoria y restaura solo referencias al volver a abrir', async t => {
   const { service, open, edit, request, start, host, file, stored, snapshot, registry } = setup(t);
   await open();
