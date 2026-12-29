@@ -43,6 +43,7 @@ export function translateLabels<T extends NormalizedExtensionManifest>(entry: T,
   return {
     ...entry, displayName: translate(entry.displayName), description: translate(entry.description, 4096),
     configuration: entry.configuration.map(item => ({ ...item, description: translate(item.description, 16_384) })),
+    menus: entry.menus.map(item => item.trail ? { ...item, trail: item.trail.map(label) } : item),
     commands: entry.commands.map(item => ({
       ...item, title: translate(item.title), category: item.category && translate(item.category),
     })),

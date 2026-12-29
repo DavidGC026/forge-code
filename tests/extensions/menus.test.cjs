@@ -10,6 +10,7 @@ const { decodeInstalledExtensionRecord } = require(
 // Renderer modules, imported unbundled via Node's TS type stripping.
 const {
   buildMenuItems,
+  menuTree,
   filterMenuItems,
   explorerResourceContext,
 } = require('../../src/extensions/menus.ts');
@@ -27,13 +28,13 @@ function readManifest(contributes) {
   }));
 }
 
-test('reader flattens contributes.menus and skips submenu-only entries', () => {
+test('reader flattens contributes.menus and skips undeclared submenus', () => {
   const manifest = readManifest({
     menus: {
       'explorer/context': [
         { command: 'demo.open', when: '!explorerResourceIsFolder', group: 'navigation' },
         { command: 'demo.pack', group: '2_workspace@1' },
-        { submenu: 'demo.sub' }, // no command: skipped until submenus land
+        { submenu: 'demo.sub' }, // no local declaration
       ],
       'editor/context': [{ command: 'demo.open' }],
       '': [{ command: 'demo.ignored' }], // blank menu id: dropped
@@ -210,4 +211,51 @@ test('menu resource arguments arrive as URI objects without transforming normal 
   assert.equal(file.fsPath, resource);
   assert.equal(raw, resource);
   assert.equal(item, other);
+});
+
+test('nested menus keep leaf authorization, group order, icons and all parent conditions', () => {
+  const manifest = readManifest({
+    submenus: [{ id: 'tools', label: 'Tools', icon: '$(tools)' }, { id: 'actions', label: 'Actions' }],
+    commands: [{ command: 'go', title: 'Run', enablement: 'ready' }],
+    menus: {
+      'view/item/context': [{ command: 'plain' }, { submenu: 'tools', group: 'navigation', when: 'opened' }],
+      tools: [{ submenu: 'actions', when: 'active' }],
+      actions: [{ command: 'go', when: 'selected' }, { submenu: 'tools' }],
+    },
+  });
+  assert.equal(manifest.menus.length, 2);
+  const decoded = decodeInstalledExtensionRecord(manifest.id, JSON.parse(JSON.stringify({
+    ...manifest, dir: '/tmp/fixture', enabled: true,
+  })));
+  assert.deepEqual(decoded.menus, manifest.menus);
+  assert.equal(decoded.menus[1].menu, 'view/item/context');
+  assert.equal(decoded.menus[1].command, 'go');
+  const all = buildMenuItems([decoded], 'view/item/context');
+  for (const hidden of ['ready', 'active', 'opened', 'selected']) {
+    assert.deepEqual(filterMenuItems(all, expr => expr !== hidden).map(x => x.command), ['plain']);
+  }
+  const tree = menuTree(filterMenuItems(all, () => true));
+  assert.deepEqual(tree.map(x => x.title), ['Tools', 'plain']);
+  assert.equal(tree[0].icon, 'tools');
+  assert.equal(tree[0].branch.items[0].title, 'Actions');
+  assert.equal(tree[0].branch.items[0].branch.items[0].title, 'Run');
+  assert.equal(menuTree(buildMenuItems([decoded, { ...decoded, id: 'other.extension' }], 'view/item/context'))
+    .filter(x => x.branch).length, 2);
+});
+
+test('bad paths do not promote a gated action and repeated nested references have a size limit', () => {
+  const data = { id: 'a.b', dir: '/tmp/test', menus: [
+    { menu: 'view/title', command: 'x', trail: [{ id: 'bad' }] },
+    { menu: 'view/title', command: 'y', trail: [{ id: 'a', label: 'A' }, { id: 'a', label: 'A' }] },
+    { menu: 'view/title', command: 'z', trail: 'fake' },
+  ] };
+  assert.deepEqual(decodeInstalledExtensionRecord(data.id, data).menus, []);
+  const submenus = Array.from({ length: 7 }, (_, i) => ({ id: 'menu' + i, label: 'Menu ' + i }));
+  const menus = { 'editor/title': [{ submenu: 'menu0' }] };
+  for (const [index, sub] of submenus.entries()) {
+    menus[sub.id] = [{ command: 'go' + index }, ...Array(20).fill({ submenu: 'menu' + (index + 1) })];
+  }
+  const flat = readManifest({ menus, submenus }).menus;
+  assert.ok(flat.length > 0 && flat.every(item => item.trail.length <= 5));
+  assert.ok(JSON.stringify(flat).length <= 2.1 * 1024 * 1024);
 });

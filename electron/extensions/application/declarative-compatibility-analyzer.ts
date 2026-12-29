@@ -68,6 +68,11 @@ export class DeclarativeCompatibilityAnalyzer implements ExtensionCompatibilityA
     const blockers: ExtensionCompatibilityBlocker[] = [];
 
     for (const key of extension.contributes) {
+      if (key === 'submenus') {
+        const available = loaded.menus > 0 && extension.menus.some(item => item.trail?.length);
+        (available ? supportedContributions : pendingContributions).push(key);
+        continue;
+      }
       if (!isDeclarativeFamily(key)) {
         pendingContributions.push(key);
         blockers.push({ kind: 'unsupported-contribution', contribution: key });

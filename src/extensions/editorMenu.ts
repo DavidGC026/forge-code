@@ -21,7 +21,7 @@
 // type stripping in the test suite, where extensionless imports fail.
 import type { Disposable } from './contributionRegistry.ts';
 import {
-  buildMenuItems,
+  buildMenuItems, filterMenuItems, menuTree,
   groupRank,
   type MenuContributionSource,
   type ResolvedMenuItem,
@@ -50,6 +50,7 @@ export interface EditorMenuServiceOptions {
   execute(command: string, ...args: unknown[]): boolean;
   /** Path of the file in the active editor, or null when there is none. */
   activeResource?: () => string | null;
+  submenu?: (owner: string, id: string, resource: string | null) => void;
   warn?: (message: string) => void;
 }
 
@@ -62,6 +63,7 @@ interface RegisteredAction {
 /** Action id namespace, keyed by owner so two extensions contributing the
  *  same command id stay distinct registrations in Monaco. */
 export function editorActionId(item: ResolvedMenuItem): string {
+  if (item.branch) return 'forge.submenu.' + encodeURIComponent(item.ownerId) + '/' + encodeURIComponent(item.branch.id);
   return `forge.extension.${item.ownerId}.${item.command}`;
 }
 
@@ -74,7 +76,7 @@ export function toEditorActionDescriptor(
   const { name, order } = groupRank(item.group);
   return {
     id: editorActionId(item),
-    label: item.title,
+    label: item.branch ? item.title + ' …' : item.title,
     contextMenuGroupId: name,
     contextMenuOrder: order,
     run,
@@ -118,10 +120,10 @@ export class EditorMenuService {
    *  to call on every context-key change: unchanged items are not touched. */
   refresh(): void {
     if (!this.host) return;
-    const items = buildMenuItems(this.extensions, 'editor/context');
+    const items = menuTree(filterMenuItems(buildMenuItems(this.extensions, 'editor/context'), expr => this.options.matchWhen(expr)));
     const wanted = new Map<string, ResolvedMenuItem>();
     for (const item of items) {
-      if (!this.options.matchWhen(item.when) || (item.enablement && !this.options.matchWhen(item.enablement))) continue;
+      if (item.branch && !this.options.submenu) continue;
       // A single extension declaring the same command twice in the menu
       // would collide on the action id: the first declaration wins.
       const id = editorActionId(item);
@@ -139,7 +141,9 @@ export class EditorMenuService {
 
     for (const [id, item] of wanted) {
       const descriptor = toEditorActionDescriptor(item, () => {
-        this.options.execute(item.command, this.options.activeResource?.() ?? undefined);
+        const resource = this.options.activeResource?.() ?? null;
+        if (item.branch) this.options.submenu?.(item.ownerId, item.branch.id, resource);
+        else this.options.execute(item.command, resource ?? undefined);
       });
       try {
         this.registered.set(id, {

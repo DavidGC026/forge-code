@@ -1,3 +1,4 @@
+import { normalizeMenus } from './manifest-menus';
 import { readTaskDefinitions } from '../domain/tasks';
 import { readProblemPatterns, readProblemMatchers } from '../domain/problem-matchers';
 import { readDebuggers } from '../domain/debug';
@@ -18,7 +19,6 @@ import type {
   ExtensionIconThemeManifest,
   ExtensionKeybindingManifest,
   ExtensionLanguageManifest,
-  ExtensionMenuItemManifest,
   ExtensionSettingManifest,
   ExtensionSettingType,
   ExtensionSnippetManifest,
@@ -214,23 +214,6 @@ function normalizeKeybindings(contributes: UnknownRecord): ExtensionKeybindingMa
       win: chord(entry.win),
       when: typeof entry.when === 'string' && entry.when.trim() ? entry.when : null,
     }];
-  });
-}
-
-// `contributes.menus` is a record: menu id → item list. Entries without a
-// `command` (pure submenu references) are skipped until submenus land.
-function normalizeMenus(contributes: UnknownRecord): ExtensionMenuItemManifest[] {
-  return Object.entries(asRecord(contributes.menus)).flatMap(([menu, items]) => {
-    if (!menu.trim()) return [];
-    return contributionArray(items).flatMap((item) => {
-      if (typeof item.command !== 'string' || !item.command.trim()) return [];
-      return [{
-        menu: menu.trim(),
-        command: item.command.trim(),
-        when: typeof item.when === 'string' && item.when.trim() ? item.when : null,
-        group: typeof item.group === 'string' && item.group.trim() ? item.group.trim() : null,
-      }];
-    });
   });
 }
 

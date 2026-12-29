@@ -89,6 +89,7 @@ export interface ExtensionGrammarPayload {
 
 /** One menu item contributed via `contributes.menus`, flattened. */
 export interface ExtensionMenuItemPayload {
+  trail?: import('./submenus').MenuParent[];
   menu: string;
   command: string;
   when: string | null;

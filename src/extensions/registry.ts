@@ -27,6 +27,7 @@ import {
   type Disposable,
 } from './contributionRegistry';
 import { contextKeys } from './contextKeys';
+import { showEditorSubmenu } from './editorSubmenu';
 import { EditorChordRules } from './chordRules';
 import { ExtensionCommandService, KeybindingService } from './commands';
 import { DocumentSyncService, EditorSyncService } from './documentSync';
@@ -439,6 +440,7 @@ const workbenchRegistry = new ContributionRegistry<null, InstalledExtension>([
 // changes (subscription below).
 
 export const editorMenuService = new EditorMenuService({
+  submenu: showEditorSubmenu,
   matchWhen: (expression) => contextKeys.match(expression),
   execute: (command, resource) => extensionCommandService.execute(command, resource ? { $forgeResource: resource } : undefined),
   activeResource: () => {

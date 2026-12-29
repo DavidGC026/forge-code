@@ -5,7 +5,7 @@ import type { InstalledExtensionRecord, NormalizedExtensionManifest } from '../d
 import { EXTENSION_IDENTIFIER_PATTERN } from '../domain/extension-manifest';
 import { readPackageMessages, translateLabels } from './manifest-localization';
 
-export const CONTRIBUTION_SCHEMA = 11;
+export const CONTRIBUTION_SCHEMA = 12;
 type Source = { manifest: NormalizedExtensionManifest; labels: Map<string, string> };
 
 /** Installed versions are immutable. Fill in metadata added after a VSIX
@@ -52,6 +52,8 @@ export class InstalledContributions {
         'keybindings', 'themes', 'snippets'] as const) {
         if (parts.has(field) && !entry[field].length) Object.assign(legacy, { [field]: source[field] });
       }
+      if (parts.has('menus') && parts.has('submenus') && !entry.menus.some(item => item.trail) &&
+          source.menus.some(item => item.trail)) legacy.menus = source.menus;
       if (parts.has('configurationDefaults') && !Object.keys(entry.configurationDefaults).length)
         legacy.configurationDefaults = source.configurationDefaults;
       entry = legacy;

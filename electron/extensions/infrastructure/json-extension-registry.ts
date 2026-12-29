@@ -1,3 +1,4 @@
+import { readMenuTrail } from '../domain/submenus';
 import { readPolicy } from '../domain/extension-updates';
 import { packageSource } from '../domain/catalog';
 import { CONTRIBUTION_SCHEMA, type InstalledContributions } from './installed-contributions';
@@ -152,15 +153,16 @@ function grammars(value: unknown): ExtensionGrammarManifest[] {
 }
 
 function menus(value: unknown): ExtensionMenuItemManifest[] {
-  return records(value).flatMap((item) => (
-    typeof item.menu === 'string' && item.menu
-      && typeof item.command === 'string' && item.command ? [{
-      menu: item.menu,
-      command: item.command,
+  return records(value).flatMap(item => {
+    if (typeof item.menu !== 'string' || !item.menu || typeof item.command !== 'string' || !item.command) return [];
+    const trail = readMenuTrail(item.trail);
+    if (item.trail !== undefined && !trail) return [];
+    return [{
+      menu: item.menu, command: item.command, ...(trail && { trail }),
       when: typeof item.when === 'string' ? item.when : null,
       group: typeof item.group === 'string' ? item.group : null,
-    }] : []
-  ));
+    }];
+  });
 }
 
 const CAPABILITY_SUPPORT = ['supported', 'limited', 'unsupported'];

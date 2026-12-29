@@ -12,17 +12,21 @@
 //
 // Erasable TypeScript, tested unbundled via Node type stripping.
 
+import type { MenuParent } from '../../electron/extensions/domain/submenus';
+
 /** Minimum payload shape needed (structural twin of InstalledExtension). */
 export interface MenuContributionSource {
   id: string;
   enabled: boolean;
   displayName: string;
   commands: { command: string; title: string; category: string | null; enablement?: string | null; icon?: string }[];
-  menus: { menu: string; command: string; when: string | null; group: string | null }[];
+  menus: { trail?: MenuParent[]; menu: string; command: string; when: string | null; group: string | null }[];
 }
 
 /** One resolved entry of a workbench menu, ready to render. */
 export interface ResolvedMenuItem {
+  trail?: MenuParent[];
+  branch?: { id: string; items: ResolvedMenuItem[] };
   command: string;
   /** Command title (category-prefixed), falling back to the raw id. */
   title: string;
@@ -79,6 +83,7 @@ export function buildMenuItems(
       .filter((item) => item.menu === menuId)
       .map((item) => ({
         command: item.command,
+        ...(item.trail && { trail: item.trail }),
         title: titles.get(item.command) ?? item.command,
         ownerId: ext.id,
         ...(definitions.get(item.command)?.icon && { icon: definitions.get(item.command)?.icon }),
@@ -96,7 +101,40 @@ export function filterMenuItems(
   items: ResolvedMenuItem[],
   match: (expression: string | null) => boolean,
 ): ResolvedMenuItem[] {
-  return items.filter((item) => match(item.when) && (!item.enablement || match(item.enablement)));
+  return items.filter(item => match(item.when) && (!item.enablement || match(item.enablement)) &&
+    (!item.trail || item.trail.every(parent => match(parent.when))));
+}
+
+// Keep leaves flat until after filtering. No empty or hidden branches,
+// and identical local submenu ids never merge across extension owners.
+export function menuTree(items: ResolvedMenuItem[]): ResolvedMenuItem[] {
+  const root: ResolvedMenuItem[] = [];
+  const levels = new Map<ResolvedMenuItem[], Map<string, ResolvedMenuItem[]>>();
+  for (const item of items) {
+    let entries = root;
+    for (const parent of item.trail ?? []) {
+      let groups = levels.get(entries);
+      if (!groups) levels.set(entries, groups = new Map());
+      const key = item.ownerId + '\0' + parent.id;
+      let children = groups.get(key);
+      if (!children) {
+        children = [];
+        groups.set(key, children);
+        entries.push({
+          ownerId: item.ownerId, command: '', when: parent.when, group: parent.group,
+          title: parent.label, icon: parent.icon?.slice(2, -1), branch: { id: parent.id, items: children },
+        });
+      }
+      entries = children;
+    }
+    entries.push(item);
+  }
+  const order = (entries: ResolvedMenuItem[]) => {
+    entries.sort(compareMenuItems);
+    for (const item of entries) if (item.branch) order(item.branch.items);
+  };
+  order(root);
+  return root;
 }
 
 /** The `resource*` keys VS Code exposes for a file path. A leading dot is

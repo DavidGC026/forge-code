@@ -1,0 +1,25 @@
+{
+  "name": "menus",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onCommand:fixture.menu.file", "onCommand:fixture.menu.result"],
+  "contributes": {
+    "commands": [
+      { "command": "fixture.menu.file", "title": "Registrar recurso", "icon": "$(check)" },
+      { "command": "fixture.menu.result", "title": "Ver recursos" }
+    ],
+    "submenus": [
+      { "id": "fixture.tools", "label": "Herramientas del archivo", "icon": "$(tools)" },
+      { "id": "fixture.nested", "label": "Verificar selección" }
+    ],
+    "menus": {
+      "editor/title": [{ "submenu": "fixture.tools", "when": "resourceExtname == .txt" }],
+      "editor/context": [{ "submenu": "fixture.tools", "when": "resourceExtname == .txt" }],
+      "explorer/context": [{ "submenu": "fixture.tools", "when": "resourceExtname == .txt" }],
+      "fixture.tools": [{ "submenu": "fixture.nested", "when": "workspaceOpen" }],
+      "fixture.nested": [{ "command": "fixture.menu.file", "when": "isWorkspaceTrusted", "group": "navigation" }]
+    }
+  }
+}

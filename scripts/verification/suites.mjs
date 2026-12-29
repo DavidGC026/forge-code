@@ -30,6 +30,7 @@ const portable = new Set((
 export const smoke = {
   activation: 'Activación y compatibilidad de módulos',
   quick: 'Controles de entrada persistentes',
+  submenus: 'Submenús y acciones sobre archivos',
   symbols: 'Símbolos de proyecto y jerarquías',
   windows: 'Extensiones en dos ventanas',
   typescript: 'Lenguaje TypeScript',

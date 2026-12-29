@@ -13,6 +13,7 @@ import { lspClient, getLspLanguageId, pathToFileUri } from '../../lsp/client';
 import { documentSyncService, attachMonaco as attachExtensionMonaco, isThemeAvailable } from '../../extensions/registry';
 import { runEditorAIAction, type EditorAIActionKind } from '../../ai/quickActions';
 import { defineForgeTheme } from './forgeTheme';
+import EditorSubmenu from './EditorSubmenu';
 import { useEditorCommands } from './useEditorCommands';
 import { useEditorSync } from './useEditorSync';
 import WelcomeScreen from '../WelcomeScreen';
@@ -325,6 +326,7 @@ export default function MonacoWrapper() {
 
   return (
     <div className="w-full h-full bg-forge-editor">
+      <EditorSubmenu current={editorRef} file={activeTab.path}/>
       <Editor
         key={activeTab.id}
         // path becomes part of the Monaco model URI so completion / hover

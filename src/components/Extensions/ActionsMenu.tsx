@@ -5,12 +5,13 @@ import { contextKeys } from '../../extensions/contextKeys';
 import { buildMenuItems, filterMenuItems, groupRank, type ResolvedMenuItem } from '../../extensions/menus';
 import { extensionCommandService } from '../../extensions/registry';
 import { useStore } from '../../store';
+import MenuOptions from './MenuOptions';
 import { ProductIcon } from './ProductIcon';
 
 type Item = ResolvedMenuItem;
 type Anchor = { x: number; y: number };
 type Options = {
-  items: Item[]; anchor: Anchor; label: string;
+  items: Item[]; anchor: Anchor; label: string; nested?: boolean;
   close(): void; run(item: Item): void;
 };
 
@@ -26,17 +27,22 @@ export function matchingMenu(items: Item[], keys: Record<string, unknown>) {
   return filterMenuItems(items, expr => contextKeys.match(expr, keys));
 }
 
-export function ActionsMenu({ items, anchor, label, run, close }: Options) {
+export function ActionsMenu({ items, anchor, label, run, close, nested }: Options) {
   const ref = useRef<HTMLDivElement>(null);
   const dismiss = useRef(close);
   dismiss.current = close;
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const { width, height } = node.getBoundingClientRect();
-    node.style.left = Math.max(4, Math.min(anchor.x, innerWidth - width - 6)) + 'px';
-    node.style.top = Math.max(4, Math.min(anchor.y, innerHeight - height - 6)) + 'px';
-    node.querySelector('button')?.focus({ preventScroll: true });
+    const position = () => {
+      const { width, height } = node.getBoundingClientRect();
+      node.style.left = Math.max(4, Math.min(anchor.x, innerWidth - width - 6)) + 'px';
+      node.style.top = Math.max(4, Math.min(anchor.y, innerHeight - height - 6)) + 'px';
+    };
+    position();
+    const resize = new ResizeObserver(position);
+    resize.observe(node);
+    return () => resize.disconnect();
   }, [anchor, items.length]);
   useEffect(() => {
     const outside = (e: Event) => {
@@ -56,29 +62,8 @@ export function ActionsMenu({ items, anchor, label, run, close }: Options) {
     <div ref={ref} role="menu" aria-label={label}
       className="context-menu fixed max-h-[70vh] overflow-y-auto sidebar-scroll max-w-[min(360px,95vw)]"
       onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}
-      onKeyDown={e => {
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Escape'].includes(e.key)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.key === 'Escape') { close(); return; }
-        const buttons = Array.from(e.currentTarget.querySelectorAll('button'));
-        const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
-        const index = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1
-          : (current + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
-        buttons[index]?.focus();
-      }}>
-      {items.map((item, i) => (
-        <div key={i}>
-          {i > 0 && groupRank(item.group).name !== groupRank(items[i - 1].group).name &&
-            <div role="separator" className="context-menu-divider" />}
-          <button role="menuitem" title={item.title + ' · ' + item.ownerId}
-            className="context-menu-item flex gap-2 items-center w-full text-left focus:bg-forge-accent/15 focus:outline-none"
-            onClick={() => { close(); run(item); }}>
-            {item.icon && <ProductIcon name={item.icon} />}
-            <span className="truncate">{item.title}</span>
-          </button>
-        </div>
-      ))}
+      >
+      <MenuOptions items={items} close={close} run={run} nested={nested}/>
     </div>, document.body,
   );
 }
@@ -88,7 +73,7 @@ export function ToolbarActions({ label, items, resource, onRun }: {
 }) {
   const [anchor, setAnchor] = useState<Anchor>();
   const trigger = useRef<HTMLButtonElement>(null);
-  const direct = items.filter(item => item.icon && groupRank(item.group).name === 'navigation').slice(0, 2);
+  const direct = items.filter(item => !item.trail && item.icon && groupRank(item.group).name === 'navigation').slice(0, 2);
   const more = items.filter(item => !direct.includes(item));
   const run = (item: Item) => {
     if (onRun) return onRun(item);

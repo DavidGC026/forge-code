@@ -109,6 +109,14 @@ async function connect(profile, child, exclude) {
       windowsVirtualKeyCode,
     });
   };
+  const pointerClick = async expression => {
+    const point = await evaluate('(() => { const r = (' + expression + ').getBoundingClientRect();' +
+      'return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()');
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+    }
+  };
   const reload = async () => {
     await evaluate('window.__previousForgePage = true');
     await send('Page.reload', {});
@@ -124,7 +132,7 @@ async function connect(profile, child, exclude) {
     await second.wait('la segunda ventana', '!!window.electronAPI?.lsp && !!document.querySelector("aside")');
     return second;
   };
-  return { evaluate, wait, click, key, insertText, reload, secondWindow, close: () => socket.close() };
+  return { evaluate, wait, click, pointerClick, key, insertText, reload, secondWindow, close: () => socket.close() };
 }
 
 async function desktop({ fixtures, setup, run, executable = process.argv[2] || 'release/linux-unpacked/forge-code' }) {

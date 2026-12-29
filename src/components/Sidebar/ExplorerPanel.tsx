@@ -1,3 +1,5 @@
+import { useMenuEntries } from '../Extensions/ActionsMenu';
+import MenuOptions from '../Extensions/MenuOptions';
 import { displayPath, resourceName } from '../../store/utils/editorPaths';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useStore } from '../../store';
@@ -6,7 +8,7 @@ import { OutlineSection } from './OutlineSection';
 import { isHtmlFile, type GitChange, type Tab, type TreeNode } from '../../types';
 import { gitStatusLabel } from '../../utils/gitHelpers';
 import { ResourceIcon, useFileIcons } from '../Extensions/ResourceIcon';
-import { buildMenuItems, explorerResourceContext, filterMenuItems, type ResolvedMenuItem } from '../../extensions/menus';
+import { explorerResourceContext, filterMenuItems, type ResolvedMenuItem } from '../../extensions/menus';
 import { contextKeys } from '../../extensions/contextKeys';
 import { extensionCommandService } from '../../extensions/registry';
 import { Loader2, GitCommit, ChevronRight, ChevronDown, File, Folder, FolderOpen, Plus, Search, GitBranch, Bug, Blocks, ListTree, History, Globe, RefreshCw, Pencil, Trash2, XCircle } from 'lucide-react';
@@ -136,6 +138,19 @@ function ContextMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
+  React.useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const resize = () => {
+      element.style.left = Math.max(4, Math.min(state.x, innerWidth - element.offsetWidth - 6)) + 'px';
+      element.style.top = Math.max(4, Math.min(state.y, innerHeight - element.offsetHeight - 6)) + 'px';
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [state.x, state.y]);
+
   useEffect(() => {
     const handleDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
@@ -168,10 +183,11 @@ function ContextMenu({
   return (
     <div
       ref={ref}
-      className="context-menu fixed"
+      className="context-menu fixed max-h-[75vh] overflow-y-auto sidebar-scroll max-w-[min(360px,95vw)]"
       style={{ top: state.y, left: state.x }}
       onClick={(e) => e.stopPropagation()}
     >
+      <MenuOptions items={extensionItems} run={onRunExtensionItem} close={onClose}>
       {state.node.type === 'file' && !state.node.path.startsWith('ssh://') && (
         <button className="context-menu-item w-full text-left" onClick={() => {
           const path = state.node.path;
@@ -206,21 +222,8 @@ function ContextMenu({
       <div className="context-menu-divider" />
       <div className="context-menu-item" onClick={() => { onRename(); onClose(); }}>Renombrar</div>
       <div className="context-menu-item" onClick={() => { onDelete(); onClose(); }}>Eliminar</div>
-      {extensionItems.length > 0 && (
-        <>
-          <div className="context-menu-divider" />
-          {extensionItems.map((item) => (
-            <div
-              key={`${item.ownerId}:${item.command}`}
-              className="context-menu-item"
-              title={item.command}
-              onClick={() => { onRunExtensionItem(item); onClose(); }}
-            >
-              {item.title}
-            </div>
-          ))}
-        </>
-      )}
+      {!!extensionItems.length && <div className="context-menu-divider"/>}
+      </MenuOptions>
     </div>
   );
 }
@@ -718,14 +721,7 @@ export default function ExplorerPanel() {
   const liveServerHtmlFile = useStore((s) => s.liveServerHtmlFile);
   const startLiveServer = useStore((s) => s.startLiveServer);
   const stopLiveServer = useStore((s) => s.stopLiveServer);
-  const installedExtensions = useStore((s) => s.installedExtensions);
-
-  // `contributes.menus` entries for the explorer, derived on demand from
-  // the installed payloads — nothing to retire when an extension leaves.
-  const explorerMenuItems = useMemo(
-    () => buildMenuItems(installedExtensions, 'explorer/context'),
-    [installedExtensions],
-  );
+  const explorerMenuItems = useMenuEntries('explorer/context');
 
   // Compute the full absolute path of the HTML file currently being served,
   // joining root + basename with the OS-appropriate separator. We don't have

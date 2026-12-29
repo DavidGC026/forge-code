@@ -75,6 +75,7 @@ export interface ExtensionKeybindingManifest {
 /** One menu item declared under `contributes.menus`, flattened with the
  *  menu id it belongs to (`explorer/context`, `editor/context`, …). */
 export interface ExtensionMenuItemManifest {
+  trail?: import('./submenus').MenuParent[];
   menu: string;
   command: string;
   /** `when`-clause gating visibility; null = always visible. */

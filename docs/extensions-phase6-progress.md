@@ -306,3 +306,21 @@ Se probó **Mostrar verificación de tipos** desde el Explorador con el VSIX
 confirmó la selección de **Tipos** sin ejecutar la acción de la fila.
 Al marcar el grupo se notificaron cuatro cambios. Desmarcar **Tipos**
 actualizó el hijo y el grupo, conservando marcadas las otras dos filas.
+
+### Submenús de extensiones
+
+Una extensión puede declarar `contributes.submenus` y anidar sus acciones
+en el Explorador, las vistas, los árboles, el editor y los menús de control
+de versiones. Cada comando sigue autorizado bajo su menú raíz y conserva
+las condiciones `when` de todos sus antecesores y el `enablement` propio.
+Las ramas sin acciones visibles desaparecen. La normalización ignora
+referencias sin declarar y ciclos y acota la expansión a cinco niveles,
+16 384 visitas y dos millones de caracteres aproximadamente.
+
+Las flechas, Intro y Escape permiten entrar, volver y recuperar el foco en
+el elemento anterior. El panel usa una sola columna y se ajusta a la
+ventana. En el menú contextual nativo de Monaco una entrada abre el
+submenú junto al cursor. El comando final recibe la URI del archivo.
+Los identificadores de submenú son locales a cada extensión. La prueba
+`tests/smoke/submenus.cjs` usa el Explorador, la barra de acciones y el
+menú que abre Mayús+F10, y vuelve a comprobarlos tras retirar la extensión.

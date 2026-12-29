@@ -86,7 +86,7 @@ export function TreeList({ model, title, id, multi, view }: Props) {
         {failed && <p className="px-4 py-2 text-forge-gold" role="alert">No se pudo cargar la vista. Pulsa Actualizar.</p>}
         {!busy && !failed && !rows.length && !limited && <p className="px-4 py-2 text-forge-text-dim">Sin elementos</p>}
         {rows.map(row => {
-          const inline = items(row).filter(item => item.icon && groupRank(item.group).name === 'inline').slice(0, 2);
+          const inline = items(row).filter(item => !item.trail && item.icon && groupRank(item.group).name === 'inline').slice(0, 2);
           const Chevron = row.expanded ? ChevronDown : ChevronRight;
           return (
             <div key={row.handle} id={'ext-tree-' + id + '-' + row.handle} role="treeitem"
