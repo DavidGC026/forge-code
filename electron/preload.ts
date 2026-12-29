@@ -374,6 +374,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     providers: {
       ...extensionFeed<import('./extensions/domain/providers').ProviderSnapshot>('ext:providers'),
+      activateSymbols: () => ipcRenderer.invoke('ext:providers:activateSymbols'),
       provide: query => ipcRenderer.invoke('ext:providers:provide', query),
       invoke: query => ipcRenderer.invoke('ext:providers:invoke', query),
       reveal: query => ipcRenderer.invoke('ext:providers:reveal', query),

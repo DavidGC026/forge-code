@@ -7,7 +7,7 @@ const { desktop } = require('./desktop.cjs');
 const name = 'Prueba á #1.ts';
 const source = 'const nombre: string = 42;\nfunction iniciarEditor() {\n  return saludarEnFor\n}\n';
 
-async function run({ evaluate, wait, key, secondWindow }, workspace) {
+async function run({ evaluate, wait, key, secondWindow, insertText }, workspace) {
   const entry = '[...document.querySelectorAll("aside *")].reverse().find(n => n.textContent === ' + JSON.stringify(name) + ')';
   await wait('la entrada del archivo', '!!' + entry);
   await evaluate(entry + '.click()');
@@ -66,6 +66,14 @@ async function run({ evaluate, wait, key, secondWindow }, workspace) {
   fs.writeFileSync(path.join(workspace, 'tercera.txt'), '3');
   await wait('el árbol tras cerrar la otra ventana', 'document.querySelector("aside").innerText.includes("tercera.txt")');
   console.log('Dos procesos de lenguaje, cambios de disco en segundo plano y cierre independiente OK');
+  await evaluate('e.focus();void 0');
+  await key('t', false, process.platform === 'darwin' ? 4 : 2);
+  await wait('buscador de símbolos', 'document.activeElement.getAttribute("aria-controls")==="project-results"');
+  await insertText('saludarEn');
+  await wait('símbolo del proyecto', 'document.getElementById("project-results")?.innerText.includes("saludarEnForge")');
+  await key('Enter');
+  await wait('saltar al símbolo del segundo archivo', '!document.getElementById("project-results") && monaco.editor.getEditors().some(editor => editor.getModel()?.uri.path.endsWith("/utilidades.ts") && editor.getPosition()?.lineNumber === 2 && editor.getModel().getValueInRange(editor.getSelection()) === "saludarEnForge")');
+  console.log('Ctrl+T busca y abre un símbolo en otro archivo TypeScript OK');
 }
 
 desktop({

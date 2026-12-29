@@ -307,6 +307,7 @@ export class ExtensionActivationService {
 
 function describeTrigger(trigger: ActivationTrigger): string {
   switch (trigger.kind) {
+    case 'workspaceSymbol': return 'onWorkspaceSymbol';
     case 'startupFinished':
       return 'onStartupFinished';
     case 'command':

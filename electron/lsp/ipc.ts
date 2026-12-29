@@ -2,7 +2,7 @@ import { app, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebConte
 import { isAbsolute } from 'node:path';
 import { LspManager } from '../lsp-manager';
 
-const requests = new Set(['textDocument/completion', 'completionItem/resolve', 'textDocument/hover', 'textDocument/documentSymbol']);
+const requests = new Set(['workspace/symbol', 'forge/revealSymbol', 'textDocument/completion', 'completionItem/resolve', 'textDocument/hover', 'textDocument/documentSymbol']);
 const notifications = new Set(['textDocument/didOpen', 'textDocument/didChange', 'textDocument/didClose']);
 
 /** Keep the process bound to the renderer that opened the workspace.

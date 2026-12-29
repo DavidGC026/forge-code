@@ -13,7 +13,8 @@ export class LanguageBridge {
 
   constructor(host: ExtensionHost, version: (uri: string) => number | undefined,
     authorise: (owner: string, target: string) => Promise<string>,
-    confirmWebLink: (owner: string, target: string) => Promise<boolean>) {
+    confirmWebLink: (owner: string, target: string) => Promise<boolean>,
+    private readonly activateSymbols: () => Promise<void>) {
     this.service = new LanguageService({
       version, authorise, confirmWebLink,
       changed: () => this.feed.changed(),
@@ -34,6 +35,8 @@ export class LanguageBridge {
   register(web: Electron.WebContents) {
     const ipcMain = web.ipc;
     this.feed.register(web);
+    ipcMain.handle('ext:providers:activateSymbols', event =>
+      event.senderFrame === web.mainFrame ? this.activateSymbols() : undefined);
     ipcMain.handle('ext:providers:provide', ({ sender, senderFrame }, query: ProviderQuery) => {
       if (senderFrame !== sender.mainFrame || !BrowserWindow.fromWebContents(sender)) return null;
       if (!this.watched.has(sender)) {

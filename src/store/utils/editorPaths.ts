@@ -66,6 +66,15 @@ export function findTextReveal(
     const end = Math.max(lineNumber, Math.min(options.endLine ?? lineNumber, lines.length));
     const startColumn = Math.min(lineText.length + 1, Math.max(1, options.column ?? 1));
     const maxEnd = lines[end - 1].length + 1;
+    if (options.symbolName) {
+      const index = lineText.indexOf(options.symbolName, startColumn - 1);
+      if (index >= 0 && (lineNumber < end || index + options.symbolName.length < (options.endColumn ?? maxEnd))) {
+        return { startLineNumber: lineNumber, startColumn: index + 1,
+          endLineNumber: lineNumber, endColumn: index + 1 + options.symbolName.length };
+      }
+      if (end > lineNumber) return { startLineNumber: lineNumber, startColumn,
+        endLineNumber: lineNumber, endColumn: startColumn };
+    }
     return {
       startLineNumber: lineNumber,
       startColumn,

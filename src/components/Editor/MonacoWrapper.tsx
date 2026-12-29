@@ -174,6 +174,8 @@ export default function MonacoWrapper() {
       });
     }
 
+    editor.onDidChangeModelOptions(publishEditorLayout);
+    publishEditorLayout();
     editor.onDidChangeCursorPosition((e) => {
       setCursorPosition({
         line: e.position.lineNumber,

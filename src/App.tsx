@@ -563,6 +563,16 @@ export default function App() {
         setCommandPaletteOpen(!commandPaletteOpen);
         return;
       }
+      if (mod && !e.shiftKey && !e.altKey && key === 't') {
+        e.preventDefault();
+        setQuickOpenOpen(true, 'workspaceSymbols');
+        return;
+      }
+      if (!mod && e.shiftKey && e.altKey && key === 'h') {
+        e.preventDefault();
+        setQuickOpenOpen(true, 'callHierarchy');
+        return;
+      }
       if (mod && !e.shiftKey && key === 'p') {
         e.preventDefault();
         setQuickOpenOpen(!quickOpenOpen);

@@ -19,6 +19,8 @@ test('collections are iterable and independently owned, with one notification fo
   const a = host.api('a.test'), b = host.api('b.test');
   const x = a.createDiagnosticCollection('check'), y = b.createDiagnosticCollection('check');
   b.onDidChangeDiagnostics(event => events.push(event.uris));
+  assert.deepEqual([...x.get(uri)], []);
+  assert.equal(x.has(uri), false);
   x.set([[uri, [diagnostic]], [uri, [diagnostic]]]);
   y.set(uri, [diagnostic]);
   assert.equal(x.get(uri).length, 2);

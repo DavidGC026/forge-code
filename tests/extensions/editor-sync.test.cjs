@@ -46,3 +46,23 @@ test('the editor hook publishes a new document before its first editor layout', 
   assert.equal(editors.visibleTextEditors.length, 1);
   documentSyncService.reset(); editors.dispose(); documents.dispose();
 });
+
+test('active editor options follow Monaco, fire on changes and reset invalid widths', () => {
+  const documents = new DocumentRegistry();
+  const editors = new EditorRegistry(documents);
+  const uri = '/w/test.java';
+  documents.open({ uri, languageId: 'java', version: 1, content: 'class T {}', isDirty: false });
+  const update = options => {
+    const { editors: states } = sync.buildEditorLayout([{ path: uri }], uri, {}, { [uri]: options });
+    editors.sync(states, uri);
+  };
+  const changes = [];
+  editors.onDidChangeTextEditorOptions(event => changes.push(event.options));
+  update({ insertSpaces: false, tabSize: 8, indentSize: 4 });
+  assert.equal(editors.activeTextEditor.options.insertSpaces, false);
+  assert.equal(editors.activeTextEditor.options.tabSize, 8);
+  update({ insertSpaces: true, tabSize: 2, indentSize: 2 });
+  update({ insertSpaces: true, tabSize: -4, indentSize: Infinity });
+  assert.deepEqual(changes, [{ insertSpaces: true, tabSize: 2, indentSize: 2 }]);
+  editors.dispose();
+});

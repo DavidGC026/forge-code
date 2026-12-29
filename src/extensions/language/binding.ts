@@ -1,3 +1,4 @@
+import { nextTicket } from './tickets.ts';
 import { virtualScheme } from '../../../electron/extensions/domain/virtual-documents.ts';
 import type * as Monaco from 'monaco-editor';
 import type { RevealQuery } from '../../../electron/extensions/domain/navigation';
@@ -22,8 +23,7 @@ export const markdown = (value: string): Monaco.IMarkdownString => ({
   value: value.replace(/!\[/g, '['), isTrusted: false, supportHtml: false,
 });
 
-let ticket = 1;
-export const nextTicket = () => ticket++;
+export { nextTicket } from './tickets.ts';
 export class ProviderBinding {
   readonly selector: Monaco.languages.LanguageSelector;
   private pending = new Map<number, () => void>();

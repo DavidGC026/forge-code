@@ -24,6 +24,7 @@ export type ActivationEvent =
   | { kind: 'task'; type: string }
   | { kind: 'fileSystem'; scheme: string }
   | { kind: 'authentication'; provider: string }
+  | { kind: 'workspaceSymbol' }
   | { kind: 'startupFinished' }
   | { kind: 'command'; command: string }
   | { kind: 'view'; view: string }
@@ -38,6 +39,7 @@ export function parseActivationEvent(raw: string): ActivationEvent {
   if (value === '*') return { kind: 'star' };
   if (/^onDebug(?:(InitialConfigurations|DynamicConfigurations)(:[\w.-]+)?|(Resolve|AdapterProtocolTracker):[\w.*-]+)?$/.test(value))
     return { kind: 'debug', event: value };
+  if (value === 'onWorkspaceSymbol') return { kind: 'workspaceSymbol' };
   if (value === 'onUri') return { kind: 'uri' };
   if (value === 'onLanguage') return { kind: 'language', language: '*' };
   if (value === 'onStartupFinished') return { kind: 'startupFinished' };
@@ -71,6 +73,7 @@ export function parseActivationEvent(raw: string): ActivationEvent {
 /** A trigger the workbench reports. `workspaceContains` is not here: it is
  *  resolved against the filesystem when a workspace opens, not fired. */
 export type ActivationTrigger =
+  | { kind: 'workspaceSymbol' }
   | { kind: 'startupFinished' }
   | { kind: 'command'; command: string }
   | { kind: 'view'; view: string }
@@ -83,6 +86,7 @@ export type ActivationTrigger =
  */
 export function matchesTrigger(event: ActivationEvent, trigger: ActivationTrigger): boolean {
   switch (event.kind) {
+    case 'workspaceSymbol': return trigger.kind === 'workspaceSymbol';
     case 'star':
     case 'startupFinished':
       return trigger.kind === 'startupFinished';

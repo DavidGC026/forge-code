@@ -136,6 +136,31 @@ archivos y la selección exacta de la palabra al navegar desde la paleta,
 el explorador y el teclado. También se comprobaron el plegado y la selección
 expandida. El caso remoto se probó con un servicio simulado.
 
+### Símbolos de proyecto y jerarquías
+
+**Ctrl+T** o **Ctrl+P** seguido de **#** busca símbolos en el proyecto.
+La apertura activa `onWorkspaceSymbol` aunque no haya pestañas. Forge combina
+`registerWorkspaceSymbolProvider` con `workspace/symbol` del servidor de
+TypeScript y JavaScript desde que se abre un archivo compatible. Ordena los
+resultados, agrupa duplicados y puede solicitar `resolveWorkspaceSymbol` al
+elegir un destino. Si la ubicación abarca todo el cuerpo, el editor busca
+el nombre en la primera línea de la declaración.
+
+**Mayús+Alt+H** abre la jerarquía de llamadas. La paleta también ofrece
+**Jerarquía de tipos**. Las flechas derecha e izquierda recorren el grafo,
+los botones cambian la dirección y **Enter** abre el símbolo seleccionado.
+Los proveedores `registerCallHierarchyProvider` y `registerTypeHierarchyProvider`
+reciben los objetos originales, incluidos sus datos privados. Cada referencia
+pertenece a una ventana, un proveedor y la revisión de origen. El host conserva
+hasta 4096 objetos y la vista muestra los últimos 32 niveles. Las consultas
+caducan al editar, cerrar o retirar el proveedor. Cada apertura vuelve a validar
+el destino, también en el servidor integrado. Las pruebas de escritorio
+`symbols` y `typescript` cubren ambas rutas de navegación.
+
+Las extensiones pueden consultar `TextEditor.options` con `tabSize`,
+`insertSpaces` e `indentSize` del modelo y escuchar
+`onDidChangeTextEditorOptions`. Cambiar opciones desde el host sigue pendiente.
+
 ## 5.4 — Renombrar un símbolo
 
 Una extensión puede implementar `registerRenameProvider`. Si proporciona

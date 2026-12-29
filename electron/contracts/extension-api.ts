@@ -40,6 +40,7 @@ export interface EditorSyncPayload {
     uri: string;
     viewColumn: number;
     pinned?: boolean;
+    options?: { tabSize: number; insertSpaces: boolean; indentSize: number };
     selections: {
       anchorLine: number;
       anchorCharacter: number;

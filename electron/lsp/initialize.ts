@@ -87,6 +87,7 @@ export function initialization(workspacePath: string, version: string) {
       workspace: {
         applyEdit: false,
         workspaceFolders: true,
+        symbol: { dynamicRegistration: false, tagSupport: { valueSet: [1] } },
         configuration: true,
         didChangeConfiguration: { dynamicRegistration: false },
         didChangeWatchedFiles: { dynamicRegistration: false },

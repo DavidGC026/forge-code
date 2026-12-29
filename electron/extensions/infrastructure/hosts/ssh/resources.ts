@@ -36,7 +36,10 @@ export function resources(workspace: string) {
     const editors = (Array.isArray(layout.editors) ? layout.editors : []).flatMap(item => {
       const editor = record(item);
       const uri = match(editor.uri);
-      return uri ? [{ uri, selections: editor.selections, viewColumn: editor.viewColumn }] : [];
+      const { tabSize, insertSpaces, indentSize } = record(editor.options);
+      return uri ? [{ uri, selections: editor.selections, viewColumn: editor.viewColumn,
+        ...(typeof tabSize === 'number' && typeof insertSpaces === 'boolean' && typeof indentSize === 'number'
+          ? { options: { tabSize, insertSpaces, indentSize } } : {}) }] : [];
     });
     return { editors, activeUri: match(layout.activeUri) };
   }

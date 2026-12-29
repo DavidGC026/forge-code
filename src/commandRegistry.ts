@@ -81,6 +81,10 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
       keywords: ['archivo', 'find', 'go to'],
       action: wrap(() => ctx.setQuickOpenOpen(true)),
     }),
+    withCategory('Buscar símbolo en el proyecto', 'Editor', {
+      id: 'workspace-symbols', shortcut: 'Ctrl+T', keywords: ['workspace symbols', 'buscar clase'],
+      action: wrap(() => useStore.getState().setQuickOpenOpen(true, 'workspaceSymbols')),
+    }),
     withCategory('Toggle Sidebar', 'View', {
       id: 'toggle-sidebar',
       shortcut: 'Ctrl+B',
@@ -269,6 +273,14 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
       withCategory('Ir a un símbolo del archivo', 'Editor', {
         id: 'editor-outline', shortcut: 'Ctrl+Shift+O', keywords: ['symbols', 'outline'],
         action: wrap(monaco('editor.action.quickOutline')),
+      }),
+      withCategory('Jerarquía de llamadas', 'Editor', {
+        id: 'editor-call-hierarchy', shortcut: 'Shift+Alt+H', keywords: ['call hierarchy', 'llamantes'],
+        action: wrap(() => useStore.getState().setQuickOpenOpen(true, 'callHierarchy')),
+      }),
+      withCategory('Jerarquía de tipos', 'Editor', {
+        id: 'editor-type-hierarchy', keywords: ['type hierarchy', 'clases', 'herencia'],
+        action: wrap(() => useStore.getState().setQuickOpenOpen(true, 'typeHierarchy')),
       }),
       withCategory('Corrección rápida', 'Editor', {
         id: 'editor-quick-fix', shortcut: 'Ctrl+.', keywords: ['quick fix', 'acciones', 'eslint'],

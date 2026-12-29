@@ -29,7 +29,16 @@ export interface SelectionState {
   activeCharacter: number;
 }
 
+type EditorOptions = { tabSize: number; insertSpaces: boolean; indentSize: number };
+function readOptions(value?: EditorOptions): EditorOptions {
+  const width = (n: number | undefined, fallback: number) =>
+    n !== undefined && Number.isInteger(n) && n > 0 && n <= 1024 ? n : fallback;
+  const tabSize = width(value?.tabSize, 2);
+  return { tabSize, insertSpaces: value?.insertSpaces !== false, indentSize: width(value?.indentSize, tabSize) };
+}
+
 export interface EditorState {
+  options?: EditorOptions;
   uri: string;
   /** Editor group, 1-based, as `vscode.ViewColumn`. */
   viewColumn: number;
@@ -39,6 +48,7 @@ export interface EditorState {
 }
 
 export interface TextEditorLike {
+  options: EditorOptions;
   document: TextDocument;
   selection: Selection;
   selections: Selection[];
@@ -70,6 +80,7 @@ export class EditorRegistry {
   private readonly editors = new Map<string, TextEditorLike>();
   private activeUri: string | null = null;
   private readonly onActive = new EventEmitter<TextEditorLike | undefined>();
+  private readonly onOptions = new EventEmitter<{ textEditor: TextEditorLike; options: EditorOptions }>();
   private readonly onSelection = new EventEmitter<TextEditorSelectionChangeEvent>();
   private readonly onVisible = new EventEmitter<readonly TextEditorLike[]>();
 
@@ -109,6 +120,8 @@ export class EditorRegistry {
     return this.onActive.event;
   }
 
+  get onDidChangeTextEditorOptions() { return this.onOptions.event; }
+
   get onDidChangeTextEditorSelection(): Event<TextEditorSelectionChangeEvent> {
     return this.onSelection.event;
   }
@@ -122,6 +135,7 @@ export class EditorRegistry {
    *  list is cheaper to get right than a stream of moves. */
   sync(states: EditorState[], activeUri: string | null): void {
     const seen = new Set<string>();
+    const changedOptions: TextEditorLike[] = [];
     let visibleChanged = false;
     let selectionChanged: TextEditorLike | null = null;
 
@@ -139,10 +153,11 @@ export class EditorRegistry {
         (range) => new Range(range.startLine, 0, range.endLine, 0),
       );
 
+      const options = readOptions(state.options);
       const existing = this.editors.get(state.uri);
       if (!existing) {
         const editor: TextEditorLike = {
-          document,
+          document, options,
           selection: selections[0],
           selections,
           visibleRanges,
@@ -162,6 +177,11 @@ export class EditorRegistry {
         existing.selections = selections;
         selectionChanged = existing;
       }
+      if (existing.options.tabSize !== options.tabSize || existing.options.insertSpaces !== options.insertSpaces ||
+          existing.options.indentSize !== options.indentSize) {
+        existing.options = options;
+        changedOptions.push(existing);
+      }
       existing.visibleRanges = visibleRanges;
       existing.viewColumn = state.viewColumn;
       // The document object may have been replaced by a re-open.
@@ -180,6 +200,7 @@ export class EditorRegistry {
     this.activeUri = nextActive;
     this.options.layout?.(states, nextActive);
 
+    for (const textEditor of changedOptions) this.onOptions.fire({ textEditor, options: { ...textEditor.options } });
     if (visibleChanged) this.onVisible.fire(this.visibleTextEditors);
     if (selectionChanged) {
       this.onSelection.fire({
@@ -195,6 +216,7 @@ export class EditorRegistry {
     this.editors.clear();
     this.activeUri = null;
     this.onActive.dispose();
+    this.onOptions.dispose();
     this.onSelection.dispose();
     this.onVisible.dispose();
   }

@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { NativeSymbols } from './lsp/project-symbols';
 import { LspConnection, type Notify } from './lsp/connection';
 import { initialization, resolveLspCliPath } from './lsp/initialize';
 
@@ -15,6 +16,8 @@ function launch(workspace: string) {
 /** One manager per editor window. A newer start/stop supersedes an earlier
  * launch even when the previous server has not acknowledged shutdown yet. */
 export class LspManager {
+  private symbols?: NativeSymbols;
+  private hasProject = false;
   private generation = 0;
   private connection?: LspConnection;
   private closing = Promise.resolve();
@@ -35,6 +38,7 @@ export class LspManager {
         if (generation === this.generation) this.notify(method, params);
       });
       this.connection = connection;
+      this.symbols = new NativeSymbols(workspace, () => this.generation === generation);
       await connection.initialize(initialization(workspace, this.version));
       return generation === this.generation && connection.running;
     } catch (error) {
@@ -48,10 +52,17 @@ export class LspManager {
 
   request(method: string, params: unknown): Promise<unknown> {
     if (!this.connection?.running) return Promise.reject(new Error('El servidor de lenguaje no está disponible.'));
-    return this.connection.request(method, params);
+    const connection = this.connection;
+    if (this.symbols && method === 'workspace/symbol') {
+      if (!this.hasProject) return Promise.resolve([]);
+      return this.symbols.search(params, query => connection.request(method, { query })).catch(() => []);
+    }
+    if (this.symbols && method === 'forge/revealSymbol') return this.symbols.reveal(params);
+    return connection.request(method, params);
   }
 
   notification(method: string, params: unknown) {
+    if (method === 'textDocument/didOpen' && this.connection?.running) this.hasProject = true;
     this.connection?.notification(method, params);
   }
 
@@ -61,6 +72,8 @@ export class LspManager {
   }
 
   private retire() {
+    this.hasProject = false;
+    this.symbols = undefined;
     if (this.connection) {
       const previous = this.connection;
       this.connection = undefined;

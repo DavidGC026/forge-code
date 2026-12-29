@@ -112,8 +112,9 @@ export function sshHost(options: Options): SeparateHost {
           return send({ command: body.command, args });
         }
         case 'languages.provide': {
-          const uri = project.match(body.uri);
-          if (!uri) return null;
+          const global = body.uri === '' && body.version === 0;
+          const uri = global ? '' : project.match(body.uri);
+          if (!global && !uri) return null;
           const output = await send({ ...body, uri });
           current();
           return languageResult(output);

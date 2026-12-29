@@ -59,7 +59,7 @@ class DiagnosticCollection {
   delete(uri: Uri) {
     if (this.files.delete(resourcePath(uri))) this.changed(uri);
   }
-  get(uri: Uri) { return this.files.get(resourcePath(uri))?.diagnostics; }
+  get(uri: Uri) { return this.files.get(resourcePath(uri))?.diagnostics ?? Object.freeze([]); }
   has(uri: Uri) { return this.files.has(resourcePath(uri)); }
   clear() {
     const entries = [...this.files.values()];

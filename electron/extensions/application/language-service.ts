@@ -25,7 +25,7 @@ export class LanguageService {
   private registrations = new Map<number, RegisteredProvider>();
   private pending = new Map<string, Active>();
   private targets = new Map<string, Active & { version: number; target: string }>();
-  private details = new Map<number, Active & { version: number }>();
+  private details = new Map<string, Active & { version: number }>();
   private actions = new Map<number, Active & { version: number }>();
 
   constructor(private readonly ports: Ports) {}
@@ -98,7 +98,9 @@ export class LanguageService {
   close(sender: number) { this.cancelWhere(entry => entry.sender === sender); }
   invalidate(uri: string) { this.cancelWhere(entry => entry.uri === uri); }
 
-  private async filterLocations(items: Link[], entry: Active, version: number, current: () => boolean) {
+  private version(uri: string) { return uri === '' ? 0 : this.ports.version(uri); }
+
+  private async filterLocations<T extends Link>(items: T[], entry: Active, version: number, current: () => boolean) {
     const allowed = new Set<string>();
     const paths = [...new Set(items.map(item => item.uri).filter(Boolean))].slice(0, 128);
     const { sender, provider, uri } = entry;
@@ -106,7 +108,7 @@ export class LanguageService {
     // revision after every batch of potentially asynchronous policy checks.
     for (let offset = 0; offset < paths.length && current(); offset += 8) {
       await Promise.all(paths.slice(offset, offset + 8).map(async target => {
-        if (target === uri && provider.kind !== 'links') { allowed.add(target); return; }
+        if (target === uri && locationKinds.includes(provider.kind as LocationKind)) { allowed.add(target); return; }
         const web = provider.kind === 'links' && safeWebLink(target);
         if (!this.ports.authorise || (!web && !/^(?:\/|[a-zA-Z]:[\\/]|ssh:\/\/[^/]+\/)/.test(target))) return;
         try {
@@ -129,20 +131,20 @@ export class LanguageService {
         !Number.isSafeInteger(query.key) || !this.ports.authorise) return null;
     const key = JSON.stringify([sender, query.key, query.uri, query.target]);
     const entry = this.targets.get(key);
-    if (!entry || entry.version !== query.version || this.ports.version(entry.uri) !== entry.version) return null;
+    if (!entry || entry.version !== query.version || this.version(entry.uri) !== entry.version) return null;
     try {
       const web = entry.provider.kind === 'links' && safeWebLink(entry.target);
       if (web && !await this.ports.confirmWebLink?.(entry.provider.owner, entry.target)) return null;
       const real = web ? entry.target : await this.ports.authorise(entry.provider.owner, entry.target);
-      if (this.targets.get(key) !== entry || this.ports.version(entry.uri) !== entry.version) return null;
-      return real;
+      if (this.targets.get(key) !== entry || this.version(entry.uri) !== entry.version) return null;
+      return real || null;
     } catch { return null; }
   }
 
   async invoke(sender: number, query: ActionQuery) {
     const entry = this.actions.get(query?.handle);
     if (!entry || entry.sender !== sender || query.key !== entry.provider.key ||
-        query.version !== entry.version || query.uri !== entry.uri || this.ports.version(entry.uri) !== entry.version) return false;
+        query.version !== entry.version || query.uri !== entry.uri || this.version(entry.uri) !== entry.version) return false;
     if (entry.provider.kind === 'rename') this.actions.delete(query.handle);
     try {
       return await this.ports.invoke?.(entry.provider.owner, entry.provider.id, query.handle) === true;
@@ -155,31 +157,38 @@ export class LanguageService {
         !Number.isSafeInteger(query.version) || typeof query.uri !== 'string' ||
         !validInput(provider.kind, query.input)) return null;
     const { uri, version, input } = query;
+    if ((provider.kind === 'workspaceSymbols') !== (uri === '')) return null;
+    const scope = sender + '/' + provider.key + '/';
     if (input.resolve !== undefined) {
-      const source = this.details.get(input.resolve);
+      const source = this.details.get(scope + input.resolve);
       if (!source || source.provider !== provider || source.sender !== sender ||
           source.uri !== uri || source.version !== version) return null;
     }
     const key = sender + '/' + query.requestId;
-    if (this.pending.has(key) || this.ports.version(uri) !== version) return null;
+    if (this.pending.has(key) || this.version(uri) !== version) return null;
     const requestId = this.ticket++;
     const entry: Active = { requestId, uri, sender, provider };
     this.pending.set(key, entry);
     try {
       const output = await this.ports.request(provider.owner, { id: provider.id, requestId, uri, version, input });
-      if (this.pending.get(key) !== entry || this.ports.version(uri) !== version ||
+      if (this.pending.get(key) !== entry || this.version(uri) !== version ||
           !validOutput(provider.kind, output, provider.legend) || JSON.stringify(output).length > 4 * 1024 * 1024) return null;
+      const current = () => this.pending.get(key) === entry && this.version(uri) === version;
+      if (output && (output.kind === 'workspaceSymbols' || output.kind === 'callHierarchy' || output.kind === 'typeHierarchy')) {
+        output.value = await this.filterLocations(output.value, entry, version, current);
+        if (!current()) return null;
+      }
       const details = output?.kind === 'completion' ? output.value.items :
-        output?.kind === 'links' || output?.kind === 'inlays' ? output.value : [];
+        output?.kind === 'links' || output?.kind === 'inlays' || output?.kind === 'workspaceSymbols' ||
+        output?.kind === 'callHierarchy' || output?.kind === 'typeHierarchy' ? output.value : [];
       if (details.length) {
         for (const item of details) {
           if (item.handle === undefined) continue;
           if (this.details.size >= 8192) this.details.delete(this.details.keys().next().value!);
-          this.details.set(item.handle, { ...entry, version });
+          this.details.set(scope + item.handle, { ...entry, version });
         }
       }
       if (output && (output.kind === 'links' || locationKinds.includes(output.kind as LocationKind))) {
-        const current = () => this.pending.get(key) === entry && this.ports.version(uri) === version;
         const filtered = await this.filterLocations(output.value as Target[], entry, version, current);
         if (!current()) return null;
         return output.kind === 'links' ? { kind: output.kind, value: filtered }

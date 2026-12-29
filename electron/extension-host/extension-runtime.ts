@@ -619,6 +619,7 @@ export class ExtensionRuntime {
         return editors.visibleTextEditors;
       },
       onDidChangeActiveTextEditor: this.events.wrap(extensionId, editors.onDidChangeActiveTextEditor),
+      onDidChangeTextEditorOptions: this.events.wrap(extensionId, editors.onDidChangeTextEditorOptions),
       onDidChangeTextEditorSelection: this.events.wrap(extensionId, editors.onDidChangeTextEditorSelection),
       onDidChangeVisibleTextEditors: this.events.wrap(extensionId, editors.onDidChangeVisibleTextEditors),
 

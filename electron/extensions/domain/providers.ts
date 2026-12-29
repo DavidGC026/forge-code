@@ -1,3 +1,4 @@
+import { projectKinds, type ProjectKind, type ProjectSymbol, type Relation } from './project-symbols';
 import type { SemanticResult, TokenLegend } from './semantic-tokens';
 import type { DocumentOutputs, RGBA } from './document-features';
 import { locationKinds, type NavigationOutputs, type RevealQuery } from './navigation';
@@ -6,7 +7,7 @@ import type { TextEditPayload } from './text-edits';
 
 export const providerKinds = [
   'semantic', 'semanticRange', 'links', 'colors', 'inlays', 'linked',
-  ...locationKinds, 'highlights', 'symbols', 'folding', 'selections', 'rename',
+  ...locationKinds, ...projectKinds, 'highlights', 'symbols', 'folding', 'selections', 'rename',
   'format', 'rangeFormat', 'typeFormat', 'hover', 'completion', 'signature', 'actions', 'lenses',
 ] as const;
 export type ProviderKind = typeof providerKinds[number];
@@ -33,6 +34,8 @@ export interface ProviderSnapshot {
   providers: RegisteredProvider[];
 }
 export type ProviderInput = {
+  search?: string;
+  relation?: Relation;
   previous?: string;
   newName?: string;
   color?: RGBA;
@@ -70,7 +73,7 @@ export type RenameResult =
   | { phase: 'location'; range: Span; placeholder: string }
   | { phase: 'edit'; handle: number; files: number; edits: number }
   | { phase: 'reject'; message: string };
-export type ProviderOutputs = NavigationOutputs & DocumentOutputs & {
+export type ProviderOutputs = NavigationOutputs & Record<ProjectKind, ProjectSymbol[]> & DocumentOutputs & {
   semantic: SemanticResult;
   semanticRange: SemanticResult;
   rename: RenameResult;
@@ -87,6 +90,7 @@ export type ProviderOutput = {
   [K in ProviderKind]: { kind: K; value: ProviderOutputs[K] }
 }[ProviderKind];
 export type ProvidersApi = {
+  activateSymbols(): Promise<void>;
   snapshot(): Promise<ProviderSnapshot>;
   onChange(fn: (state: ProviderSnapshot) => void): { dispose(): void };
   provide(query: ProviderQuery): Promise<ProviderOutput | null>;

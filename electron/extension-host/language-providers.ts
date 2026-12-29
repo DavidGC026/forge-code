@@ -1,3 +1,5 @@
+import { ProjectSymbols } from './project-symbols';
+import type { ProjectKind } from '../extensions/domain/project-symbols';
 import { SemanticSession } from './semantic-session';
 import { validLegend, type TokenLegend } from '../extensions/domain/semantic-tokens';
 import { DocumentFeatures } from './document-features';
@@ -35,7 +37,8 @@ type Register = (selector: Selector, provider: Provider, ...triggers: string[]) 
 const methods: Record<ProviderKind, string> = {
   semantic: 'provideDocumentSemanticTokens', semanticRange: 'provideDocumentRangeSemanticTokens',
   colors: 'provideDocumentColors', links: 'provideDocumentLinks', inlays: 'provideInlayHints',
-  linked: 'provideLinkedEditingRanges',
+  linked: 'provideLinkedEditingRanges', workspaceSymbols: 'provideWorkspaceSymbols',
+  callHierarchy: 'prepareCallHierarchy', typeHierarchy: 'prepareTypeHierarchy',
   format: 'provideDocumentFormattingEdits', rangeFormat: 'provideDocumentRangeFormattingEdits',
   typeFormat: 'provideOnTypeFormattingEdits', hover: 'provideHover',
   completion: 'provideCompletionItems', signature: 'provideSignatureHelp',
@@ -45,7 +48,7 @@ const methods: Record<ProviderKind, string> = {
   highlights: 'provideDocumentHighlights', folding: 'provideFoldingRanges', selections: 'provideSelectionRanges',
 };
 
-type BasicKind = Exclude<ProviderKind, 'semantic' | 'semanticRange' | 'links' | 'colors' | 'inlays' | 'linked' | 'rename'>;
+type BasicKind = Exclude<ProviderKind, ProjectKind | 'semantic' | 'semanticRange' | 'links' | 'colors' | 'inlays' | 'linked' | 'rename'>;
 function argumentsFor(kind: BasicKind, doc: TextDocument, input: ProviderInput, token: CancellationToken) {
   const position = input.position && new Position(input.position.line, input.position.character);
   const range = input.range;
@@ -81,6 +84,7 @@ export class LanguageProviders {
   private registrations = new Map<number, Registration>();
   private pending = new Map<number, Call>();
 
+  private readonly project = new ProjectSymbols();
   private readonly semantic = new SemanticSession();
   private readonly features = new DocumentFeatures();
   readonly actions: HostActions;
@@ -88,6 +92,7 @@ export class LanguageProviders {
   constructor(private readonly options: Options) {
     this.actions = new HostActions(options.documents, options);
     const changed = (doc: TextDocument) => {
+      this.project.release(entry => entry.document === doc);
       this.features.release(entry => entry.document === doc);
       this.actions.release(call => call.document === doc);
       for (const entry of this.pending.values()) if (entry.uri === doc.fileName) entry.source.cancel();
@@ -126,6 +131,9 @@ export class LanguageProviders {
       registerTypeDefinitionProvider: register('typeDefinition'),
       registerImplementationProvider: register('implementation'),
       registerReferenceProvider: register('references'),
+      registerWorkspaceSymbolProvider: (provider: Provider) => this.register(owner, 'workspaceSymbols', '*', provider),
+      registerCallHierarchyProvider: register('callHierarchy'),
+      registerTypeHierarchyProvider: register('typeHierarchy'),
       registerDocumentSymbolProvider: register('symbols'),
       registerDocumentHighlightProvider: register('highlights'),
       registerFoldingRangeProvider: register('folding'),
@@ -157,6 +165,7 @@ export class LanguageProviders {
       if (!this.registrations.delete(id)) return;
       changes?.dispose();
       this.actions.release(call => call.id === id);
+      this.project.release(entry => entry.id === id);
       this.features.release(entry => entry.id === id);
       this.semantic.release(entry => entry.provider === id);
       for (const call of this.pending.values()) if (call.id === id) call.source.cancel();
@@ -170,6 +179,7 @@ export class LanguageProviders {
       changes = refresh(() => {
         if (!this.registrations.has(id)) return;
         this.actions.release(call => call.id === id);
+        this.project.release(entry => entry.id === id);
         this.features.release(entry => entry.id === id);
         this.semantic.release(entry => entry.provider === id);
         for (const call of this.pending.values()) if (call.id === id) call.source.cancel();
@@ -190,14 +200,23 @@ export class LanguageProviders {
     const { id, requestId, uri, version, input } = query;
     const entry = this.registrations.get(id);
     const document = this.options.documents.get(uri);
-    if (!entry || entry.owner !== owner || !document || document.version !== version ||
-        this.pending.has(requestId) || !entry.score(document)) return null;
+    if (!entry || entry.owner !== owner || this.pending.has(requestId)) return null;
+    if (entry.kind === 'workspaceSymbols' && (uri !== '' || version !== 0)) return null;
     const source = new CancellationTokenSource();
     this.pending.set(requestId, { id, uri, owner, source });
     const cancelled = new Promise<null>(resolve => source.token.onCancellationRequested(() => resolve(null)));
     try {
       const method = entry.provider[methods[entry.kind]] as (...args: unknown[]) => unknown;
       const { kind } = entry;
+      if (kind === 'workspaceSymbols') {
+        return await Promise.race([cancelled, asExtension(owner, () =>
+          this.project.provide(kind, entry.provider, query, undefined, source.token))]);
+      }
+      if (!document || document.version !== version || !entry.score(document)) return null;
+      if (kind === 'callHierarchy' || kind === 'typeHierarchy') {
+        return await Promise.race([cancelled, asExtension(owner, () =>
+          this.project.provide(kind, entry.provider, query, document, source.token))]);
+      }
       if (kind === 'completion' && input.resolve !== undefined) {
         return await Promise.race([cancelled, asExtension(owner, () =>
           this.features.resolveCompletion(entry.provider, query, document, source.token))]);

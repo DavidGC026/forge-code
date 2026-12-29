@@ -25,6 +25,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     activeLine: number;
     activeCharacter: number;
   }[]>>({});
+  const optionsRef = useRef<Record<string, { tabSize: number; insertSpaces: boolean; indentSize: number }>>({});
   const openTabsRef = useRef(openTabs);
   openTabsRef.current = openTabs;
   const activeTabIdRef = useRef(activeTabId);
@@ -37,8 +38,16 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
       (tab) => !tab.imageDataUrl && !tab.extension && !tab.notebook && !tab.webview && !tab.gitDiff && !tab.mounted?.disconnected && tab.path,
     );
     const active = tabs.find((tab) => tab.id === activeTabIdRef.current);
+    const options = optionsRef.current;
+    for (const file of Object.keys(options)) if (!tabs.some(tab => tab.path === file)) delete options[file];
+    const model = editorRef.current?.getModel();
+    if (active && model && !model.isDisposed() &&
+        (model.uri.fsPath === active.path || model.uri.toString() === active.path)) {
+      const { tabSize, insertSpaces, indentSize } = model.getOptions();
+      options[active.path] = { tabSize, insertSpaces, indentSize };
+    }
     editorSyncService.publish(
-      buildEditorLayout(tabs, active?.path ?? null, selectionsRef.current),
+      buildEditorLayout(tabs, active?.path ?? null, selectionsRef.current, options),
     );
   }, []);
 

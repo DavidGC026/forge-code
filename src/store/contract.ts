@@ -35,6 +35,8 @@ export interface OpenFilePathOptions {
   startText?: string;
   endText?: string;
   selectToEndOfLine?: boolean;
+  /** Prefer the identifier when a symbol server returned the entire declaration. */
+  symbolName?: string;
   makeFrontmost?: boolean;
   /** 1-based line to reveal and select (search results, git jumps). Takes
    *  precedence over startText/endText. */
@@ -58,7 +60,8 @@ export interface EditorSlice {
 
   // ── Quick Open (Ctrl+P) ─────────────────────────────────────────────
   quickOpenOpen: boolean;
-  setQuickOpenOpen: (open: boolean) => void;
+  quickOpenMode: 'files' | import('../../electron/extensions/domain/project-symbols').ProjectKind;
+  setQuickOpenOpen: (open: boolean, mode?: EditorSlice['quickOpenMode']) => void;
 
   /** Registered by MonacoWrapper — formats the active editor document. */
   formatActiveDocument: (() => Promise<void>) | null;

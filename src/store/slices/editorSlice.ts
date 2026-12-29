@@ -18,14 +18,15 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
 
   // Quick Open initial state
   quickOpenOpen: false,
+  quickOpenMode: 'files',
 
   problems: [],
   formatActiveDocument: null,
   runEditorAction: null,
 
   // ── Quick Open actions ──────────────────────────────────────────────
-  setQuickOpenOpen: (open: boolean) => {
-    set({ quickOpenOpen: open });
+  setQuickOpenOpen: (open, mode = 'files') => {
+    set({ quickOpenOpen: open, quickOpenMode: mode, ...(open && { commandPaletteOpen: false }) });
   },
 
   registerRunEditorAction: (fn) => {

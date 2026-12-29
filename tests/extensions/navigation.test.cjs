@@ -174,3 +174,109 @@ test('slow extension searches never block the LSP, and late results cannot repla
   await done;
   assert.deepEqual(snapshots, [['early']]);
 });
+
+test('workspace symbols work without a document, resolve the original identity and check both locations', async t => {
+  let trusted = true;
+  const { documents, service, api, query } = setup(t, async (_, file) => trusted && file === dest ? dest : '');
+  documents.close(uri);
+  const original = { name: 'MiClase', kind: 4, location: { uri: Uri.file(dest) }, privateData: 'internal' };
+  let resolutions = 0;
+  api.registerWorkspaceSymbolProvider({
+    provideWorkspaceSymbols(text, token) {
+      assert.equal(text, 'Mi');
+      assert.ok(!token.isCancellationRequested);
+      return [original, { ...original, location: { uri: Uri.file('/other.ts') } }];
+    },
+    resolveWorkspaceSymbol(input) {
+      assert.equal(input, original);
+      resolutions++;
+      return { ...input, location: new Location(input.location.uri, range) };
+    },
+  });
+  const start = { ...query(), input: { search: 'Mi' }, uri: '', version: 0 };
+  assert.equal(await service.provide(7, { ...start, uri, version: 1 }), null);
+  const found = await service.provide(7, start);
+  assert.equal(found.value.length, 1);
+  assert.ok(!JSON.stringify(found).includes('internal'));
+  const [row] = found.value;
+  const lookup = { ...start, input: { resolve: row.handle } };
+  assert.equal(await service.provide(8, lookup), null);
+  assert.equal(resolutions, 0);
+  const [result] = (await service.provide(7, lookup)).value;
+  assert.equal(resolutions, 1);
+  assert.equal(result.range.endCharacter, 7);
+  const reveal = { ...start, target: row.uri };
+  assert.equal(await service.reveal(7, reveal), dest);
+  trusted = false;
+  assert.equal(await service.reveal(7, reveal), null);
+  assert.deepEqual((await service.provide(7, lookup)).value, []);
+  service.close(7);
+  assert.equal(await service.provide(7, lookup), null);
+});
+
+test('call hierarchy follows original items in both directions, with scoped references and cancellation', async t => {
+  const { documents, service, api, query } = setup(t, async (_, file) => file);
+  const { CallHierarchyItem, CallHierarchyOutgoingCall, CallHierarchyIncomingCall } =
+    require('../../dist-electron/extension-host/vscode-api/symbol-types.js');
+  const root = new CallHierarchyItem(5, 'original', 'main', Uri.file(uri), range, range);
+  const next = new CallHierarchyItem(5, 'next', 'file', Uri.file(dest), range, range);
+  api.registerCallHierarchyProvider('plaintext', {
+    prepareCallHierarchy(doc, p) { return p.character === 2 && doc.fileName === uri ? root : null; },
+    provideCallHierarchyOutgoingCalls(item) {
+      return item === root ? [new CallHierarchyOutgoingCall(next, [range, range])] : [];
+    },
+    provideCallHierarchyIncomingCalls(item) {
+      return item === next ? [new CallHierarchyIncomingCall(root, [range])] : [];
+    },
+  });
+  const [first] = (await service.provide(91, query())).value;
+  assert.equal(await service.reveal(91, { ...query(), target: uri }), uri);
+  const expand = (item, relation) => service.provide(91, { ...query(), input: { resolve: item.handle, relation } });
+  assert.equal(await expand(first, 'supertypes'), null);
+  const [child] = (await expand(first, 'outgoing')).value;
+  assert.equal(child.uri, dest);
+  assert.equal(child.fromRanges.length, 2);
+  assert.equal((await expand(child, 'incoming')).value[0].name, 'original');
+  documents.change(uri, { content: 'new', version: 2 });
+  assert.equal(await expand(child, 'incoming'), null);
+});
+
+test('type graph validates the direction and cancels in-flight queries after disposal', async t => {
+  const { service, api, query } = setup(t, async (_, file) => file);
+  const { TypeHierarchyItem } = require('../../dist-electron/extension-host/vscode-api/symbol-types.js');
+  const item = new TypeHierarchyItem(4, 'T', 'main', Uri.file(uri), range, range);
+  let cancelled = false;
+  const sub = api.registerTypeHierarchyProvider('*', {
+    prepareTypeHierarchy: () => [item],
+    provideTypeHierarchySupertypes: node => node === item ? [item] : [],
+    provideTypeHierarchySubtypes: (_, token) => new Promise(done => token.onCancellationRequested(() => {
+      cancelled = true;
+      done([item]);
+    })),
+  });
+  const [root] = (await service.provide(1, query())).value;
+  const start = query();
+  const expand = relation => service.provide(1, { ...start, input: { resolve: root.handle, relation } });
+  assert.equal((await expand('supertypes')).value[0].name, 'T');
+  const pending = expand('subtypes');
+  sub.dispose();
+  assert.equal(await pending, null);
+  assert.equal(cancelled, true);
+  assert.equal(await expand('supertypes'), null);
+});
+
+test('project search rejects oversized or ambiguous requests and malformed graph edges', () => {
+  assert.ok(validInput('workspaceSymbols', { search: '' }));
+  assert.ok(!validInput('workspaceSymbols', { search: 'x'.repeat(513) }));
+  assert.ok(!validInput('workspaceSymbols', { search: 'x', resolve: 9 }));
+  assert.ok(!validInput('typeHierarchy', { resolve: 7, relation: 'incoming' }));
+  assert.ok(!validInput('callHierarchy', { resolve: 2, position }));
+  const span = { startLine: 0, startCharacter: 0, endLine: 0, endCharacter: 0 };
+  const valid = item => validOutput('callHierarchy', { kind: 'callHierarchy', value: [
+    { name: 'f', detail: '', kind: 5, uri, range: span, handle: 1, ...item },
+  ] });
+  assert.ok(valid({ fromRanges: [span] }));
+  assert.ok(!valid({ fromRanges: [null] }));
+  assert.ok(!valid({ handle: -1 }));
+  assert.ok(!valid({ name: 'x'.repeat(513) }));
+});

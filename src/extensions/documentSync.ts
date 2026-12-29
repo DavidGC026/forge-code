@@ -217,6 +217,7 @@ export interface EditorLayoutSelection {
 }
 
 export interface EditorLayoutEntry {
+  options?: { tabSize: number; insertSpaces: boolean; indentSize: number };
   uri: string;
   viewColumn: number;
   pinned?: boolean;
@@ -265,6 +266,7 @@ export function buildEditorLayout(
   tabs: readonly { path: string; pinned?: boolean }[],
   activePath: string | null,
   selectionsByPath: Readonly<Record<string, EditorLayoutSelection[]>> = {},
+  optionsByPath: Readonly<Record<string, EditorLayoutEntry['options']>> = {},
 ): EditorLayout {
   const editors = tabs
     .filter((tab) => Boolean(tab.path))
@@ -274,6 +276,7 @@ export function buildEditorLayout(
       // inventing columns) keeps an extension's `viewColumn` check honest.
       viewColumn: 1,
       ...(tab.pinned && { pinned: true }),
+      ...(optionsByPath[tab.path] && { options: optionsByPath[tab.path] }),
       selections: selectionsByPath[tab.path] ?? [
         { anchorLine: 0, anchorCharacter: 0, activeLine: 0, activeCharacter: 0 },
       ],

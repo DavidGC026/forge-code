@@ -389,6 +389,7 @@ export function createExtensionRuntime(
       severity: 'info', message: '¿Abrir este enlace en el navegador?\n' + url,
       items: ['Cancelar', 'Abrir enlace'],
     }, owner)).selected === 'Abrir enlace',
+    () => fireExtensionActivation({ kind: 'workspaceSymbol' }),
   );
 
   const changedDuringStartup = new Set<string>();
@@ -819,7 +820,7 @@ export function createExtensionRuntime(
    *  rejects: the user opening a file is not asking for an activation, and a
    *  broken extension must not surface as a failed file open. */
   async function fireExtensionActivation(
-    trigger: { kind: 'startupFinished' } | { kind: 'language'; language: string },
+    trigger: { kind: 'startupFinished' } | { kind: 'workspaceSymbol' } | { kind: 'language'; language: string },
   ): Promise<void> {
     try {
       if (activationService.candidatesFor(trigger).length === 0) return;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import ProjectNavigator from './ProjectNavigator';
 import { File, Search } from 'lucide-react';
 import { useStore } from '../store';
 import type { TreeNode } from '../types';
@@ -51,6 +52,11 @@ function scoreEntry(entry: FileEntry, query: string): number {
 }
 
 export default function QuickOpen() {
+  const mode = useStore(s => s.quickOpenMode);
+  return mode === 'files' ? <Files /> : <ProjectNavigator key={mode} mode={mode} />;
+}
+
+function Files() {
   const fileTree = useStore((s) => s.fileTree);
   const workspacePath = useStore((s) => s.workspacePath);
   const setQuickOpenOpen = useStore((s) => s.setQuickOpenOpen);
@@ -120,9 +126,9 @@ export default function QuickOpen() {
             ref={inputRef}
             type="text"
             className="w-full bg-forge-input text-forge-text text-[14px] pl-9 pr-3 py-1.5 rounded outline-none border border-forge-accent/50 focus:border-forge-accent"
-            placeholder="Go to file..."
+            placeholder="Go to file...  ·  # Símbolos del proyecto"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => e.target.value === '#' ? setQuickOpenOpen(true, 'workspaceSymbols') : setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
           />
         </div>

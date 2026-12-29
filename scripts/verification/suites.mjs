@@ -30,6 +30,7 @@ const portable = new Set((
 export const smoke = {
   activation: 'Activación y compatibilidad de módulos',
   quick: 'Controles de entrada persistentes',
+  symbols: 'Símbolos de proyecto y jerarquías',
   windows: 'Extensiones en dos ventanas',
   typescript: 'Lenguaje TypeScript',
   schemas: 'Validación JSON', 'project-tasks': 'Tareas de proyecto',

@@ -1,3 +1,4 @@
+import { validProjectSymbols } from './project-symbols';
 import { validLegend, validSemanticResult, type TokenLegend } from './semantic-tokens';
 import { ticket, validColor, validColors, validHint } from './document-features';
 import { validTarget, validSymbols } from './navigation';
@@ -56,7 +57,18 @@ export function validInput(kind: ProviderKind, input: ProviderInput) {
     !!p && [p.line, p.character].every(n => Number.isSafeInteger(n) && n >= 0 && n < 0x7fffffff);
   if (position && !validPosition(position)) return false;
   if (input.includeDeclaration !== undefined && typeof input.includeDeclaration !== 'boolean') return false;
-  if (input.resolve !== undefined && (!ticket(input.resolve) || (kind !== 'links' && kind !== 'inlays' && kind !== 'completion'))) return false;
+  if (input.resolve !== undefined && !ticket(input.resolve)) return false;
+  if (kind === 'workspaceSymbols') return !input.relation && (input.resolve !== undefined
+    ? input.search === undefined : typeof input.search === 'string' && input.search.length <= 512);
+  if (input.search !== undefined) return false;
+  if (kind === 'callHierarchy' || kind === 'typeHierarchy') {
+    if (input.resolve === undefined) return !!position && input.relation === undefined;
+    return !position && (kind === 'callHierarchy'
+      ? input.relation === 'incoming' || input.relation === 'outgoing'
+      : input.relation === 'supertypes' || input.relation === 'subtypes');
+  }
+  if (input.relation !== undefined || (input.resolve !== undefined &&
+      kind !== 'links' && kind !== 'inlays' && kind !== 'completion')) return false;
   if (input.previous !== undefined && (kind !== 'semantic' || typeof input.previous !== 'string' ||
       !/^\d{1,16}$/.test(input.previous))) return false;
   if (kind === 'semantic') return true;
@@ -114,6 +126,9 @@ export function validOutput(kind: ProviderKind, output: ProviderOutput | null, l
     case 'implementation':
     case 'references':
       return Array.isArray(output.value) && output.value.length <= 2000 && output.value.every(validTarget);
+    case 'workspaceSymbols':
+    case 'callHierarchy':
+    case 'typeHierarchy': return validProjectSymbols(output.kind, output.value);
     case 'symbols': return validSymbols(output.value);
     case 'highlights':
       return Array.isArray(output.value) && output.value.length <= 2000 &&
