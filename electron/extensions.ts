@@ -3,7 +3,9 @@ import { HostSession } from './extensions/application/host-session';
 import { effectiveActivationEvents } from './extensions/domain/activation-events';
 import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
 import { UI_TIMEOUT } from './extensions/domain/workbench-ui';
-import { app, dialog, net, BrowserWindow } from 'electron';
+import { app, dialog, net, BrowserWindow, safeStorage } from 'electron';
+import { ExtensionSecrets } from './extensions/application/extension-secrets';
+import { EncryptedSecretStore } from './extensions/infrastructure/encrypted-secret-store';
 import * as path from 'path';
 import * as fs from 'fs';
 import type { ExtensionRegistry } from './extensions/application/ports/extension-registry';
@@ -676,6 +678,11 @@ function activatableDescriptors(): ExtensionHostDescriptor[] {
   return activatableExtensions().map(toHostDescriptor);
 }
 
+const extensionSecrets = new ExtensionSecrets(
+  new EncryptedSecretStore(() => path.join(app.getPath('userData'), 'extension-secrets'), safeStorage),
+  () => getWorkspaceTrustStatus().state === 'trusted',
+);
+
 export const extensionUiBridge: WorkbenchUiBridge = new WorkbenchUiBridge(
   () => getWorkspaceTrustStatus().state === 'trusted',
   (owner, event) => extensionHost.request('window.uiEvent', event, { extensionId: owner }),
@@ -691,7 +698,9 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
   initialize: () => {
     hostSession.initializing();
     const extensions = activatableDescriptors();
-    extensionUiBridge.service.begin(extensions.map(d => d.id));
+    const owners = extensions.map(d => d.id);
+    extensionUiBridge.service.begin(owners);
+    extensionSecrets.begin(owners);
     return {
       apiVersion: FORGE_VSCODE_API_VERSION,
       extensions,
@@ -704,6 +713,9 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
   },
   onRequest: async (envelope) => {
     if (!hostSession.current) throw new RpcError('CANCELLED', 'La generación finalizó.');
+    if (envelope.method === 'storage.secrets') {
+      return extensionSecrets.handle(envelope.extensionId ?? '', envelope.payload);
+    }
     if (envelope.method === 'window.ui') {
       return extensionUiBridge.service.handle(envelope.extensionId ?? '', envelope.payload);
     }
@@ -1096,6 +1108,7 @@ function releaseHostResources() {
   changedDuringStartup.clear();
   workspaceFilesService.dispose();
   extensionUiBridge.service.reset();
+  extensionSecrets.begin([]);
   for (const id of pendingMessages.keys()) resolveExtensionMessage(id, null);
 }
 

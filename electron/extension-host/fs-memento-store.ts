@@ -8,6 +8,7 @@
  * place where that decision lives.
  */
 import fs from 'fs';
+import { randomUUID } from 'crypto';
 import path from 'path';
 import type { MementoState, MementoStore } from './extension-context';
 import type { ExtensionHostDescriptor } from '../extensions/domain/rpc-protocol';
@@ -52,9 +53,20 @@ export function createFsMementoStore(): MementoStore {
       // Write-then-rename: a crash mid-write must not leave a truncated file
       // that reads as "no state" on the next launch.
       const file = path.join(directory, STATE_FILE);
-      const temporary = `${file}.tmp`;
-      fs.writeFileSync(temporary, JSON.stringify(state), 'utf8');
-      fs.renameSync(temporary, file);
+      const temporary = file + '.' + randomUUID() + '.tmp';
+      const data = JSON.stringify(state);
+      const handle = fs.openSync(temporary, 'wx', 0o600);
+      try {
+        try {
+          fs.writeFileSync(handle, data, 'utf8');
+        } finally {
+          fs.closeSync(handle);
+        }
+        fs.renameSync(temporary, file);
+      } catch (error) {
+        try { fs.unlinkSync(temporary); } catch { /* already gone */ }
+        throw error;
+      }
     },
   };
 }

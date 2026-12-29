@@ -8,6 +8,7 @@
  * thing is testable with an in-memory double and the fs adapter stays a
  * single small module.
  */
+import { SecretStorage, type SecretRequest } from './vscode-api/secret-storage';
 import { Disposable, Uri } from './vscode-api/primitives';
 import type { DisposableLike } from './vscode-api/primitives';
 import { ExtensionMode } from './vscode-api/enums';
@@ -38,7 +39,7 @@ export interface Memento {
 }
 
 class StoredMemento implements Memento {
-  private readonly state: MementoState;
+  private state: MementoState;
 
   constructor(
     private readonly scope: 'global' | 'workspace',
@@ -70,16 +71,17 @@ class StoredMemento implements Memento {
   }
 
   get<T>(key: string, defaultValue?: T): T | undefined {
-    const value = this.state[key];
+    const value = Object.prototype.hasOwnProperty.call(this.state, key) ? this.state[key] : undefined;
     return value === undefined ? defaultValue : (value as T);
   }
 
   async update(key: string, value: unknown): Promise<void> {
     // `undefined` removes the key, which is how VS Code documents it.
-    if (value === undefined) delete this.state[key];
-    else this.state[key] = value;
+    const next = { ...this.state, [key]: value };
+    if (value === undefined) delete next[key];
     try {
-      this.store.write(this.scope, this.descriptor, this.state);
+      this.store.write(this.scope, this.descriptor, next);
+      this.state = next;
     } catch (err) {
       this.onErrorSafe(err);
       throw err;
@@ -97,6 +99,7 @@ export interface ExtensionContext {
   extensionPath: string;
   extensionUri: Uri;
   extensionMode: ExtensionModeValue;
+  secrets: SecretStorage;
   globalState: Memento;
   workspaceState: Memento;
   globalStorageUri: Uri;
@@ -119,6 +122,7 @@ const MODES: Record<ExtensionHostDescriptor['extensionMode'], ExtensionModeValue
 
 export interface ExtensionContextOptions {
   descriptor: ExtensionHostDescriptor;
+  requestSecret?: SecretRequest;
   store: MementoStore;
   /** Joins path segments; injected so the context has no direct `path` import
    *  and tests can assert POSIX behaviour on any platform. */
@@ -138,6 +142,7 @@ export function createExtensionContext(options: ExtensionContextOptions): Extens
     extensionPath: descriptor.dir,
     extensionUri,
     extensionMode: MODES[descriptor.extensionMode] ?? ExtensionMode.Production,
+    secrets: new SecretStorage(options.requestSecret),
     globalState: new StoredMemento('global', descriptor, store, onError),
     workspaceState: new StoredMemento('workspace', descriptor, store, onError),
     globalStorageUri: Uri.file(descriptor.globalStoragePath),
@@ -167,6 +172,7 @@ export function disposeSubscriptions(
   context: ExtensionContext,
   onError: (err: unknown) => void,
 ): void {
+  try { context.secrets.dispose(); } catch (err) { onError(err); }
   const items = context.subscriptions.splice(0, context.subscriptions.length);
   for (const item of items.reverse()) {
     try {

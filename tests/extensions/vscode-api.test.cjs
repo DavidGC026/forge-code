@@ -352,3 +352,21 @@ test('subscriptions are disposed in reverse order and failures do not stop teard
   assert.deepEqual(context.subscriptions, [], 'the array is drained, not reused');
 });
 
+
+test('mementos commit only after a successful write and cannot inherit object keys', async () => {
+  const context = createExtensionContext({
+    descriptor: descriptor(),
+    store: {
+      read: () => ({}),
+      write: (_scope, _descriptor, values) => {
+        if (values.bad) throw new Error('write failed');
+      },
+    },
+    joinPath: (...parts) => path.posix.join(...parts),
+  });
+  assert.equal(context.globalState.get('toString'), undefined);
+  await context.globalState.update('__proto__', 'independent');
+  assert.equal(context.globalState.get('__proto__'), 'independent');
+  await assert.rejects(context.globalState.update('bad', true), /write failed/);
+  assert.deepEqual(context.globalState.keys(), ['__proto__']);
+});

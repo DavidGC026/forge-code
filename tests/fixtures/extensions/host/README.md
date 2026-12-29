@@ -18,6 +18,7 @@ resultados que el modelo de fallos del diseño §6 distingue:
 | `documents` | `workspace.textDocuments` y los cuatro eventos de documento (4.1) |
 | `editors` | `window.activeTextEditor`, selección y sus eventos (4.2) |
 | `watching` | Watchers, cancelación y búsquedas (4.4) |
+| `secrets` | Persistencia y eventos de secretos con datos sintéticos (4.6) |
 | `workbench` | Selección, validación, salida, progreso y permisos de portapapeles (4.5) |
 | `editing` | `WorkspaceEdit` multiarchivo y ediciones solapadas rechazadas (4.3) |
 

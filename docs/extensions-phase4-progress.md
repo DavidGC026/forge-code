@@ -388,7 +388,47 @@ se comprobó que cambiar de carpeta, habilitar, deshabilitar, entrar y salir
 del modo seguro, revocar y conceder confianza y desinstalar afectan al host
 sin cerrar la aplicación.
 
-## Próximo incremento
+## Incremento 4.6 — secretos de extensión
 
-4.6 — persistir `context.secrets` con el almacenamiento seguro del sistema
-operativo y verificarlo tras reiniciar.
+`context.secrets` implementa `get`, `store`, `delete` y `onDidChange`. Main
+autoriza al propietario de la generación activa y exige una carpeta de
+confianza. El renderer no recibe estos mensajes RPC. Tanto el nombre como el
+valor se cifran con [safeStorage de Electron](https://www.electronjs.org/docs/latest/api/safe-storage).
+En Linux solo se admiten los proveedores de llavero conocidos. La ausencia
+de un proveedor seguro, un archivo ilegible o una carpeta con permisos
+abiertos impiden escribir.
+
+El directorio `userData/extension-secrets` usa permisos 0700 en sistemas
+POSIX. Cada extensión tiene un archivo cifrado 0600, separado del estado
+ordinario, con sustitución atómica y una comprobación interna del propietario.
+Se conservan hasta 1024 entradas, con 1024 caracteres por clave, 64 Ki
+caracteres por valor y un MiB por archivo. Eliminar la última clave retira
+el archivo. Como el estado global, los datos persisten entre versiones y
+reinstalaciones. La API comunica cambios locales confirmados.
+
+`globalState` y `workspaceState` siguen siendo JSON. Las escrituras usan un
+temporal exclusivo y se publican en memoria después de persistir. Nunca se
+deben usar para credenciales.
+
+### Verificación del 29 de diciembre de 2026
+
+- Linux, Electron 28, perfil temporal y bus de sesión y llavero GNOME
+  aislados. El VSIX de `tests/fixtures/extensions/host/secrets` creó una
+  entrada sintética. Al repetir la escritura se mantuvo un único evento.
+  La lectura funcionó después de reiniciar el host y después de relanzar
+  la aplicación empaquetada. El archivo tenía permisos 0600 y desapareció
+  al borrar la entrada.
+- El nombre y el valor de prueba se buscaron en el perfil y el registro
+  del proceso tanto en UTF-8 como en UTF-16LE. No se encontraron en claro.
+  Con `--password-store=basic` la operación falló sin crear el archivo.
+- La suite usa un doble de almacenamiento opaco para probar separación por
+  propietario, cancelación de acceso, archivos intercambiados y errores.
+  Falta comprobar los llaveros reales de macOS, Windows y KDE.
+
+El host Node conserva las facultades del usuario del sistema. El cifrado en
+reposo y la validación de este canal no aíslan código Node malicioso dentro
+de un proceso compartido. Instala únicamente extensiones de confianza.
+
+## Continuación
+
+El siguiente bloque incorpora diagnósticos y proveedores de lenguaje en Monaco.

@@ -707,3 +707,30 @@ test('the workbench fixture publishes output and asks two questions without hold
   await runtime.deactivate(id);
   assert.equal(ui.snapshot().channels.length, 0);
 });
+
+test('context.secrets uses the owner recorded by the runtime and never logs a supplied value', async t => {
+  const id = 'forge-tests.secrets';
+  const records = new Map();
+  const { runtime, logs } = createRuntime({
+    request: async (method, request, owner) => {
+      assert.equal(method, 'storage.secrets');
+      assert.equal(owner, id);
+      if (request.op === 'store') {
+        records.set(request.key, request.value);
+        return { changed: true };
+      }
+      if (request.op === 'delete') return { changed: records.delete(request.key) };
+      return { found: records.has(request.key), value: records.get(request.key) };
+    },
+  });
+  runtime.setExtensions([descriptorFor('secrets')]);
+  t.after(() => runtime.deactivateAll());
+  await runtime.activate(id);
+  const run = action => runtime.executeCommand('fixture.secret', [action, 'test-name', 'sample-only']);
+  assert.deepEqual(await run('store'), { matches: true, missing: false, changes: 1 });
+  await runtime.deactivate(id);
+  await runtime.activate(id);
+  assert.deepEqual(await run('read'), { matches: true, missing: false, changes: 0 });
+  assert.deepEqual(await run('delete'), { matches: false, missing: true, changes: 1 });
+  assert.doesNotMatch(JSON.stringify(logs), /test-name|sample-only/);
+});

@@ -247,6 +247,9 @@ export class ExtensionRuntime {
       const context = createExtensionContext({
         descriptor,
         store: this.options.mementoStore,
+        requestSecret: this.options.request && (operation => this.options.request!(
+          'storage.secrets', operation, descriptor.id,
+        )),
         joinPath: this.options.joinPath,
         onError: (err) => this.options.log(
           'warn',
