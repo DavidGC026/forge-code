@@ -93,23 +93,8 @@ function providerDisplayName(provider: ProviderId): string {
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
-export type ProviderId =
-  | 'openai'
-  | 'anthropic'
-  | 'google'
-  | 'deepseek'
-  | 'qwen'
-  | 'kimi';
-
-export interface ProviderInfo {
-  id: ProviderId;
-  /** Human-readable name (Spanish UI). */
-  name: string;
-  /** Endpoint hint shown in the API-key modal. */
-  hint?: string;
-  /** If true, model listing is unavailable and we return a hard-coded list. */
-  staticModels?: string[];
-}
+import type { ProviderInfo, ProviderId, ChatRole as ChatMessage } from './contracts/workbench';
+export type { ProviderInfo, ProviderId, ChatMessage };
 
 export const PROVIDERS: ProviderInfo[] = [
   {
@@ -158,11 +143,6 @@ export const PROVIDERS: ProviderInfo[] = [
     hint: 'api.moonshot.cn',
   },
 ];
-
-export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
 
 export interface StreamHandlers {
   /** Called with each delta of plain text content. */

@@ -212,14 +212,7 @@ export function reemplazarEnProyecto(
   search: string,
   replace: string,
   options: { previewOnly?: boolean } = {},
-): {
-  search: string;
-  replace: string;
-  changes: { path: string; count: number; previews: { line: number; before: string; after: string }[] }[];
-  filesChanged: number;
-  totalReplacements: number;
-  applied: boolean;
-} {
+): import('./contracts/workbench').ReplacePreviewResult {
   if (!search || search.length < 1) {
     throw new Error('El texto a buscar no puede estar vacío.');
   }

@@ -8,7 +8,7 @@ Este documento mantiene un registro de los esfuerzos de modularización y refact
 Se extrajo la lógica pesada de los paneles de la barra lateral hacia componentes independientes dentro de `src/components/Sidebar/`:
 - **`SearchPanel.tsx`**: Funcionalidad de búsqueda en todo el proyecto.
 - **`AgentsPanel.tsx`**: Integración con agentes IA.
-- **`RunDebugPanel.tsx`**: Comandos de terminal y scripts de `package.json`. No hay debugger.
+- **`RunDebugPanel.tsx`**: Terminal, tareas, pruebas y depuración mediante DAP.
 - **`SourceControlPanel.tsx`**: Funcionalidad completa de Git, visualización de cambios y modal de GitHub OAuth.
 - **`ExplorerPanel.tsx`**: Árbol de archivos, menús contextuales, arrastrar y soltar, sub-secciones Outline y Timeline.
 - **`gitHelpers.ts`** (en `src/utils/`): Se extrajeron funciones repetidas de Git (`gitStatusLabel`, `isStaged`, etc.) para uso compartido.
@@ -259,3 +259,12 @@ Se extrajo de `electron/main.ts` la gestión de terminales locales y SSH a
 confirma que ya recibe datos antes de que se vacíe la cola de arranque.
 La [prueba con dos ventanas](./extensions-phase7-progress.md) comprueba
 que una sesión conserva su destino al mover el foco.
+
+### Contratos de escritorio · 0.6
+
+`electron/contracts/` concentra los tipos del preload y el renderer. La API
+usa los DTO del dominio de extensiones y `src/types.ts` reexporta los tipos
+públicos para conservar las importaciones del editor. El preload se comprueba
+con `satisfies ElectronAPI`. Los eventos de LSP, IA y del puente de Claude
+tienen validadores para los datos que cruzan hacia el editor. Los colores
+de temas de Monaco y de las decoraciones se normalizan en `themePalette.ts`.

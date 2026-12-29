@@ -66,7 +66,9 @@ Zustand combina los módulos en `src/store/index.ts`. Los contratos viven en `sr
 
 ## Superficie IPC
 
-El contrato vive en `electron/preload.ts`. Namespaces:
+`electron/contracts/desktop-api.ts` define la API del renderer y
+`extension-api.ts` agrupa el contrato de extensiones. TypeScript comprueba
+que `electron/preload.ts` proporciona los métodos y eventos declarados.
 
 | Namespace | Para qué |
 | --- | --- |
@@ -81,10 +83,13 @@ El contrato vive en `electron/preload.ts`. Namespaces:
 | `agent` | tools de filesystem del agente (y del Search panel) |
 | `git` | status, stage, commit, push/pull, diff, ramas |
 | `forge` | historial de chat en `.forge/` |
-| `ext` | tienda, config, trust, host — lo más tipado |
+| `profiles` | crear y abrir perfiles aislados |
+| `ext` | catálogo, configuración, confianza, hosts, contribuciones y salud |
 
-`ext:*` tiene DTOs versionados. `lsp`, `ai` y `claudeIde` todavía
-cargan `any` en varios payloads.
+El preload valida la estructura de los diagnósticos de TypeScript, los eventos
+del chat y las peticiones del IDE antes de invocar al renderer. Las respuestas
+JSON-RPC genéricas entran como `unknown`. Los tipos compartidos de `workbench.ts`
+incluyen los mensajes de IA, Git, archivos y la selección del editor.
 
 ## Workbench
 

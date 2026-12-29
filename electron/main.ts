@@ -1,3 +1,4 @@
+import type { TreeNode } from './contracts/workbench';
 import { activeProfile, profileCatalog } from './app-identity';
 import { loadConfig, saveConfig } from './config';
 import { registerSshProfile } from './extensions/ipc/ssh-profile';
@@ -290,14 +291,6 @@ function resolveIconPath(): string | null {
     }
   }
   return null;
-}
-
-interface TreeNode {
-  id: string;
-  name: string;
-  path: string;
-  type: 'file' | 'directory';
-  children?: TreeNode[];
 }
 
 function shellQuote(value: string): string {

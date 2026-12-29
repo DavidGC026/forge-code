@@ -15,32 +15,8 @@ interface JsonRpcMessage {
   params?: any;
 }
 
-export interface ClaudeIdeSelection {
-  text: string;
-  filePath: string;
-  fileUrl: string;
-  selection: {
-    start: { line: number; character: number };
-    end: { line: number; character: number };
-    isEmpty: boolean;
-  };
-}
-
-export interface ClaudeIdeOpenEditor {
-  uri: string;
-  filePath: string;
-  isActive: boolean;
-  label: string;
-  languageId: string;
-  isDirty: boolean;
-  lineCount: number;
-}
-
-export interface ClaudeIdeEditorState {
-  workspacePath: string | null;
-  workspaceName: string | null;
-  openEditors: ClaudeIdeOpenEditor[];
-}
+import type { ClaudeIdeSelection, ClaudeIdeOpenEditor, ClaudeIdeEditorState } from './contracts/workbench';
+export type { ClaudeIdeSelection, ClaudeIdeOpenEditor, ClaudeIdeEditorState };
 
 type RendererCommand = (command: string, args: any) => Promise<any>;
 

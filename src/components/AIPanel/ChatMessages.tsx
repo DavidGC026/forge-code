@@ -96,10 +96,10 @@ function ToolCallView({ tool }: { tool: AIToolCall }) {
     icon = <Check size={13} className="text-forge-accent" />;
     bg = 'rgba(229, 46, 61, 0.06)';
     if (tool.name === 'escribir_archivo') {
-      const path = tool.paths?.[0] || tool.args.ruta;
+      const path = tool.paths?.[0] || (typeof tool.args.ruta === 'string' ? tool.args.ruta : '');
       statusText = `Archivo afectado: ${relativize(workspacePath, path)}`;
     } else if (tool.name === 'leer_archivo') {
-      const path = tool.paths?.[0] || tool.args.ruta;
+      const path = tool.paths?.[0] || (typeof tool.args.ruta === 'string' ? tool.args.ruta : '');
       statusText = `Leído: ${relativize(workspacePath, path)}`;
     } else if (tool.name === 'listar_carpeta') {
       statusText = `Carpeta listada: ${tool.args.ruta || '.'}`;

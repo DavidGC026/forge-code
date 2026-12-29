@@ -73,6 +73,24 @@ function normalizeColor(value: unknown): string | null {
   return null;
 }
 
+export function themeColors(theme?: ExtensionTheme) {
+  const colors: Record<string, string> = {};
+  const raw = theme?.data?.colors;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [key, value] of Object.entries(raw)) {
+      const color = normalizeColor(value);
+      if (color && /^[a-zA-Z][\w.-]{0,255}$/.test(key)) colors[key] = color;
+    }
+  }
+  return colors;
+}
+
+type TokenColor = { scope?: unknown; settings?: { foreground?: unknown; fontStyle?: unknown } };
+function tokenColors(theme?: ExtensionTheme): TokenColor[] {
+  const list = theme?.data?.tokenColors;
+  return Array.isArray(list) ? list.filter(entry => !!entry && typeof entry === 'object') : [];
+}
+
 export function themeBase(theme: ExtensionTheme): MonacoNS.editor.BuiltinTheme {
   const kind = kindForTheme(theme);
   if (kind === ColorThemeKind.HighContrastLight) return 'hc-light';
@@ -86,7 +104,7 @@ export function convertVsCodeTheme(
   const rules: MonacoNS.editor.ITokenThemeRule[] = [];
   const byToken = new Map<string, MonacoNS.editor.ITokenThemeRule>();
 
-  for (const entry of Array.isArray(theme.data?.tokenColors) ? theme.data.tokenColors : []) {
+  for (const entry of tokenColors(theme)) {
     if (!entry || !entry.settings) continue;
     const scopes = Array.isArray(entry.scope)
       ? entry.scope
@@ -110,11 +128,7 @@ export function convertVsCodeTheme(
   rules.push(...byToken.values());
   for (const item of semanticColors(theme)) rules.push(item.rule);
 
-  const colors: Record<string, string> = {};
-  for (const [key, value] of Object.entries(theme.data?.colors ?? {})) {
-    const color = normalizeColor(value);
-    if (color) colors[key] = color;
-  }
+  const colors = themeColors(theme);
 
   return {
     base: themeBase(theme),
@@ -163,7 +177,7 @@ export type SemanticPalette = { enabled: boolean; choices: Choice[] };
 
 function scopeRules(scopes: SemanticScope[], theme?: ExtensionTheme): Choice[] {
   const available = new Set<string>();
-  for (const item of Array.isArray(theme?.data?.tokenColors) ? theme.data.tokenColors : []) {
+  for (const item of tokenColors(theme)) {
     const fields = typeof item?.scope === 'string' ? item.scope.split(',') : item?.scope;
     if (Array.isArray(fields)) for (const field of fields) if (typeof field === 'string') available.add(field.trim());
   }

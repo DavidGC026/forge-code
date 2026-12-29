@@ -6,42 +6,8 @@
 
 import { spawn } from 'child_process';
 
-export interface GitChange {
-  /** Path relative to the repo root, forward slashes (as git reports it). */
-  relPath: string;
-  /** Staged (index) status letter: M/A/D/R/C/U/? or space. */
-  x: string;
-  /** Working-tree status letter. */
-  y: string;
-}
-
-export interface GitStatusPayload {
-  isRepo: boolean;
-  branch: string | null;
-  changes: GitChange[];
-  /** Commits ahead of the upstream (pending push). 0 when no upstream. */
-  ahead: number;
-  /** Commits behind the upstream (pending pull). 0 when no upstream. */
-  behind: number;
-  /** The current branch tracks a remote branch. */
-  hasUpstream: boolean;
-  /** The repo has at least one remote configured. */
-  hasRemote: boolean;
-}
-
-export interface GitLogEntry {
-  hash: string;
-  shortHash: string;
-  author: string;
-  date: string;
-  subject: string;
-}
-
-export interface GitBranchEntry {
-  name: string;
-  current: boolean;
-  remote: boolean;
-}
+import type { GitChange, GitStatusPayload, GitLogEntry, GitBranchEntry, GitFileVersions } from './contracts/workbench';
+export type { GitChange, GitStatusPayload, GitLogEntry, GitBranchEntry, GitFileVersions };
 
 function runGit(
   cwd: string,
@@ -411,13 +377,6 @@ export async function gitDiff(
     ? ['diff', '--cached', '--', relPath]
     : ['diff', '--', relPath];
   return gitOrThrow(workspacePath, args);
-}
-
-export interface GitFileVersions {
-  /** Content at HEAD (or empty for new files). */
-  original: string;
-  /** Working-tree or index content, depending on `staged`. */
-  modified: string;
 }
 
 async function gitShowRef(cwd: string, ref: string, relPath: string): Promise<string> {

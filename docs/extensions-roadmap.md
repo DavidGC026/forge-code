@@ -28,9 +28,8 @@ de compatibilidad (nivel + blockers) consumido por la UI, extrajo
 `extensionSlice` del store monolítico e inició la validación de manifest con
 errores discriminados en modo legacy. El incremento 0.5 aplicó el icon theme
 activo en el Explorer con persistencia completa y promovió `iconThemes` a
-contribución soportada. Lo que quedó de `any` en preload no es de `ext:*`
-(ese handshake está tipado); vive en `lsp` / `ai` / `claudeIde` y no
-bloquea este milestone.
+contribución soportada. El incremento 0.6 reunió los contratos de Electron
+y el renderer en `electron/contracts/` y retiró los `any` explícitos del preload.
 
 Trabajo:
 
@@ -42,7 +41,7 @@ Trabajo:
   (bloquean sólo documentos ilegibles; el resto sigue en modo legacy).
 - Crear `extensionSlice` y retirar estado de extensiones del store monolítico.
   Completado en el incremento 0.4.
-- Registrar issues actuales: `any` en preload sigue pendiente. Resueltos: icon
+- Resueltos los tipos del preload (incremento 0.6), icon
   theme aplicado en el Explorer con persistencia completa (incremento 0.5) y
   heurísticas de badges reemplazadas por el reporte tipado (incremento 0.4).
 

@@ -4,7 +4,7 @@ import type { DecorationSnapshot, DecorationsApi } from '../../electron/extensio
 import type { DocumentSyncService } from './documentSync';
 import { markStyles, type MarkPalette } from './markStyles';
 import { rangeOf } from './language/binding';
-import { themeBase } from './themePalette';
+import { themeBase, themeColors } from './themePalette';
 import type { InstalledExtension } from '../types';
 
 type Model = Monaco.editor.ITextModel;
@@ -35,7 +35,7 @@ export class EditorMarks {
   theme(extensions: InstalledExtension[], id: string) {
     const theme = extensions.filter(ext => ext.enabled).flatMap(ext => ext.themes).find(item => item.id === id);
     const base = theme ? themeBase(theme) : id;
-    this.palette = { light: base === 'vs' || base === 'hc-light', colors: theme?.data?.colors ?? {} };
+    this.palette = { light: base === 'vs' || base === 'hc-light', colors: themeColors(theme) };
     this.sync(true);
   }
 
