@@ -14,9 +14,10 @@ export class TestRuns {
   output = '';
   constructor(private tree: TestTree, private changed: () => void, private error: (text: string) => void) {}
 
+  get watching() { return this.invocation?.continuous ? this.invocation.profile : undefined; }
   get active() { return !!this.handler || this.runs.size > 0; }
   start(profile: RunProfile, request: TestRunRequest) {
-    if (this.active) return false;
+    if (this.active || (request.continuous && !profile.supportsContinuousRun)) return false;
     const source = new CancellationTokenSource();
     this.handler = source;
     this.invocation = request;
@@ -29,6 +30,9 @@ export class TestRuns {
       this.error('El perfil no pudo completar las pruebas.');
       this.cancel();
     }).finally(() => {
+      // A continuous handler can return as soon as it installs listeners.
+      // Its token and original request outlive each individual TestRun.
+      if (this.handler === source && request.continuous) return;
       if (this.handler === source) { this.handler = undefined; this.invocation = undefined; }
       source.dispose();
       this.changed();

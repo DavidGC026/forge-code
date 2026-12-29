@@ -11,10 +11,10 @@ export type TestNode = {
   tags: string[]; source: boolean; expandable: boolean; busy: boolean;
   state: TestState; messages: TestResultMessage[]; duration?: number;
 };
-export type TestProfile = { key: number; label: string; kind: number; preferred: boolean; tag?: string; configure: boolean };
+export type TestProfile = { key: number; label: string; kind: number; continuous: boolean; preferred: boolean; tag?: string; configure: boolean };
 export type Controller = {
   key: number; owner: string; label: string; resolved: boolean; refresh: boolean;
-  busy: boolean; running: boolean; output: string; error?: string;
+  busy: boolean; running: boolean; watching?: number; output: string; error?: string;
   profiles: TestProfile[]; items: TestNode[]; truncated: boolean;
 };
 export type TestUpdate = { handle: number; revision: number; data?: Omit<Controller, 'key' | 'owner'> };
@@ -23,7 +23,7 @@ export type TestAction =
   | { action: 'refresh' | 'cancel' | 'clear' }
   | { action: 'resolve' | 'open'; item: number }
   | { action: 'configure'; profile: number }
-  | { action: 'run'; item?: number; profile: number };
+  | { action: 'run'; item?: number; profile: number; continuous?: boolean };
 export type TestRequest = { controller: number } & TestAction;
 export type TestApi = {
   snapshot(): Promise<TestSnapshot>;
@@ -51,7 +51,7 @@ export function readTestView(input: TestUpdate['data']): TestUpdate['data'] {
     const label = testText(profile?.label);
     if (!label || !validKey(profile.key) || profileKeys.has(profile.key) || ![1, 2, 3].includes(profile.kind)) return;
     profileKeys.add(profile.key);
-    profiles.push({ key: profile.key, label, preferred: !!profile.preferred, kind: profile.kind,
+    profiles.push({ key: profile.key, label, continuous: profile.continuous === true, preferred: !!profile.preferred, kind: profile.kind,
       tag: testText(profile.tag), configure: !!profile.configure });
   }
   let size = 0;
@@ -81,6 +81,8 @@ export function readTestView(input: TestUpdate['data']): TestUpdate['data'] {
   }
   const label = testText(input.label);
   if (!label) return;
-  return { label, items, profiles, resolved: !!input.resolved, refresh: !!input.refresh, running: !!input.running,
+  const watching = input.running === true && profiles.some(p => p.key === input.watching && p.continuous)
+    ? input.watching : undefined;
+  return { label, items, profiles, watching, resolved: !!input.resolved, refresh: !!input.refresh, running: !!input.running,
     busy: !!input.busy, output: testOutput(input.output), error: testText(input.error, 1024), truncated: !!input.truncated };
 }

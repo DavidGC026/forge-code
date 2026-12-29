@@ -50,10 +50,11 @@ class Controller {
     this.options.notify({ handle: this.handle, revision: ++this.revision, data: {
       ...this.tree.snapshot(), label: testText(this.label) || this.id,
       busy: !!this.refreshing, running: this.runs.active, resolved: this.resolved || !this.resolve,
+      watching: [...this.profiles].find(([, profile]) => profile === this.runs.watching)?.[0],
       refresh: !!this.refresh || !!this.resolve, error: this.error, output: this.runs.output,
       profiles: [...this.profiles].map(([key, profile]) => ({
         key, label: testText(profile.label), kind: profile.kind, preferred: !!profile.isDefault,
-        configure: !!profile.configureHandler, tag: testText(profile.tag?.id, 128),
+        continuous: !!profile.supportsContinuousRun, configure: !!profile.configureHandler, tag: testText(profile.tag?.id, 128),
       })),
     } });
   }
@@ -80,8 +81,15 @@ class Controller {
         const key = this.next++;
         const profile = observed<RunProfile>({
           label, kind, tag, runHandler: fn, isDefault: preferred, supportsContinuousRun: continuous,
-          dispose: () => { this.profiles.delete(key); this.schedule(); },
-        }, () => this.schedule());
+          dispose: () => {
+            if (!this.profiles.delete(key)) return;
+            if (this.runs.watching === profile) this.runs.cancel();
+            this.schedule();
+          },
+        }, () => {
+          if (this.runs.watching === profile && !profile.supportsContinuousRun) this.runs.cancel();
+          this.schedule();
+        });
         this.profiles.set(key, profile);
         this.schedule();
         return profile;
@@ -138,7 +146,7 @@ class Controller {
     }
     if (query.action !== 'run' || (item && profile.tag && !item.tags.some(tag => tag.id === profile.tag!.id))) return false;
     this.error = undefined;
-    return this.runs.start(profile, new TestRunRequest(item ? [item] : undefined, undefined, profile, false));
+    return this.runs.start(profile, new TestRunRequest(item ? [item] : undefined, undefined, profile, query.continuous === true));
   }
   private stop() {
     this.refreshing?.cancel();

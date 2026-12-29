@@ -321,7 +321,7 @@ Trabajo:
 
 - Proveedores, tareas de proyecto, dependencias y patrones de problemas al finalizar.
 - Terminal API sobre el servicio PTY persistente.
-- Controladores de pruebas y panel de resultados disponibles. Falta cobertura visual.
+- Controladores de pruebas, ejecución continua y panel de resultados disponibles. Falta cobertura visual.
 - Proveedores, adaptadores y observadores de depuración en el host local.
 - Sesión DAP, tareas previas y posteriores, margen del editor, controles de depuración y consola disponibles.
 - Workspace Trust obligatorio en rutas de ejecución.

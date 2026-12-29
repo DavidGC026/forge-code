@@ -111,8 +111,8 @@ Se admiten `tests.createTestController`, `TestRunRequest`, `TestTag`,
 de `TestRun`. Se muestran hasta 1 500 nodos por controlador, ocho mensajes
 por prueba y 65 536 caracteres de salida por controlador. Los resultados
 pertenecen a la sesión. No se almacenan al cerrar. Los perfiles de depuración
-o cobertura pueden ejecutar el manejador de la extensión. Quedan pendientes
-la ejecución continua y la visualización de cobertura.
+o cobertura pueden ejecutar el manejador de la extensión. El incremento
+7.11 añade el seguimiento de cambios.
 
 El VSIX `testing` se probó en Linux junto con `tasks`. Descubrió dos casos
 al expandir, mostró un éxito y un fallo con comparación, abrió la tercera
@@ -270,6 +270,22 @@ que devuelve 7 y cancela una tarea de espera. En ambos casos el adaptador
 queda sin iniciar. En el tercer intento una tarea de extensión precede
 a la compilación predeterminada. El ensayo comprueba el marcador escrito
 por la compilación y el que añade la tarea final después de la sesión.
+
+## 7.11 — Ejecución continua de pruebas
+
+Los perfiles que declaran `supportsContinuousRun` muestran **Ejecutar de
+forma continua** en la cabecera y en los casos y grupos que admiten.
+La extensión recibe `TestRunRequest.continuous` y decide qué cambios
+observar. El token de cancelación permanece activo entre ejecuciones,
+incluso si el manejador solo registra un observador y retorna de inmediato.
+El panel identifica el seguimiento activo y conserva el perfil al cambiar
+de vista. **Detener pruebas**, retirar el perfil, quitarle la capacidad o
+cerrar el controlador cancelan el seguimiento y rechazan nuevas ejecuciones
+con la solicitud retirada.
+
+El ensayo de escritorio edita un documento con un caso seleccionado,
+comprueba la repetición de ese caso, detiene el perfil y deshace la edición
+sin que se cree otra ejecución.
 
 ## Verificación del ejecutable de Linux
 

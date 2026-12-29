@@ -37,7 +37,15 @@ exports.activate = context => {
     exec.appendOutput('Casos de ensayo revisados\r\n');
     exec.end();
   }
-  c.createRunProfile('Comprobar', v.TestRunProfileKind.Run, run, true);
+  c.createRunProfile('Comprobar', v.TestRunProfileKind.Run, (request, token) => {
+    run(request);
+    if (request.continuous) {
+      const observer = v.workspace.onDidChangeTextDocument(event => {
+        if (event.document.uri.toString() === file.toString()) run(request);
+      });
+      token.onCancellationRequested(() => { observer.dispose(); stats.stopped++; });
+    }
+  }, true, undefined, true);
   c.createRunProfile('Mantener en curso', v.TestRunProfileKind.Run, async (request, token) => {
     const exec = c.createTestRun(request);
     exec.started(second);

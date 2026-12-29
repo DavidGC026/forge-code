@@ -25,8 +25,10 @@ function command(query: TestRequest, entry: Entry): TestRequest | undefined {
   const profile = profiles.find(profile => profile.key === query.profile);
   if (!profile) return;
   if (action === 'configure' && profile.configure) return { controller, action, profile: profile.key };
-  if (action === 'run' && (!item || !profile.tag || item.tags.includes(profile.tag)))
-    return { controller, action, profile: profile.key, item: item?.key };
+  if (action === 'run' && (!item || !profile.tag || item.tags.includes(profile.tag))) {
+    if (query.continuous && (!profile.continuous || query.continuous !== true)) return;
+    return { controller, action, profile: profile.key, item: item?.key, continuous: query.continuous === true };
+  }
 }
 
 export class TestService {

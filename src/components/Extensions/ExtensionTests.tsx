@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2, ChevronDown, ChevronRight, Circle, CircleSlash, Eraser, FileCode2, FlaskConical,
-  Loader2, Play, RefreshCw, Settings2, SkipForward, Square, XCircle,
+  Loader2, Play, Radio, RefreshCw, Repeat2, Settings2, SkipForward, Square, XCircle,
 } from 'lucide-react';
 import type { Controller, TestAction, TestNode, TestState } from '../../../electron/extensions/domain/testing';
 import { useSnapshot } from '../../extensions/useSnapshot';
@@ -33,7 +33,7 @@ function TestSuite({ view }: { view: Controller }) {
   const [selected, select] = useState(0);
   const [open, expand] = useState<Record<number, boolean>>({});
   const [error, setError] = useState('');
-  const profile = view.profiles.find(item => item.key === selected) ?? view.profiles.find(item => item.preferred) ?? view.profiles[0];
+  const profile = view.profiles.find(item => item.key === (view.watching ?? selected)) ?? view.profiles.find(item => item.preferred) ?? view.profiles[0];
   const loading = view.busy || view.running;
   const api = window.electronAPI.ext.tests;
   const key = view.key;
@@ -55,6 +55,13 @@ function TestSuite({ view }: { view: Controller }) {
     } catch { setError('Se perdió la conexión con las pruebas.'); }
   }
 
+  const continuous = (item?: TestNode) => profile?.continuous && !loading &&
+    (!item || !profile.tag || item.tags.includes(profile.tag)) && (
+      <button title="Ejecutar de forma continua" aria-label={'Ejecutar de forma continua · ' + (item?.label ?? view.label)}
+        className={actionStyle} onClick={() => void request({ action: 'run', item: item?.key, profile: profile.key, continuous: true })}>
+        <Repeat2 size={13} />
+      </button>
+    );
   const groups = new Map<number, TestNode[]>();
   for (const item of view.items) {
     const parent = item.parent ?? 0;
@@ -82,6 +89,7 @@ function TestSuite({ view }: { view: Controller }) {
           onClick={() => item.source ? void request({ action: 'open', item: item.key }) : toggle()}
           className="min-w-0 flex-1 text-left truncate text-[12px] text-forge-text-strong enabled:hover:underline">{item.label}</button>
         {item.duration !== undefined && <span className="text-forge-text/65 text-[10px]">{Math.round(item.duration)} ms</span>}
+        {continuous(item)}
         {profile && (!profile.tag || item.tags.includes(profile.tag)) &&
           <button disabled={loading} title={'Probar ' + item.label} aria-label={'Probar ' + item.label}
             className={actionStyle} onClick={() => void request({ action: 'run', item: item.key, profile: profile.key })}>
@@ -104,6 +112,7 @@ function TestSuite({ view }: { view: Controller }) {
           onClick={() => void request({ action: 'refresh' })}><RefreshCw size={12} /></button>}
         {!!(finished || view.output) && <button title="Limpiar resultados" aria-label="Limpiar resultados" className={actionStyle}
           onClick={() => void request({ action: 'clear' })}><Eraser size={12} /></button>}
+        {continuous()}
         {profile && <button className={actionStyle + ' text-forge-accent'} title="Ejecutar pruebas"
           aria-label={'Ejecutar pruebas de ' + view.label} onClick={() => void request({ action: 'run', profile: profile.key })}>
           <Play size={13} />
@@ -118,6 +127,9 @@ function TestSuite({ view }: { view: Controller }) {
       {profile.configure && <button title="Configurar perfil" disabled={loading} className={actionStyle}
         onClick={() => void request({ action: 'configure', profile: profile.key })}><Settings2 size={13} /></button>}
     </div>}
+    {view.watching && <p role="status" className="flex items-center gap-1.5 text-[11px] py-1 text-forge-gold">
+      <Radio size={13} /> Ejecución continua activa
+    </p>}
     {!!finished && <p className="text-[11px] py-1 text-forge-text/80" aria-live="polite">
       {passed} de {finished} aprobadas{failed ? ' · ' + failed + ' con fallo' : ''}
     </p>}

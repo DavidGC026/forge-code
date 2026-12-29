@@ -188,3 +188,55 @@ test('snapshots bound output and sanitize item parents and duplicate profile ids
   assert.equal(readTestView({ ...view, items: [{ ...view.items[0], parent: view.items[0].key }] }), undefined);
   assert.equal(readTestView({ ...view, profiles: [...view.profiles, ...view.profiles] }), undefined);
 });
+
+test('continuous profiles keep the request alive across runs and stop on disposal', async t => {
+  const { c, view, wait, request } = setup(t);
+  let again, cancelled = 0;
+  const item = c.createTestItem('one', 'Caso');
+  c.items.add(item);
+  const profile = c.createRunProfile('Vigilar', 1, (query, token) => {
+    assert.equal(query.continuous, true);
+    assert.deepEqual(query.include, [item]);
+    token.onCancellationRequested(() => { cancelled++; });
+    again = success => {
+      const run = c.createTestRun(query);
+      if (success) run.passed(item);
+      else run.failed(item, new TestMessage('Error de ensayo'));
+      run.end();
+    };
+    again(true);
+  }, true, undefined, true);
+  const state = await wait();
+  const profileId = state.profiles[0].key;
+  assert.equal(state.profiles[0].continuous, true);
+  assert.ok(await request({ action: 'run', continuous: true, profile: profileId, item: state.items[0].key }));
+  assert.equal((await wait()).watching, profileId);
+  assert.equal(view().items[0].state, 'passed');
+  assert.equal(await request({ action: 'run', profile: profileId }), false);
+  assert.equal(await request({ action: 'clear' }), false);
+  again(false);
+  assert.equal((await wait()).items[0].state, 'failed');
+  profile.dispose();
+  assert.equal((await wait()).running, false);
+  assert.equal(view().watching, undefined);
+  assert.equal(cancelled, 1);
+  assert.throws(() => again(true), /cancelado/);
+});
+
+test('continuous requests must be opt-in and obey changes to the capability', async t => {
+  const { c, wait, request, host, packets } = setup(t);
+  let count = 0;
+  const profile = c.createRunProfile('Perfil', 1, () => { count++; });
+  const key = (await wait()).profiles[0].key;
+  const query = { action: 'run', profile: key, continuous: true };
+  assert.equal(await request(query), false);
+  assert.equal(await host.accept(owner, { ...query, controller: packets[0].handle }), false);
+  assert.equal(count, 0);
+  profile.supportsContinuousRun = true;
+  await wait();
+  assert.equal(await request(query), true);
+  assert.equal((await wait()).watching, key);
+  profile.supportsContinuousRun = false;
+  assert.equal((await wait()).running, false);
+  assert.equal(count, 1);
+});
