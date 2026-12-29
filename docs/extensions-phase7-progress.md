@@ -119,3 +119,25 @@ al expandir, mostró un éxito y un fallo con comparación, abrió la tercera
 línea del archivo, repitió el caso seleccionado y canceló un perfil lento.
 Tras revocar la confianza desapareció el controlador y la ejecución por
 comando directo fue rechazada.
+
+## 7.5 — Transporte y sesiones DAP
+
+El gestor de [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/overview)
+acepta adaptadores en memoria, procesos con entrada y salida estándar,
+servidores de bucle local y sockets locales. Cada petición tiene un
+identificador y un tiempo de espera. Las peticiones inversas reciben una
+respuesta negativa. La configuración puede terminar antes de que el
+adaptador confirme el lanzamiento.
+
+El VSIX de ensayo utiliza un programa simulado de tres líneas. Se probó
+el adaptador en memoria y como proceso Node con el mismo contrato.
+El cliente configura puntos por archivo y función, recibe una pausa,
+consulta hilos, pila, ámbitos y variables, evalúa una expresión, avanza,
+continúa, pausa, reinicia y cierra. Al finalizar una sesión iniciada con
+`attach`, Forge pide desconectarse sin terminar el programa adjunto.
+
+Las pruebas incluyen caracteres UTF-8 divididos entre lecturas, varias
+respuestas consecutivas, la retirada del último punto de un archivo y un
+evento de pausa anterior a la confirmación del paso. Una inspección
+en curso se descarta al desconectar. La respuesta a `terminate` puede
+llegar antes del evento final. Se repitió la batería DAP 20 veces.
