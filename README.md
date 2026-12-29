@@ -16,7 +16,9 @@ diagnósticos, formato, sugerencias, ayuda al pasar el cursor y firmas.
 Usa **F12** para ir a una definición, **Mayús+F12** para buscar referencias
 y **Ctrl+Mayús+O** para elegir un símbolo del archivo. **F2** permite
 renombrarlo y revisar la lista de archivos afectados si hay cambios fuera
-del documento activo.
+del documento activo. El selector de color, los enlaces y las pistas dentro
+del código también aceptan proveedores de extensiones. La **Edición vinculada**
+se activa en Preferencias.
 En Preferencias puedes elegir el **Formateador** y activar **Formato al escribir**.
 Se comprobaron [Prettier 10.4.0 y ESLint 2.4.4](./docs/extensions-public-corpus.md)
 en Linux con formato, diagnósticos y correcciones desde **Ctrl+.**

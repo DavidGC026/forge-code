@@ -102,6 +102,9 @@ export default function SettingsPanel() {
   const resetZoom = useStore((s) => s.resetZoom);
   const autoSave = useStore((s) => s.autoSave);
   const formatOnSave = useStore((s) => s.formatOnSave);
+  const inlayHints = useStore(s => s.inlayHints);
+  const linkedEditing = useStore(s => s.linkedEditing);
+  const setLanguageOption = useStore(s => s.setLanguageOption);
   const formatOnType = useStore((s) => s.formatOnType);
   const defaultFormatter = useStore(s => s.defaultFormatter);
   const setDefaultFormatter = useStore(s => s.setDefaultFormatter);
@@ -250,6 +253,12 @@ export default function SettingsPanel() {
             description="El lenguaje decide qué teclas aplican formato, como el punto y coma."
           >
             <Toggle checked={formatOnType} onChange={setFormatOnType} label="Formato al escribir" />
+          </SettingRow>
+          <SettingRow label="Pistas en el código" description="Muestra nombres de parámetros y tipos junto al texto.">
+            <Toggle checked={inlayHints} onChange={v => setLanguageOption('inlayHints', v)} label="Pistas en el código" />
+          </SettingRow>
+          <SettingRow label="Edición vinculada" description="Al editar una etiqueta, actualiza su pareja cuando el lenguaje lo permite.">
+            <Toggle checked={linkedEditing} onChange={v => setLanguageOption('linkedEditing', v)} label="Edición vinculada" />
           </SettingRow>
         </Section>
 

@@ -108,6 +108,9 @@ export interface EditorSettingsSlice {
   autoSave: boolean;
   formatOnSave: boolean;
   formatOnType: boolean;
+  inlayHints: boolean;
+  linkedEditing: boolean;
+  setLanguageOption: (option: 'inlayHints' | 'linkedEditing', enabled: boolean) => void;
   defaultFormatter: string;
   wordWrap: boolean;
   minimapEnabled: boolean;

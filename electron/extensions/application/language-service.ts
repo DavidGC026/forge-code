@@ -2,6 +2,7 @@ import type {
   ActionQuery, HostProviderQuery, ProviderChange, ProviderOutput, ProviderQuery, ProviderSnapshot, RegisteredProvider,
 } from '../domain/providers';
 import { providerDefinition, validInput, validOutput } from '../domain/provider-validation';
+import { safeWebLink, type Link } from '../domain/document-features';
 import { locationKinds, type LocationKind, type RevealQuery, type Target } from '../domain/navigation';
 import { RpcError } from '../domain/rpc-protocol';
 
@@ -9,6 +10,7 @@ interface Ports {
   version(uri: string): number | undefined;
   request(owner: string, query: HostProviderQuery): Promise<ProviderOutput | null>;
   cancel(owner: string, requestId: number): void;
+  confirmWebLink?(owner: string, target: string): Promise<boolean>;
   authorise?(owner: string, target: string): Promise<string>;
   invoke?(owner: string, id: number, handle: number): Promise<unknown>;
   changed(): void;
@@ -23,6 +25,7 @@ export class LanguageService {
   private registrations = new Map<number, RegisteredProvider>();
   private pending = new Map<string, Active>();
   private targets = new Map<string, Active & { version: number; target: string }>();
+  private details = new Map<number, Active & { version: number }>();
   private actions = new Map<number, Active & { version: number }>();
 
   constructor(private readonly ports: Ports) {}
@@ -72,6 +75,7 @@ export class LanguageService {
 
   private cancelWhere(test: (entry: Active) => boolean) {
     for (const [key, entry] of this.pending) if (test(entry)) this.abort(key);
+    for (const [key, entry] of this.details) if (test(entry)) this.details.delete(key);
     for (const [key, entry] of this.actions) if (test(entry)) this.actions.delete(key);
     for (const [key, entry] of this.targets) if (test(entry)) this.targets.delete(key);
   }
@@ -86,27 +90,30 @@ export class LanguageService {
   close(sender: number) { this.cancelWhere(entry => entry.sender === sender); }
   invalidate(uri: string) { this.cancelWhere(entry => entry.uri === uri); }
 
-  private async filterLocations(items: Target[], entry: Active, version: number, current: () => boolean) {
+  private async filterLocations(items: Link[], entry: Active, version: number, current: () => boolean) {
     const allowed = new Set<string>();
-    const paths = [...new Set(items.map(item => item.uri))].slice(0, 128);
+    const paths = [...new Set(items.map(item => item.uri).filter(Boolean))].slice(0, 128);
     const { sender, provider, uri } = entry;
     // Bound concurrent stat calls for remote folders and recheck the
     // revision after every batch of potentially asynchronous policy checks.
     for (let offset = 0; offset < paths.length && current(); offset += 8) {
       await Promise.all(paths.slice(offset, offset + 8).map(async target => {
-        if (target === uri) { allowed.add(target); return; }
-        if (!this.ports.authorise || !/^(?:\/|[a-zA-Z]:[\\/]|ssh:\/\/[^/]+\/)/.test(target)) return;
+        if (target === uri && provider.kind !== 'links') { allowed.add(target); return; }
+        const web = provider.kind === 'links' && safeWebLink(target);
+        if (!this.ports.authorise || (!web && !/^(?:\/|[a-zA-Z]:[\\/]|ssh:\/\/[^/]+\/)/.test(target))) return;
         try {
-          const real = await this.ports.authorise(provider.owner, target);
+          const real = web ? target : await this.ports.authorise(provider.owner, target);
           if (!current() || !real) return;
           allowed.add(target);
-          if (this.targets.size >= 4096) this.targets.delete(this.targets.keys().next().value!);
           const key = JSON.stringify([sender, provider.key, uri, target]);
+          if (this.targets.get(key)?.version === version) return;
+          if (this.targets.size >= 4096) this.targets.delete(this.targets.keys().next().value!);
           this.targets.set(key, { ...entry, version, target });
         } catch { /* out of scope */ }
       }));
     }
-    return items.filter(item => allowed.has(item.uri));
+    return items.filter(item => allowed.has(item.uri) ||
+      (provider.kind === 'links' && item.handle !== undefined && !item.uri));
   }
 
   async reveal(sender: number, query: RevealQuery): Promise<string | null> {
@@ -116,7 +123,9 @@ export class LanguageService {
     const entry = this.targets.get(key);
     if (!entry || entry.version !== query.version || this.ports.version(entry.uri) !== entry.version) return null;
     try {
-      const real = await this.ports.authorise(entry.provider.owner, entry.target);
+      const web = entry.provider.kind === 'links' && safeWebLink(entry.target);
+      if (web && !await this.ports.confirmWebLink?.(entry.provider.owner, entry.target)) return null;
+      const real = web ? entry.target : await this.ports.authorise(entry.provider.owner, entry.target);
       if (this.targets.get(key) !== entry || this.ports.version(entry.uri) !== entry.version) return null;
       return real;
     } catch { return null; }
@@ -138,6 +147,11 @@ export class LanguageService {
         !Number.isSafeInteger(query.version) || typeof query.uri !== 'string' ||
         !validInput(provider.kind, query.input)) return null;
     const { uri, version, input } = query;
+    if (input.resolve !== undefined) {
+      const source = this.details.get(input.resolve);
+      if (!source || source.provider !== provider || source.sender !== sender ||
+          source.uri !== uri || source.version !== version) return null;
+    }
     const key = sender + '/' + query.requestId;
     if (this.pending.has(key) || this.ports.version(uri) !== version) return null;
     const requestId = this.ticket++;
@@ -147,10 +161,19 @@ export class LanguageService {
       const output = await this.ports.request(provider.owner, { id: provider.id, requestId, uri, version, input });
       if (this.pending.get(key) !== entry || this.ports.version(uri) !== version ||
           !validOutput(provider.kind, output) || JSON.stringify(output).length > 4 * 1024 * 1024) return null;
-      if (output && locationKinds.includes(output.kind as LocationKind)) {
+      if (output?.kind === 'links' || output?.kind === 'inlays') {
+        for (const item of output.value) {
+          if (item.handle === undefined) continue;
+          if (this.details.size >= 8192) this.details.delete(this.details.keys().next().value!);
+          this.details.set(item.handle, { ...entry, version });
+        }
+      }
+      if (output && (output.kind === 'links' || locationKinds.includes(output.kind as LocationKind))) {
         const current = () => this.pending.get(key) === entry && this.ports.version(uri) === version;
         const filtered = await this.filterLocations(output.value as Target[], entry, version, current);
-        return current() ? { kind: output.kind as LocationKind, value: filtered } : null;
+        if (!current()) return null;
+        return output.kind === 'links' ? { kind: output.kind, value: filtered }
+          : { kind: output.kind as LocationKind, value: filtered };
       }
       if (output?.kind === 'rename' && output.value.phase !== 'reject' &&
           (input.newName === undefined) !== (output.value.phase === 'location')) return null;

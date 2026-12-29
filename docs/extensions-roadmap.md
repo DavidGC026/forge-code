@@ -256,6 +256,7 @@ ofrecer completado, ayuda al pasar el cursor, firmas y acciones rápidas.
 La navegación entre archivos incluye definiciones y referencias. El explorador
 combina símbolos de las extensiones con los del servidor integrado. F2
 permite renombrar símbolos con revisión de cambios entre archivos.
+Hay proveedores de enlaces, colores, pistas y edición vinculada.
 Se verificaron [Prettier y ESLint](./extensions-public-corpus.md) en Linux. El [progreso del Milestone 5](./extensions-phase5-progress.md)
 detalla la integración con el LSP y las pruebas de cada proveedor.
 

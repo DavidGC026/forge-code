@@ -27,7 +27,7 @@ export class ProviderBinding {
   readonly selector: Monaco.languages.LanguageSelector;
   private pending = new Map<number, () => void>();
   private active = true;
-  private references = new Map<string, { query: RevealQuery; ranges: Span[] }>();
+  private references = new Map<string, { query: RevealQuery; ranges: Span[]; localVersion: number }>();
   private commands = new Map<number, () => Promise<boolean>>();
   constructor(
     readonly monaco: MonacoApi,
@@ -68,16 +68,16 @@ export class ProviderBinding {
       const result = await this.api.provide({ key: this.entry.key, uri, version, requestId, input });
       if (!this.pending.has(requestId) || model.isDisposed() || model.getVersionId() !== localVersion ||
           token.isCancellationRequested || result?.kind !== kind) return null;
-      if (result.kind === 'references' || result.kind === 'definition' || result.kind === 'declaration' ||
+      if (result.kind === 'links' || result.kind === 'references' || result.kind === 'definition' || result.kind === 'declaration' ||
           result.kind === 'implementation' || result.kind === 'typeDefinition') {
         const current = new Set<string>();
         for (const { uri: target, range, selection } of result.value) {
-          if (target === uri) continue;
+          if (!target || (target === uri && result.kind !== 'links')) continue;
           const key = resource + '\n' + this.resource(target).toString();
           if (!current.has(key)) {
             current.add(key);
             if (this.references.size >= 2048) this.references.delete(this.references.keys().next().value!);
-            this.references.set(key, { query: { key: this.entry.key, uri, version, target }, ranges: [] });
+            this.references.set(key, { query: { key: this.entry.key, uri, version, target }, ranges: [], localVersion });
           }
           this.references.get(key)?.ranges.push(selection ?? range);
         }
@@ -109,9 +109,11 @@ export class ProviderBinding {
   async resolve(source: Monaco.Uri, target: Monaco.Uri) {
     const record = this.references.get(source.toString() + '\n' + target.toString());
     if (!this.active || !record) return null;
+    const current = () => this.active && this.monaco.editor.getModel(source)?.getVersionId() === record.localVersion;
+    if (!current()) return null;
     try {
       const path = await this.api.reveal(record.query);
-      return this.active && path ? { path, ranges: record.ranges } : null;
+      return current() && path ? { path, ranges: record.ranges } : null;
     } catch { return null; }
   }
 

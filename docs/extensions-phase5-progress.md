@@ -165,3 +165,40 @@ una vez. Al cambiar la tercera línea de `origen.txt` a `proyecto` también se
 propone editar `definición final.txt`. Se probaron cancelación, modificación
 externa durante la revisión y confirmación tras más de cinco segundos.
 La operación aceptada notificó tres cambios en dos archivos.
+
+## 5.5 — Enlaces, colores, pistas y edición vinculada
+
+- **Enlaces**. `registerDocumentLinkProvider` admite el destino directo y la
+  resolución al hacer clic. Forge comprueba de nuevo el acceso a archivos
+  locales o SSH, interpreta anclas como `#L2:3` y pide confirmación para HTTPS.
+  Las direcciones con credenciales y los esquemas de comandos se descartan.
+  Si se pulsa una marca que Monaco todavía está actualizando, Forge vuelve a
+  consultar el proveedor y comprueba que sigan coincidiendo el texto y el rango.
+- **Colores**. `registerColorProvider` recibe RGBA entre cero y uno. El
+  selector de Monaco aplica la representación de color que devuelve la
+  extensión, incluidos los cambios adicionales de texto.
+- **Pistas**. `registerInlayHintsProvider` admite etiquetas simples o por
+  partes, márgenes, ayudas en Markdown limitado y cambios al hacer doble clic.
+  Forge resuelve los detalles bajo demanda. Los cambios del proveedor invalidan
+  la caché. Se excluyen comandos y destinos interactivos en las partes.
+  **Pistas en el código** permite ocultarlas en Preferencias.
+- **Edición vinculada**. Está desactivada de inicio. Cuando se activa, Forge
+  usa `registerLinkedEditingRangeProvider` para editar juntas las regiones
+  idénticas y sin solapamiento. Se conserva el patrón de palabras del lenguaje.
+
+Prueba reproducible con el VSIX `language`, la definición de la sección 5.3
+y este archivo `detalles.txt` en la misma carpeta.
+
+```text
+guía web comando
+color carmín
+total(3)
+<nodo>dato</nodo>
+```
+
+En Linux se comprobaron la apertura local en la línea 2, columna 3, la
+cancelación de la pregunta para HTTPS y la ausencia de enlace en «comando».
+La muestra de color pasó de `#e05a68` al nuevo valor elegido. La pista
+«cantidad» se insertó con doble clic y se verificó su actualización por evento.
+La opción de edición vinculada persistió tras reiniciar y editó ambas etiquetas.
+Los tres tipos de edición se revirtieron con **Ctrl+Z**.

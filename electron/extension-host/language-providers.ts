@@ -1,3 +1,4 @@
+import { DocumentFeatures } from './document-features';
 import { renameRequest } from './rename-provider';
 import { HostActions, type ActionPorts } from './host-actions';
 import { asExtension } from './owner';
@@ -29,6 +30,8 @@ type SignatureTriggers = { triggerCharacters?: string[]; retriggerCharacters?: s
 type Register = (selector: Selector, provider: Provider, ...triggers: string[]) => Disposable;
 
 const methods: Record<ProviderKind, string> = {
+  colors: 'provideDocumentColors', links: 'provideDocumentLinks', inlays: 'provideInlayHints',
+  linked: 'provideLinkedEditingRanges',
   format: 'provideDocumentFormattingEdits', rangeFormat: 'provideDocumentRangeFormattingEdits',
   typeFormat: 'provideOnTypeFormattingEdits', hover: 'provideHover',
   completion: 'provideCompletionItems', signature: 'provideSignatureHelp',
@@ -38,7 +41,8 @@ const methods: Record<ProviderKind, string> = {
   highlights: 'provideDocumentHighlights', folding: 'provideFoldingRanges', selections: 'provideSelectionRanges',
 };
 
-function argumentsFor(kind: ProviderKind, doc: TextDocument, input: ProviderInput, token: CancellationToken) {
+type BasicKind = Exclude<ProviderKind, 'links' | 'colors' | 'inlays' | 'linked' | 'rename'>;
+function argumentsFor(kind: BasicKind, doc: TextDocument, input: ProviderInput, token: CancellationToken) {
   const position = input.position && new Position(input.position.line, input.position.character);
   const range = input.range;
   const options = input.options ?? { insertSpaces: true, tabSize: 4 };
@@ -53,7 +57,6 @@ function argumentsFor(kind: ProviderKind, doc: TextDocument, input: ProviderInpu
     case 'references': return [doc, position, { includeDeclaration: !!input.includeDeclaration }, token];
     case 'folding': return [doc, {}, token];
     case 'selections': return [doc, input.positions?.map(p => new Position(p.line, p.character)), token];
-    case 'rename': throw new Error('Renombrar requiere validar la ubicación.');
     case 'actions': throw new Error('Las acciones requieren diagnósticos.');
     case 'format': return [doc, options, token];
     case 'rangeFormat': return [doc, range && new Range(range.startLine, range.startCharacter,
@@ -74,11 +77,13 @@ export class LanguageProviders {
   private registrations = new Map<number, Registration>();
   private pending = new Map<number, Call>();
 
+  private readonly features = new DocumentFeatures();
   readonly actions: HostActions;
 
   constructor(private readonly options: Options) {
     this.actions = new HostActions(options.documents, options);
     const changed = (doc: TextDocument) => {
+      this.features.release(entry => entry.document === doc);
       this.actions.release(call => call.document === doc);
       for (const entry of this.pending.values()) if (entry.uri === doc.fileName) entry.source.cancel();
     };
@@ -95,6 +100,10 @@ export class LanguageProviders {
       registerDocumentFormattingEditProvider: register('format'),
       registerDocumentRangeFormattingEditProvider: register('rangeFormat'),
       registerOnTypeFormattingEditProvider: register('typeFormat'),
+      registerDocumentLinkProvider: register('links'),
+      registerColorProvider: register('colors'),
+      registerInlayHintsProvider: register('inlays'),
+      registerLinkedEditingRangeProvider: register('linked'),
       registerRenameProvider: register('rename'),
       registerDefinitionProvider: register('definition'),
       registerDeclarationProvider: register('declaration'),
@@ -132,15 +141,19 @@ export class LanguageProviders {
       if (!this.registrations.delete(id)) return;
       changes?.dispose();
       this.actions.release(call => call.id === id);
+      this.features.release(entry => entry.id === id);
       for (const call of this.pending.values()) if (call.id === id) call.source.cancel();
       void this.options.send(owner, { op: 'dispose', id }).catch(() => undefined);
     });
     const refresh = kind === 'lenses' ? provider.onDidChangeCodeLenses
+      : kind === 'inlays' ? provider.onDidChangeInlayHints
       : kind === 'folding' ? provider.onDidChangeFoldingRanges : undefined;
     if (typeof refresh === 'function') {
       changes = refresh(() => {
         if (!this.registrations.has(id)) return;
         this.actions.release(call => call.id === id);
+        this.features.release(entry => entry.id === id);
+        for (const call of this.pending.values()) if (call.id === id) call.source.cancel();
         void this.options.send(owner, { op: 'refresh', id }).catch(() => undefined);
       });
     }
@@ -166,6 +179,11 @@ export class LanguageProviders {
     try {
       const method = entry.provider[methods[entry.kind]] as (...args: unknown[]) => unknown;
       const { kind } = entry;
+      if (kind === 'colors' || kind === 'links' || kind === 'inlays' || kind === 'linked') {
+        return await Promise.race([cancelled, asExtension(owner, () => this.features.provide(
+          kind, entry.provider, query, document, source.token,
+        ))]);
+      }
       const versions = new Map<string, number | null>();
       if (kind === 'actions' || (kind === 'rename' && input.newName !== undefined)) {
         for (const doc of this.options.documents.textDocuments) {

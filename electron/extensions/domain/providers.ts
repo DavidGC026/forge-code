@@ -1,8 +1,10 @@
+import type { DocumentOutputs, RGBA } from './document-features';
 import { locationKinds, type NavigationOutputs, type RevealQuery } from './navigation';
 import type { Span } from './diagnostics';
 import type { TextEditPayload } from './text-edits';
 
 export const providerKinds = [
+  'links', 'colors', 'inlays', 'linked',
   ...locationKinds, 'highlights', 'symbols', 'folding', 'selections', 'rename',
   'format', 'rangeFormat', 'typeFormat', 'hover', 'completion', 'signature', 'actions', 'lenses',
 ] as const;
@@ -30,6 +32,8 @@ export interface ProviderSnapshot {
 }
 export type ProviderInput = {
   newName?: string;
+  color?: RGBA;
+  resolve?: number;
   includeDeclaration?: boolean;
   positions?: { line: number; character: number }[];
   position?: { line: number; character: number };
@@ -61,7 +65,7 @@ export type RenameResult =
   | { phase: 'location'; range: Span; placeholder: string }
   | { phase: 'edit'; handle: number; files: number; edits: number }
   | { phase: 'reject'; message: string };
-export type ProviderOutputs = NavigationOutputs & {
+export type ProviderOutputs = NavigationOutputs & DocumentOutputs & {
   rename: RenameResult;
   actions: (ActionHandle & { kind?: string; preferred?: boolean; disabled?: string })[];
   lenses: (ActionHandle & { range: Span })[];

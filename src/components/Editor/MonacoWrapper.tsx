@@ -24,6 +24,8 @@ export default function MonacoWrapper() {
   const setCursorPosition = useStore((s) => s.setCursorPosition);
   const editorFontSize = useStore((s) => s.editorFontSize);
   const activeTheme = useStore((s) => s.activeTheme);
+  const linkedEditing = useStore(s => s.linkedEditing);
+  const inlayHints = useStore(s => s.inlayHints);
   const formatOnType = useStore(s => s.formatOnType);
   const wordWrap = useStore((s) => s.wordWrap);
   const minimapEnabled = useStore((s) => s.minimapEnabled);
@@ -223,11 +225,13 @@ export default function MonacoWrapper() {
   useEffect(() => {
     editorRef.current?.updateOptions({
       formatOnType,
+      linkedEditing,
+      inlayHints: { enabled: inlayHints ? 'on' : 'off' },
       wordWrap: wordWrap ? 'on' : 'off',
       minimap: { enabled: minimapEnabled },
       tabSize,
     });
-  }, [formatOnType, wordWrap, minimapEnabled, tabSize]);
+  }, [formatOnType, linkedEditing, inlayHints, wordWrap, minimapEnabled, tabSize]);
 
   useEffect(() => {
     // Changing the key remounts Monaco asynchronously. A stale editor ref
@@ -337,6 +341,8 @@ export default function MonacoWrapper() {
           cursorSmoothCaretAnimation: 'on',
           renderLineHighlight: 'all',
           formatOnType,
+          linkedEditing,
+          inlayHints: { enabled: inlayHints ? 'on' : 'off' },
           wordWrap: wordWrap ? 'on' : 'off',
           lineNumbers: 'on',
           glyphMargin: false,

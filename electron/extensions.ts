@@ -848,6 +848,10 @@ function hostConfigurationSnapshot() {
 export const languageBridge: LanguageBridge = new LanguageBridge(
   extensionHost, uri => documentMirror.get(uri)?.version,
   (owner, uri) => extensionFileSystem.authorise(owner, uri, 'read'),
+  async (owner, url) => (await showExtensionMessage({
+    severity: 'info', message: '¿Abrir este enlace en el navegador?\n' + url,
+    items: ['Cancelar', 'Abrir enlace'],
+  }, owner)).selected === 'Abrir enlace',
 );
 
 const changedDuringStartup = new Set<string>();

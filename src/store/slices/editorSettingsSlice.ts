@@ -9,6 +9,8 @@ interface PersistedEditorSettings {
   autoSave: boolean;
   formatOnSave: boolean;
   formatOnType: boolean;
+  inlayHints: boolean;
+  linkedEditing: boolean;
   defaultFormatter: string;
   wordWrap: boolean;
   minimapEnabled: boolean;
@@ -21,6 +23,8 @@ const DEFAULT_EDITOR_SETTINGS: PersistedEditorSettings = {
   autoSave: false,
   formatOnSave: false,
   formatOnType: false,
+  inlayHints: true,
+  linkedEditing: false,
   defaultFormatter: 'auto',
   wordWrap: false,
   minimapEnabled: true,
@@ -39,14 +43,13 @@ function clampEditorFontSize(size: number): number {
   return Math.max(MIN_EDITOR_FONT_SIZE, Math.min(MAX_EDITOR_FONT_SIZE, Math.round(size)));
 }
 
-function snapshotEditorSettings(state: Pick<
-  EditorState,
-  'autoSave' | 'formatOnSave' | 'formatOnType' | 'defaultFormatter' | 'wordWrap' | 'minimapEnabled' | 'tabSize' | 'gitDiffMode' | 'editorFontSize'
->): PersistedEditorSettings {
+function snapshotEditorSettings(state: Pick<EditorState, keyof PersistedEditorSettings>): PersistedEditorSettings {
   return {
     autoSave: state.autoSave,
     formatOnSave: state.formatOnSave,
     formatOnType: state.formatOnType,
+    inlayHints: state.inlayHints,
+    linkedEditing: state.linkedEditing,
     defaultFormatter: state.defaultFormatter,
     wordWrap: state.wordWrap,
     minimapEnabled: state.minimapEnabled,
@@ -65,6 +68,8 @@ function loadEditorSettings(): PersistedEditorSettings {
       autoSave: Boolean(parsed?.autoSave),
       formatOnSave: Boolean(parsed?.formatOnSave),
       formatOnType: Boolean(parsed?.formatOnType),
+      inlayHints: parsed?.inlayHints !== false,
+      linkedEditing: parsed?.linkedEditing === true,
       defaultFormatter: typeof parsed?.defaultFormatter === 'string' && parsed.defaultFormatter.length <= 256
         ? parsed.defaultFormatter || 'auto' : 'auto',
       wordWrap: Boolean(parsed?.wordWrap),
@@ -101,6 +106,12 @@ export const createEditorSettingsSlice: Slice<EditorSettingsSlice> = (set, get) 
   autoSave: initialEditorSettings.autoSave,
   formatOnSave: initialEditorSettings.formatOnSave,
   formatOnType: initialEditorSettings.formatOnType,
+  inlayHints: initialEditorSettings.inlayHints,
+  linkedEditing: initialEditorSettings.linkedEditing,
+  setLanguageOption: (option, enabled) => set(state => {
+    persistEditorSettings({ ...snapshotEditorSettings(state), [option]: enabled });
+    return { [option]: enabled };
+  }),
   defaultFormatter: initialEditorSettings.defaultFormatter,
   wordWrap: initialEditorSettings.wordWrap,
   minimapEnabled: initialEditorSettings.minimapEnabled,

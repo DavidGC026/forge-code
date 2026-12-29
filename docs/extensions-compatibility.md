@@ -63,6 +63,8 @@ El motor declarativo cerró en el Milestone 2.
 | Acciones y CodeLens | `partial` | Acciones rápidas con resolución diferida, ediciones, comandos y validación por revisión. CodeLens admite resolución y actualización por evento |
 | Navegación | `partial` | Definiciones, declaraciones, implementaciones, tipos y referencias con autorización del destino. Símbolos de documento, resaltado, plegado y selección. Sin búsqueda global de símbolos |
 | Renombrar símbolo | `partial` | `prepareRename` y `provideRenameEdits` desde F2, paleta y menú. Revisión entre archivos y un paso de deshacer en el editor activo. Sin renombrado físico de archivos |
+| Enlaces del documento | `partial` | Enlaces directos o diferidos a archivos y SSH con comprobación de ruta. HTTPS con confirmación. Se excluyen los URI de comando |
+| Colores y pistas | `partial` | Muestras, presentaciones, pistas con partes y resolución al pasar el cursor. Edición vinculada opcional. Sin comandos en las pistas ni expresiones regulares propias del proveedor |
 | Servidores de lenguaje | `partial` | El cliente de ESLint ejecuta su propio servidor. [Resultados en Linux](./extensions-public-corpus.md). El LSP integrado funciona en paralelo |
 | DAP/tasks/testing | `unsupported` | Falta exponer estas API a las extensiones |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |

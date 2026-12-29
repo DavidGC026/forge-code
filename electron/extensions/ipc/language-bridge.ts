@@ -12,9 +12,10 @@ export class LanguageBridge {
   readonly service: LanguageService;
 
   constructor(host: ExtensionHost, version: (uri: string) => number | undefined,
-    authorise: (owner: string, target: string) => Promise<string>) {
+    authorise: (owner: string, target: string) => Promise<string>,
+    confirmWebLink: (owner: string, target: string) => Promise<boolean>) {
     this.service = new LanguageService({
-      version, authorise,
+      version, authorise, confirmWebLink,
       changed: () => this.feed.changed(),
       request: (owner, query) => host.request('languages.provide', query, {
         extensionId: owner, timeoutMs: 10_000,

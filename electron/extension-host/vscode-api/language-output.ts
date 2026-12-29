@@ -1,35 +1,9 @@
 import { span } from './spans';
 import { navigationOutput } from './navigation-output';
 import type { ProviderKind, ProviderOutput, Suggestion } from '../../extensions/domain/providers';
-import { serializeEdit, type TextEdit } from './workspace-edit';
-import { MarkdownString, type CompletionItem, type CompletionList, type Hover, type SignatureHelp } from './language-types';
-
-function text(value: unknown, length = 2048) {
-  return typeof value === 'string' ? value.slice(0, length) : undefined;
-}
-
-export function markdown(value: unknown): string | undefined {
-  const body = value as { value?: string; language?: string } | null;
-  if (typeof body?.language === 'string' && typeof body.value === 'string') {
-    return new MarkdownString().appendCodeblock(body.value.slice(0, 32_768), body.language.slice(0, 32)).value;
-  }
-  // Links never receive command privileges. Images would perform network
-  // requests merely by hovering; show the alt text instead.
-  return text(typeof value === 'string' ? value : body?.value, 32_768)?.replace(/!\[/g, '[');
-}
-
-function edits(value: unknown) {
-  if (!Array.isArray(value) || value.length > 10_000) return null;
-  const results = [];
-  let size = 0;
-  for (const edit of value as TextEdit[]) {
-    if (typeof edit?.newText !== 'string' || !span(edit.range)) return null;
-    size += edit.newText.length;
-    if (size > 3 * 1024 * 1024) return null;
-    results.push(serializeEdit(edit));
-  }
-  return results;
-}
+import { edits, markdown, text } from './provider-text';
+export { markdown } from './provider-text';
+import { type CompletionItem, type CompletionList, type Hover, type SignatureHelp } from './language-types';
 
 function suggestion(item: CompletionItem): Suggestion | null {
   const label = text(typeof item?.label === 'string' ? item.label : item?.label?.label);
@@ -54,9 +28,13 @@ export function serializeProviderOutput(kind: ProviderKind, data: unknown, uri?:
   if (data == null) return null;
   switch (kind) {
     default: return navigationOutput(kind, data, uri);
+    case 'colors':
+    case 'links':
+    case 'linked':
+    case 'inlays':
     case 'rename':
     case 'actions':
-    case 'lenses': return null; // Stored in HostActions with command arguments kept in the host.
+    case 'lenses': return null; // These providers have dedicated handlers in the host.
     case 'format':
     case 'rangeFormat':
     case 'typeFormat': {

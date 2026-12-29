@@ -1,3 +1,4 @@
+import { ticket, validColor, validColors, validHint } from './document-features';
 import { validTarget, validSymbols } from './navigation';
 import { validSpan } from './diagnostics';
 import { isTextEditPayload } from './text-edits';
@@ -49,6 +50,10 @@ export function validInput(kind: ProviderKind, input: ProviderInput) {
     !!p && [p.line, p.character].every(n => Number.isSafeInteger(n) && n >= 0 && n < 0x7fffffff);
   if (position && !validPosition(position)) return false;
   if (input.includeDeclaration !== undefined && typeof input.includeDeclaration !== 'boolean') return false;
+  if (input.resolve !== undefined && (!ticket(input.resolve) || (kind !== 'links' && kind !== 'inlays'))) return false;
+  if (kind === 'links') return true;
+  if (kind === 'inlays') return !!range || !!input.resolve;
+  if (kind === 'colors') return input.color === undefined ? !range : !!range && validColor(input.color);
   if (kind === 'rename') return !!position && (input.newName === undefined ||
     (typeof input.newName === 'string' && !!input.newName.trim() && input.newName.length <= 4096 &&
       !/[\0\r\n]/.test(input.newName)));
@@ -71,6 +76,16 @@ export function validOutput(kind: ProviderKind, output: ProviderOutput | null) {
   if (!output || kind !== output.kind) return false;
   const validEdit = (item: unknown) => isTextEditPayload(item) && validSpan(item);
   switch (output.kind) {
+    case 'links':
+      return Array.isArray(output.value) && output.value.length <= 2000 && output.value.every(item => item &&
+        (item.tooltip === undefined || (typeof item.tooltip === 'string' && item.tooltip.length <= 1024)) &&
+        (item.handle === undefined ? validTarget(item) :
+          item.uri === '' && ticket(item.handle) && validSpan(item.range)));
+    case 'linked':
+      return Array.isArray(output.value) && output.value.length <= 256 && output.value.every(validSpan);
+    case 'inlays':
+      return Array.isArray(output.value) && output.value.length <= 2000 && output.value.every(validHint);
+    case 'colors': return validColors(output.value);
     case 'rename': {
       const item = output.value;
       if (!item) return false;
