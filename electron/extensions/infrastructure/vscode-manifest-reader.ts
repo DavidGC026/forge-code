@@ -1,3 +1,4 @@
+import { readViews, readContainers } from '../domain/view-manifest';
 import { readSemanticScopes } from '../domain/semantic-tokens';
 import type { ManifestReader } from '../application/ports/manifest-reader';
 import type {
@@ -408,6 +409,8 @@ export class VscodeManifestReader implements ManifestReader {
       grammars: normalizeGrammars(contributes),
       ...(Array.isArray(contributes.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(contributes.semanticTokenScopes) }),
       menus: normalizeMenus(contributes),
+      ...(contributes.views !== undefined && { views: readViews(contributes.views) }),
+      ...(contributes.viewsContainers !== undefined && { viewsContainers: readContainers(contributes.viewsContainers) }),
       capabilities: normalizeCapabilities(manifest),
     };
   }

@@ -306,6 +306,7 @@ export interface ElectronAPI {
   };
   // Extensions (VSIX / Open VSX)
   ext: {
+    trees: import('./extensions/domain/trees').TreesApi;
     providers: import('./extensions/domain/providers').ProvidersApi;
     diagnostics: import('./extensions/domain/diagnostics').DiagnosticsApi;
     ui: import('./extensions/domain/workbench-ui').ExtensionUiApi;
@@ -718,6 +719,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   // ── Extensions (VSIX) ─────────────────────────────────────────────
   ext: {
+    trees: {
+      snapshot: () => ipcRenderer.invoke('ext:trees:snapshot'),
+      request: query => ipcRenderer.invoke('ext:trees:request', query),
+      onChange: fn => {
+        const handler = (_: Electron.IpcRendererEvent, state: import('./extensions/domain/trees').TreeSnapshot) => fn(state);
+        ipcRenderer.on('ext:trees:changed', handler);
+        return { dispose: () => { ipcRenderer.removeListener('ext:trees:changed', handler); } };
+      },
+    },
     providers: {
       snapshot: () => ipcRenderer.invoke('ext:providers:snapshot'),
       onChange: fn => {

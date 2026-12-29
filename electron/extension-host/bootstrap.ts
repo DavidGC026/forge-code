@@ -13,6 +13,7 @@
  * `attachParentPort`, so the protocol behaviour is testable in-process
  * against the real broker.
  */
+import type { HostTreeRequest } from '../extensions/domain/trees';
 import type { HostProviderQuery } from '../extensions/domain/providers';
 import { AsyncLocalStorage } from 'async_hooks';
 import { UI_TIMEOUT, type UiHostEvent } from '../extensions/domain/workbench-ui';
@@ -401,6 +402,11 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
           const { requestId } = message.payload as { requestId: number };
           if (message.extensionId) requireRuntime().providers.cancel(message.extensionId, requestId);
           return reply(message, 'response', null);
+        }
+        case 'window.treeEvent': {
+          const result = await parent.run(message.id, () =>
+            requireRuntime().trees.accept(message.extensionId ?? '', message.payload as HostTreeRequest));
+          return reply(message, 'response', result ?? null);
         }
         case 'window.uiEvent': {
           if (!message.extensionId) throw new RpcError('INVALID_PAYLOAD', 'Falta la extensión del control.');

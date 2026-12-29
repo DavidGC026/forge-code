@@ -1,0 +1,161 @@
+import {
+  readBranch, readOptions, ticket, TREE_LIMITS, type HostTreeRequest, type TreeAction,
+  type TreeBranch, type TreeChange, type TreeNode, type TreeRequest, type TreeResponse,
+  type TreeSnapshot, type TreeViewInfo, type TreeOptions,
+} from '../domain/trees';
+import type { ViewContainer, ViewManifest } from '../domain/view-manifest';
+
+type Ports = {
+  activate(view: string): Promise<unknown>;
+  changed(): void;
+  send(owner: string, request: HostTreeRequest): Promise<unknown>;
+};
+type TreeSource = { id: string; views?: ViewManifest[]; viewsContainers?: ViewContainer[] };
+type Audience = { handles: Map<number, TreeNode>; pending: number };
+type View = {
+  info: TreeViewInfo; options: TreeOptions; provider: number; revision: number;
+  windows: Map<number, Audience>;
+};
+
+/** A window may address only a node it actually loaded, from a live
+ * registration of a view contributed by that provider's manifest. */
+export class TreeService {
+  private next = 1;
+  private sequence = 0;
+  private views = new Map<number, View>();
+  private byId = new Map<string, View>();
+  constructor(private ports: Ports) {}
+
+  begin(sources: TreeSource[]) {
+    this.views.clear();
+    this.byId.clear();
+    for (const source of sources) {
+      const containers = new Map(source.viewsContainers?.map(item => [item.id, item.title]));
+      for (const entry of source.views ?? []) {
+        if (entry.type !== 'tree' || this.byId.has(entry.id) || this.views.size >= 512) continue;
+        const key = this.next++;
+        const info = { ...entry, owner: source.id, containerName: containers.get(entry.container),
+          key, ready: false, revision: 0 };
+        const view = { info, options: {}, provider: 0, revision: 0, windows: new Map() };
+        this.views.set(key, view);
+        this.byId.set(entry.id, view);
+      }
+    }
+    this.changed();
+  }
+
+  private changed() { this.sequence++; this.ports.changed(); }
+  snapshot(): TreeSnapshot {
+    const views = [...this.views.values()].map(view => ({ ...view.info, ...view.options }));
+    return { revision: this.sequence, views };
+  }
+
+  private notify(view: View, event: TreeAction) {
+    return this.ports.send(view.info.owner, {
+      ...event, id: view.info.id, provider: view.provider, revision: view.revision,
+    });
+  }
+  private visible(view: View, visible: boolean) {
+    if (view.provider) void this.notify(view, { action: 'visible', visible }).catch(() => undefined);
+  }
+
+  update(owner: string, change: TreeChange): boolean {
+    const view = this.byId.get(change?.id);
+    if (!view || view.info.owner !== owner || !ticket(change.provider) || !ticket(change.revision)) return false;
+    if (change.kind === 'register') {
+      if (view.provider || change.revision !== 1) return false;
+      view.provider = change.provider;
+      view.revision = change.revision;
+      view.info.ready = true;
+      view.options = readOptions(change.options);
+      if (view.windows.size) this.visible(view, true);
+    } else {
+      if (view.provider !== change.provider) return false;
+      switch (change.kind) {
+        case 'remove':
+          view.provider = 0;
+          view.info.ready = false;
+          view.options = {};
+          break;
+        case 'update':
+          if (view.revision !== change.revision) return false;
+          view.options = readOptions(change.options);
+          this.changed();
+          return true;
+        case 'refresh':
+          if (change.revision <= view.revision) return false;
+          view.revision = change.revision;
+          if (change.options) view.options = readOptions(change.options);
+          break;
+        default: return false;
+      }
+    }
+    view.info.revision++;
+    for (const window of view.windows.values()) window.handles.clear();
+    this.changed();
+    return true;
+  }
+
+  private hide(view: View, sender: number) {
+    if (view.windows.delete(sender) && !view.windows.size) this.visible(view, false);
+  }
+  close(sender: number) {
+    for (const view of this.views.values()) this.hide(view, sender);
+  }
+
+  async request(sender: number, query: TreeRequest): Promise<TreeResponse> {
+    const view = this.views.get(query?.key);
+    if (!view) return null;
+    const audience = view.windows.get(sender);
+    if (query.action === 'visible') {
+      if (typeof query.visible !== 'boolean') return false;
+      if (!query.visible) { this.hide(view, sender); return true; }
+      if (audience) return true;
+      view.windows.set(sender, { handles: new Map(), pending: 0 });
+      if (view.windows.size === 1) {
+        this.visible(view, true);
+        await this.ports.activate(view.info.id).catch(() => undefined);
+      }
+      return this.views.get(query.key) === view && view.info.ready;
+    }
+    if (!audience || !view.info.ready || query.revision !== view.info.revision || audience.pending >= 32) return null;
+    const { handles } = audience;
+    const action = validatedAction(query, handles, !!view.options.multi);
+    if (!action) return null;
+    const revision = view.info.revision;
+    audience.pending++;
+    try {
+      const result = await this.notify(view, action);
+      if (this.views.get(query.key) !== view || view.windows.get(sender) !== audience ||
+          revision !== view.info.revision) return null;
+      if (action.action !== 'children') return result === true;
+      const branch = readBranch(result as TreeBranch);
+      if (!branch) return null;
+      if (handles.size + branch.nodes.filter(node => !handles.has(node.handle)).length > TREE_LIMITS.nodes) return null;
+      for (const node of branch.nodes) handles.set(node.handle, node);
+      return branch;
+    } catch { return null; }
+    finally { audience.pending--; }
+  }
+}
+
+function validatedAction(query: TreeRequest, nodes: Map<number, TreeNode>, multi: boolean): TreeAction | null {
+  switch (query.action) {
+    case 'refresh': return { action: 'refresh' };
+    case 'children':
+      return query.parent === undefined || nodes.get(query.parent)?.state
+        ? { action: 'children', parent: query.parent } : null;
+    case 'select':
+      return Array.isArray(query.selection) && query.selection.length <= (multi ? TREE_LIMITS.selection : 1) &&
+        query.selection.every(handle => nodes.has(handle)) ? { action: 'select', selection: [...new Set(query.selection)] } : null;
+    case 'expand':
+      return nodes.get(query.handle)?.state && typeof query.expanded === 'boolean'
+        ? { action: 'expand', handle: query.handle, expanded: query.expanded } : null;
+    case 'run':
+      return nodes.get(query.handle)?.command ? { action: 'run', handle: query.handle } : null;
+    case 'check':
+      return nodes.get(query.handle)?.checked !== undefined && typeof query.checked === 'boolean'
+        ? { action: 'check', handle: query.handle, checked: query.checked } : null;
+    default: return null;
+  }
+}

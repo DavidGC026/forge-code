@@ -7,7 +7,7 @@
  * service's job.
  *
  * The set Forge understands is the one the design fixes for Milestone 3
- * (§5): `*`, `onStartupFinished`, `onCommand:`, `onLanguage:` and
+ * (§5): `*`, `onStartupFinished`, `onCommand:`, `onView:`, `onLanguage:` and
  * `workspaceContains:`. Anything else is recognised as *unknown* rather
  * than silently ignored, so the compatibility report can say which
  * extensions ask for something Forge cannot trigger yet.
@@ -18,6 +18,7 @@ export type ActivationEvent =
   | { kind: 'star' }
   | { kind: 'startupFinished' }
   | { kind: 'command'; command: string }
+  | { kind: 'view'; view: string }
   | { kind: 'language'; language: string }
   | { kind: 'workspaceContains'; pattern: string }
   /** Declared by the extension but not dispatchable by Forge yet. */
@@ -39,6 +40,8 @@ export function parseActivationEvent(raw: string): ActivationEvent {
   switch (prefix) {
     case 'onCommand':
       return { kind: 'command', command: argument };
+    case 'onView':
+      return { kind: 'view', view: argument };
     case 'onLanguage':
       return { kind: 'language', language: argument };
     case 'workspaceContains':
@@ -53,6 +56,7 @@ export function parseActivationEvent(raw: string): ActivationEvent {
 export type ActivationTrigger =
   | { kind: 'startupFinished' }
   | { kind: 'command'; command: string }
+  | { kind: 'view'; view: string }
   | { kind: 'language'; language: string };
 
 /**
@@ -67,6 +71,8 @@ export function matchesTrigger(event: ActivationEvent, trigger: ActivationTrigge
       return trigger.kind === 'startupFinished';
     case 'command':
       return trigger.kind === 'command' && event.command === trigger.command;
+    case 'view':
+      return trigger.kind === 'view' && event.view === trigger.view;
     case 'language':
       return trigger.kind === 'language' && (event.language === '*' || event.language === trigger.language);
     default:
@@ -143,14 +149,16 @@ function escapeRegExp(value: string): string {
 }
 
 /** Modern manifests can omit activation events for their own commands
- * and languages. Do not assign handlers to purely declarative extensions. */
+ * views and languages. Do not assign handlers to purely declarative extensions. */
 export function effectiveActivationEvents(manifest: {
   main: string | null; activationEvents: readonly string[];
+  views?: readonly { id: string }[];
   commands: readonly { command: string }[]; languages: readonly { id: string }[];
 }): string[] {
   const events = new Set(manifest.activationEvents);
   if (manifest.main) {
     for (const { command } of manifest.commands) if (command) events.add('onCommand:' + command);
+    for (const { id } of manifest.views ?? []) if (id) events.add('onView:' + id);
     for (const { id } of manifest.languages) if (id) events.add('onLanguage:' + id);
   }
   return [...events];

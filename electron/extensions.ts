@@ -5,6 +5,8 @@ import type { EditorRequests } from './extensions/ipc/editor-requests';
 import { LanguageBridge } from './extensions/ipc/language-bridge';
 import type { ProviderChange } from './extensions/domain/providers';
 import { DiagnosticService } from './extensions/application/diagnostic-service';
+import { TreeBridge } from './extensions/ipc/trees';
+import type { TreeChange } from './extensions/domain/trees';
 import { publishSnapshot } from './extensions/ipc/snapshot';
 import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
 import { UI_TIMEOUT } from './extensions/domain/workbench-ui';
@@ -183,6 +185,8 @@ function entryToPayload(
     grammars: grammars.length,
     semanticTokenScopes: entry.semanticTokenScopes?.length ?? 0,
     menus: entry.menus.length,
+    views: entry.views?.filter(view => view.type === 'tree').length ?? 0,
+    viewsContainers: entry.viewsContainers?.length ?? 0,
   });
 
   return {
@@ -682,10 +686,6 @@ function toHostDescriptor(entry: InstalledExtensionRecord): ExtensionHostDescrip
   };
 }
 
-function activatableDescriptors(): ExtensionHostDescriptor[] {
-  return activatableExtensions().map(toHostDescriptor);
-}
-
 const diagnostics: DiagnosticService = new DiagnosticService({
   version: uri => documentMirror.get(uri)?.version ?? null,
   changed: () => diagnosticFeed.changed(),
@@ -712,7 +712,9 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
   // workspace, trust decision and enabled set.
   initialize: () => {
     hostSession.initializing();
-    const extensions = activatableDescriptors();
+    const records = activatableExtensions();
+    const extensions = records.map(toHostDescriptor);
+    treeBridge.service.begin(records);
     const owners = extensions.map(d => d.id);
     extensionUiBridge.service.begin(owners);
     extensionSecrets.begin(owners);
@@ -746,6 +748,9 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     }
     if (envelope.method === 'storage.secrets') {
       return extensionSecrets.handle(envelope.extensionId ?? '', envelope.payload);
+    }
+    if (envelope.method === 'window.tree') {
+      return treeBridge.service.update(envelope.extensionId ?? '', envelope.payload as TreeChange);
     }
     if (envelope.method === 'window.ui') {
       return extensionUiBridge.service.handle(envelope.extensionId ?? '', envelope.payload);
@@ -1137,6 +1142,8 @@ const activationService = new ExtensionActivationService({
   onDidChange: () => broadcast('ext:host:activation', getExtensionActivationReport()),
 });
 
+export const treeBridge: TreeBridge = new TreeBridge(extensionHost, view => activationService.fire({ kind: 'view', view }));
+
 // The command registry the host publishes. It listens to the host's own
 // event stream rather than being pushed to, so a restart clears it without
 // anyone having to remember to.
@@ -1168,6 +1175,7 @@ function releaseHostResources() {
   extensionSecrets.begin([]);
   diagnostics.begin([]);
   languageBridge.service.begin([]);
+  treeBridge.service.begin([]);
   for (const id of pendingMessages.keys()) resolveExtensionMessage(id, null);
 }
 

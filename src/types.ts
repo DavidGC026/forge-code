@@ -941,6 +941,7 @@ export interface ElectronAPI {
   };
   // ── Extensions (VSIX / Open VSX) ────────────────────────────────────
   ext: {
+    trees: import('../electron/extensions/domain/trees').TreesApi;
     providers: import('../electron/extensions/domain/providers').ProvidersApi;
     diagnostics: import('../electron/extensions/domain/diagnostics').DiagnosticsApi;
     ui: import('../electron/extensions/domain/workbench-ui').ExtensionUiApi;

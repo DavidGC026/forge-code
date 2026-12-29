@@ -26,3 +26,26 @@ la extensión retiró también el contador. Otra prueba verificó que una
 extensión que demora 350 ms en `deactivate` alcanzó a guardar su estado.
 La [prueba con Prettier](./extensions-public-corpus.md) también ejercitó los
 indicadores con un paquete externo.
+
+## 6.1 — Proveedores de árboles
+
+El lector conserva `views` y `viewsContainers` junto con el resto del
+manifiesto. El evento `onView` se infiere para vistas de extensiones con
+`main`. El catálogo de árboles se construye con las extensiones admitidas
+por la carpeta y el modo de inicio actuales. Si dos extensiones declaran
+el mismo identificador, la primera conserva el control.
+
+`window.createTreeView` y `window.registerTreeDataProvider` reciben
+proveedores con `getChildren`, `getTreeItem`, `onDidChangeTreeData` y
+resolución diferida de comandos. El host guarda cada elemento original,
+incluidos los argumentos no serializables. Admite títulos, descripción,
+mensaje, insignia y eventos de visibilidad, selección, expansión y casillas.
+Un aviso de cambio invalida el árbol completo y las operaciones en curso.
+
+Cada ventana solo puede solicitar acciones sobre identificadores que haya
+recibido en la revisión vigente. Si se cierra o recarga, pierde el acceso.
+Los límites por vista son 500 hijos por rama, 4096 elementos y 24 niveles.
+El host comparte la lectura de ramas entre ventanas y procesa grupos de
+hasta 12 elementos. Las pruebas de `tests/extensions/trees.test.cjs`
+cubren dos ventanas, objetos circulares, un árbol de 50 000 elementos,
+cambios de generación y cancelación durante la resolución de un comando.

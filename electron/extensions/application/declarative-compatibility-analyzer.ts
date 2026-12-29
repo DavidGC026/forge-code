@@ -23,6 +23,7 @@ const DECLARATIVE_FAMILIES: DeclarativeFamily[] = [
   'grammars',
   'semanticTokenScopes',
   'menus',
+  'views', 'viewsContainers',
 ];
 
 function isDeclarativeFamily(key: string): key is DeclarativeFamily {
@@ -47,6 +48,8 @@ export class DeclarativeCompatibilityAnalyzer implements ExtensionCompatibilityA
       grammars: extension.grammars.length,
       semanticTokenScopes: extension.semanticTokenScopes?.length ?? 0,
       menus: extension.menus.length,
+      views: extension.views?.length ?? 0,
+      viewsContainers: extension.viewsContainers?.length ?? 0,
     };
 
     const supportedContributions: string[] = [];

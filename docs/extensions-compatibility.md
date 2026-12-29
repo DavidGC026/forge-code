@@ -47,7 +47,7 @@ El motor declarativo cerró en el Milestone 2.
 | Context keys / `when` | `declarative` | Parser propio con la precedencia de VS Code y keys publicadas por el workbench |
 | Extension `main` | `partial` | Se carga y se ejecuta en el host: entrypoint contenido por realpath, `require('vscode')` por dueño y `activate`/`deactivate` con aislamiento de fallos |
 | Extension `browser` | `metadata` | No existe Web Extension Host |
-| Activation events | `partial` | `*`, `onStartupFinished`, `onCommand`, `onLanguage` y `workspaceContains`. Los comandos y lenguajes contribuidos por extensiones con `main` permiten activación implícita. Forge reevalúa el arranque después de cambiar la instalación o la carpeta |
+| Activation events | `partial` | `*`, `onStartupFinished`, `onCommand`, `onLanguage`, `onView` y `workspaceContains`. Las vistas, los comandos y los lenguajes contribuidos por extensiones con `main` permiten activación implícita. Forge reevalúa el arranque después de cambiar la instalación o la carpeta |
 | Text editors | `partial` | `activeTextEditor`, `visibleTextEditors`, selección (multi-cursor incluido) y sus eventos, `showTextDocument` con `preserveFocus` y `editor.edit()` |
 | Ediciones | `partial` | `WorkspaceEdit`/`TextEdit`/`applyEdit` con validación previa del conjunto. Los cambios en el editor activo se pueden deshacer y los archivos cerrados se guardan en disco. Un error de escritura puede dejar cambios parciales. Las operaciones de archivo del `WorkspaceEdit` (create/delete/rename) remiten a `workspace.fs` |
 | Colecciones de diagnósticos | `partial` | `DiagnosticCollection`, `getDiagnostics` y cambios de colección. Marcas en Monaco y Problemas junto al LSP nativo, con validación de versión y limpieza al deshabilitar |
@@ -70,7 +70,8 @@ El motor declarativo cerró en el Milestone 2.
 | DAP/tasks/testing | `unsupported` | Falta exponer estas API a las extensiones |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |
 | Notebooks | `partial` | Documentos sin título programáticos, celdas de texto y eventos en el host. Sin editor visual todavía |
-| Views/webviews | `unsupported` | Sin integración de vistas aún |
+| Árboles | `partial` | Proveedores de datos, eventos, control de acceso y carga por ramas. [Estado de la integración](./extensions-phase6-progress.md) |
+| Webviews | `unsupported` | Sin vistas web todavía |
 | Remote extension host | `unsupported` | Remote SSH no ejecuta extensiones junto al workspace |
 | Workspace Trust | `compatible` | Trust por workspace y Restricted Mode con política de activación honrada por el host: una extensión bloqueada ni siquiera viaja en el handshake. Safe Mode (`--disable-extensions` o decisión persistida) vacía el conjunto activable en el origen |
 | Extension Host (kernel) | `compatible` | `utilityProcess` con handshake, envelope RPC, heartbeat, backoff y circuit breaker; carga extensiones, activa por evento, ejecuta comandos y se diagnostica en la UI (estado, tiempos, fallos). Safe Mode disponible. El Hello World oficial corre sin modificar |

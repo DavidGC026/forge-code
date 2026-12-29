@@ -1,3 +1,4 @@
+import { readViews, readContainers } from '../domain/view-manifest';
 import { readSemanticScopes } from '../domain/semantic-tokens';
 import type { ExtensionRegistry } from '../application/ports/extension-registry';
 import { defaultExtensionCapabilities } from '../domain/extension-manifest';
@@ -241,6 +242,8 @@ export function decodeInstalledExtensionRecord(
     grammars: grammars(raw.grammars),
     ...(Array.isArray(raw.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(raw.semanticTokenScopes) }),
     menus: menus(raw.menus),
+    ...(Array.isArray(raw.views) && { views: readViews(raw.views) }),
+    ...(Array.isArray(raw.viewsContainers) && { viewsContainers: readContainers(raw.viewsContainers) }),
     capabilities: capabilities(raw.capabilities),
     dir: raw.dir,
     ...(typeof raw.sha256 === 'string' && raw.sha256 ? { sha256: raw.sha256 } : {}),

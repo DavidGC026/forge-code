@@ -185,6 +185,8 @@ export interface NormalizedExtensionManifest {
   grammars: ExtensionGrammarManifest[];
   /** Menu items declared under `contributes.menus`, flattened. */
   menus: ExtensionMenuItemManifest[];
+  views?: import('./view-manifest').ViewManifest[];
+  viewsContainers?: import('./view-manifest').ViewContainer[];
   /** Where the extension declares it is willing to run (`capabilities`). */
   capabilities: ExtensionCapabilitiesManifest;
 }

@@ -305,6 +305,7 @@ function describeTrigger(trigger: ActivationTrigger): string {
       return 'onStartupFinished';
     case 'command':
       return `onCommand:${trigger.command}`;
+    case 'view': return 'onView:' + trigger.view;
     case 'language':
       return `onLanguage:${trigger.language}`;
   }

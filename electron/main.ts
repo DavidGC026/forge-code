@@ -70,6 +70,7 @@ import {
   syncExtensionEditors,
   configureExtensionEditors,
   extensionUiBridge,
+  treeBridge,
   diagnosticFeed,
   languageBridge,
 } from './extensions';
@@ -1973,6 +1974,7 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 
 // ── Extensions (VSIX / Open VSX) ───────────────────────────────────────────
 extensionUiBridge.register();
+treeBridge.register();
 diagnosticFeed.register();
 languageBridge.register();
 

@@ -33,6 +33,7 @@ import { createVscodeApi } from './vscode-api/facade';
 import { createWorkspaceApi } from './vscode-api/workspace';
 import { asExtension, currentExtension } from './owner';
 import { submitEdit } from './submit-edit';
+import { HostTrees } from './trees';
 import { LanguageProviders } from './language-providers';
 import { HostDiagnostics } from './vscode-api/diagnostics';
 import { HostWindowUi } from './vscode-api/window-ui';
@@ -117,6 +118,7 @@ export class ExtensionRuntime {
   readonly notebooks: NotebookRegistry;
   private readonly diagnostics: HostDiagnostics;
   readonly providers: LanguageProviders;
+  readonly trees: HostTrees;
   readonly editors: EditorRegistry;
   private uninstallHook: (() => void) | null = null;
 
@@ -143,6 +145,11 @@ export class ExtensionRuntime {
           options.log('warn', 'No se pudo publicar la colección de diagnósticos.', owner));
       },
     );
+    this.trees = new HostTrees({
+      send: async (owner, change) => options.request?.('window.tree', change, owner),
+      execute: (command, args) => this.commands.execute(command, args),
+      warn: (owner, text) => options.log('warn', text, owner),
+    });
     this.providers = new LanguageProviders({
       documents: this.documents,
       execute: (id, args) => this.commands.execute(id, args),
@@ -195,6 +202,7 @@ export class ExtensionRuntime {
     for (const ui of this.windows.values()) void ui.dispose();
     this.windows.clear();
     this.events.release();
+    this.trees.release();
     this.providers.release();
     this.notebooks.release();
     for (const workspace of this.workspaces.values()) void workspace.dispose();
@@ -511,6 +519,7 @@ export class ExtensionRuntime {
     const editors = this.editors;
     const ui = this.uiFor(extensionId);
     return {
+      ...this.trees.api(extensionId),
       createStatusBarItem: ui.status.createStatusBarItem,
       setStatusBarMessage: ui.status.setStatusBarMessage,
       createOutputChannel: ui.createOutputChannel,
@@ -596,6 +605,7 @@ export class ExtensionRuntime {
 
   private async disposeExtensionResources(owner: string): Promise<void> {
     this.events.release(owner);
+    this.trees.release(owner);
     this.providers.release(owner);
     this.notebooks.release(owner);
     this.diagnostics.release(owner);
