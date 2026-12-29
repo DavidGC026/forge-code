@@ -251,6 +251,23 @@ y generación. La vista enumera hasta 64 API por extensión, cuenta el
 excedente y mantiene datos para un máximo de 256 extensiones. La ausencia
 de avisos no certifica compatibilidad.
 
+El diagnóstico separa la carga de contribuciones de la experiencia real.
+Las solicitudes al host se agrupan por extensión, versión y área de una
+lista fija. El resumen distingue activación, respuesta, incidencias y
+fallos. Una operación completada podría devolver un resultado vacío.
+Las cancelaciones y los procesos no disponibles no se suman como fallos
+de operación. El recuento se reinicia al cambiar de generación. Las API
+faltantes y los tiempos de espera se conservan en la sesión de la versión.
+No se registran los argumentos, los resultados ni los nombres de comandos.
+
+El panel consulta la CPU y la memoria residente del proceso local de
+extensiones cada dos segundos mientras está abierto. La primera lectura
+de CPU necesita una segunda muestra del mismo proceso. La gráfica conserva
+30 puntos. Los datos no incluyen servidores de lenguaje externos, procesos
+remotos ni workers y no se reparten entre extensiones. El informe global
+incluye la última muestra disponible, sin PID. El de cada extensión contiene
+sus contadores y veredicto. El historial en disco no guarda estas métricas.
+
 Se conservan en memoria 200 líneas de hasta 768 caracteres. Se ocultan
 algunos patrones sensibles, sin garantía de detectar todos. El renderer
 pide el registro solo mientras consulta el panel. Los eventos comunes

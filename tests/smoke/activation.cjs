@@ -39,6 +39,8 @@ async function run({ evaluate, wait }, workspace) {
   assert.ok(!JSON.stringify(await evaluate(ext + 'health.snapshot()')).includes('PRIVATE-TEST-REJECTION'));
   await variable(evaluate, wait, 'uno');
   console.log('Grafo ESM con await, reexportaciones, consulta opcional, exportaciones y rechazo asíncrono aislado OK');
+  const activity = await evaluate(ext + 'health.snapshot().then(s=>s.activity.find(m=>m.id==="forge-tests.interop")?.areas)');
+  assert.ok(activity.some(item => item.area === 'commands' && item.completed > 0 && item.failed === 0));
   const file = '[...document.querySelectorAll("aside *")].reverse().find(n=>n.textContent==="prueba.txt")';
   await wait('el archivo', '!!' + file);
   await evaluate(file + '.click()');

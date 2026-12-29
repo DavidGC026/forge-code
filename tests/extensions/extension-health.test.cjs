@@ -98,7 +98,14 @@ test('la exportación de una extensión contiene métricas sin texto libre ni id
       metrics: [{ id: owner.id, durationMs: 12, reason: 'PRIVATE' }],
       failures: [{ id: owner.id, message: 'PRIVATE' }],
     } };
-  const summary = healthReport(h.snapshot(), context, owner.id);
+  const memory = { workingSetKiB: 1890, at: 1234, cpuPercent: 1.2, pid: 123, other: 'PRIVATE' };
+  h.record({ id: owner.id, generation: 1, area: 'debug', completed: true });
+  const summary = healthReport(h.snapshot(), context, owner.id, memory);
+  assert.equal(summary.host.localProcess, undefined);
+  assert.deepEqual(summary.packages[0].activity, [{ area: 'debug', completed: 1, failed: 0 }]);
+  assert.equal(summary.packages[0].verdict, 'limited');
+  const all = healthReport(h.snapshot(), context, undefined, memory);
+  assert.deepEqual(all.host.localProcess, { workingSetKiB: 1890, at: 1234, cpuPercent: 1.2 });
   assert.equal(summary.packages.length, 1);
   assert.equal(summary.packages[0].unsupportedCalls, 1);
   assert.equal(summary.packages[0].lastActivationMs, 12);
@@ -128,4 +135,73 @@ test('dos ventanas comparten los incidentes y conservan registros independientes
   second.clear();
   assert.deepEqual(first.snapshot().incidents, []);
   assert.equal(first.snapshot().logs[0].message, 'solo primera');
+});
+
+test('la evidencia operativa separa generaciones, propietarios y fallos sin datos de solicitudes', () => {
+  const h = history();
+  const result = { id: owner.id, generation: 1, area: 'commands', completed: true, args: ['PRIVATE'] };
+  h.record({ ...result, generation: 2 });
+  h.record({ ...result, id: 'unknown.test' });
+  assert.deepEqual(h.snapshot().activity, []);
+  h.record(result);
+  h.record({ ...result, completed: false });
+  h.record({ ...result, area: 'language' });
+  const sample = h.snapshot();
+  assert.deepEqual(sample.activity[0].areas, [
+    { area: 'commands', completed: 1, failed: 1 }, { area: 'language', completed: 1, failed: 0 },
+  ]);
+  sample.activity[0].areas[0].completed++;
+  assert.equal(h.snapshot().activity[0].areas[0].completed, 1);
+  assert.doesNotMatch(JSON.stringify(sample), /PRIVATE/);
+  h.observe(state('starting', 2));
+  h.record(result);
+  assert.deepEqual(h.snapshot().activity, []);
+  h.begin([owner]);
+  h.record({ ...result, generation: 2 });
+  assert.equal(h.snapshot().activity.length, 1);
+  assert.deepEqual(h.clear().activity, []);
+});
+
+test('el veredicto distingue una activación sin uso y una solicitud atendida', () => {
+  const { activityArea, runtimeVerdict } = require('../../dist-electron/extensions/domain/runtime-evidence.js');
+  assert.equal(activityArea('features.event', { name: 'webviews', payload: ['PRIVATE'] }), 'webviews');
+  assert.equal(activityArea('features.event', { name: '__proto__' }), undefined);
+  assert.equal(activityArea('documents.sync'), undefined);
+  const base = { enabled: true, target: 'node', areas: [] };
+  assert.equal(runtimeVerdict(base), 'waiting');
+  assert.equal(runtimeVerdict({ ...base, active: true }), 'activated');
+  const tested = { ...base, areas: [{ area: 'commands', completed: 2, failed: 0 }] };
+  assert.equal(runtimeVerdict(tested), 'responded');
+  assert.equal(runtimeVerdict({ ...tested, incidents: true }), 'limited');
+  assert.equal(runtimeVerdict({ ...tested, failed: true }), 'failed');
+  assert.equal(runtimeVerdict({ ...tested, enabled: false }), 'disabled');
+  assert.equal(runtimeVerdict({ ...tested, target: 'blocked' }), 'blocked');
+  assert.equal(runtimeVerdict({ ...tested, stopped: true }), 'stopped');
+});
+
+test('las métricas se comparten entre consultas pero no revelan otros procesos ni reciclan CPU tras un reinicio', () => {
+  const { HostMetrics } = require('../../dist-electron/extensions/application/host-metrics.js');
+  let now = 10, calls = 0, started = 5;
+  const metrics = new HostMetrics(() => {
+    calls++;
+    return ['Utility', 'Utility', 'Renderer'].map((type, index) => ({
+      type, pid: 11 + index, creationTime: started, memory: { workingSetSize: 12345 + index },
+      cpu: { percentCPUUsage: 4.54 + index }, name: 'PRIVATE',
+    }));
+  }, () => now);
+  assert.equal(metrics.sample(), null);
+  assert.equal(calls, 0);
+  assert.deepEqual(metrics.sample(11), { at: now, workingSetKiB: 12345, cpuPercent: null });
+  assert.equal(metrics.sample(12).workingSetKiB, 12346);
+  assert.equal(metrics.sample(13), null);
+  assert.equal(calls, 1);
+  now += 2000;
+  assert.equal(metrics.sample(11).cpuPercent, 4.5);
+  assert.equal(calls, 2);
+  started++;
+  now += 2000;
+  assert.equal(metrics.sample(11).cpuPercent, null);
+  now += 11000;
+  assert.equal(metrics.sample(11).cpuPercent, null);
+  assert.equal(new HostMetrics(() => { throw Error('unavailable'); }).sample(11), null);
 });

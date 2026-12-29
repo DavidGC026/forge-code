@@ -170,7 +170,7 @@ export function createExtensionRuntime(
     (owner, event) => extensionHost.request('window.uiEvent', event, { extensionId: owner }),
   );
 
-  const extensionHealth = bindExtensionHealth();
+  const extensionHealth = bindExtensionHealth(() => extensionHost.processId);
 
   function runtimeSnapshot() {
     return {
@@ -186,6 +186,7 @@ export function createExtensionRuntime(
 
   const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
     snapshot: runtimeSnapshot,
+    observeRequest: result => extensionHealth.health.record(result),
     separate: descriptor => {
       if (descriptor.target === 'web') return webWorkerHost(descriptor);
       if (descriptor.target === 'ssh') return sshExecution.host(descriptor);

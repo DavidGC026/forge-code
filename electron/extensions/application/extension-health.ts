@@ -1,3 +1,4 @@
+import type { Outcome, PackageActivity } from '../domain/runtime-evidence';
 import { extensionId, catalogVersion } from '../domain/catalog';
 import { FORGE_VSCODE_API_VERSION } from '../domain/vscode-engine';
 import type { HealthLog, HealthSnapshot, Incident, Observations } from '../domain/extension-health';
@@ -71,6 +72,7 @@ export class ExtensionHealth {
   private owners = new Map<string, Owner>();
   private entries = new Map<string, Observations>();
   private logs: HealthLog[] = [];
+  private activity = new Map<string, PackageActivity>();
   private readonly history: IncidentHistory;
   private dropped = 0;
   private now: () => number;
@@ -81,6 +83,7 @@ export class ExtensionHealth {
   }
 
   begin(descriptors: Owner[]) {
+    this.activity.clear();
     this.owners = new Map(descriptors.map(({ id, version }) => [id, { id, version }]));
     for (const { id, version } of descriptors) if (this.entries.get(id)?.version !== version) this.entries.delete(id);
   }
@@ -105,12 +108,32 @@ export class ExtensionHealth {
     return item;
   }
 
+  record(result: Outcome) {
+    if (!this.accepting || result.generation !== this.generation) return;
+    const owner = this.owners.get(result.id);
+    if (!owner) return;
+    let item = this.activity.get(owner.id);
+    if (!item) {
+      if (this.activity.size >= 256) this.activity.delete(this.activity.keys().next().value!);
+      item = { ...owner, areas: [] };
+      this.activity.set(owner.id, item);
+    }
+    let count = item.areas.find(entry => entry.area === result.area);
+    if (!count) {
+      count = { area: result.area, completed: 0, failed: 0 };
+      item.areas.push(count);
+    }
+    if (result.completed) count.completed++;
+    else count.failed++;
+    this.changed();
+  }
+
   observe(event: ExtensionHostEvent) {
     if (event.type === 'state') {
       const { status, generation, lastError } = event.state;
       if (generation < this.generation || (generation === this.generation && status === this.lastStatus)) return;
       const previous = this.lastStatus;
-      if (generation !== this.generation) this.owners.clear();
+      if (generation !== this.generation) { this.owners.clear(); this.activity.clear(); }
       this.generation = generation;
       this.lastStatus = status;
       this.accepting = status === 'starting' || status === 'running';
@@ -158,6 +181,7 @@ export class ExtensionHealth {
     this.logs = [];
     this.history.clear();
     this.entries.clear();
+    this.activity.clear();
     this.dropped = 0;
     this.changed();
     return this.snapshot();
@@ -168,6 +192,7 @@ export class ExtensionHealth {
       revision: this.revision, apiVersion: FORGE_VSCODE_API_VERSION, dropped: this.dropped,
       persistenceFailed: this.history.persistenceFailed, logs: this.logs.map(line => ({ ...line })),
       incidents: this.history.snapshot(),
+      activity: [...this.activity.values()].map(item => ({ ...item, areas: item.areas.map(area => ({ ...area })) })),
       entries: [...this.entries.values()].map(item => ({ ...item, missing: item.missing.map(m => ({ ...m })) })),
     };
   }

@@ -14,6 +14,7 @@ export const HOST_PORT_MESSAGE = 'forge:extension-host-port';
 
 /** A spawned host process, reduced to what the lifecycle policy needs. */
 export interface HostProcessHandle {
+  readonly pid?: number;
   transport: RpcTransport;
   kill(): void;
   /** Subscribes to process death. Returns the unsubscribe. */
@@ -90,6 +91,10 @@ export class UtilityProcessExtensionHost implements ExtensionHost {
     this.options = options;
     this.timers = options.timers ?? systemTimers;
     this.warn = options.warn ?? ((message) => console.warn('[forge:ext-host]', message));
+  }
+
+  get processId() {
+    return this.current.status === 'running' ? this.handle?.pid : undefined;
   }
 
   get state(): ExtensionHostState {
@@ -450,6 +455,7 @@ export function createUtilityProcessLauncher(
       channel.port1.start();
 
       return {
+        get pid() { return child.pid; },
         transport: {
           send(envelope) {
             channel.port1.postMessage(envelope);

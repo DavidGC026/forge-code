@@ -49,7 +49,7 @@ de cada función, con los límites conocidos.
 | Iconos de acciones | `partial` | `icons` y `productIconThemes` con fuentes locales, alias, selector y retirada. Árboles, menús y barra de estado |
 | Iconos de archivos | `declarative` | Explorador, raíz de la carpeta y pestañas. Imágenes y fuentes locales, asociaciones por ruta, variantes claras y alto contraste |
 | Recursos declarativos | `partial` | Readers aislados, path traversal y symlinks bloqueados en extract; falta validación de corpus público |
-| Analyzer | `partial` | Nivel `none` / `partial` / `full` + blockers tipados por carga real; sin evidencia runtime |
+| Analyzer | `partial` | Análisis de contribuciones y, por separado, veredicto de sesión por extensión con respuestas, fallos, esperas y API faltantes. Una respuesta vacía no demuestra corrección |
 | Grammars | `declarative` | TextMate real (vscode-textmate + oniguruma WASM) con estado multi-línea e inyecciones |
 | Configuration | `partial` | Valores de fábrica, ajustes del usuario y de la carpeta, `inspect` y `onDidChangeConfiguration`. Una extensión puede escribir sus propios ajustes declarados en carpetas de confianza. Sin ámbitos por lenguaje |
 | Commands | `partial` | `registerCommand`/`executeCommand`/`getCommands` ejecutan en el host desde la paleta, el menú del editor y keybindings; incluye `setContext` y `vscode.openWith` con restricciones. En carpetas de confianza admite 16 acciones concretas del editor y del grupo en la misma ventana, sin transportar argumentos |
@@ -100,7 +100,7 @@ de cada función, con los límites conocidos.
 | Webviews | `partial` | Paneles de una columna, vistas laterales por proveedor, restauración cifrada con serializador, recursos locales, mensajería JSON, estado y retención limitada en carpetas de confianza. [Política y pruebas](./extensions-phase8-progress.md) |
 | Host remoto SSH | `partial` | [Selección por perfil y ejecución por carpeta y versión](./extensions-phase9-progress.md) de extensiones Node en un servidor POSIX. Archivos, edición, lenguaje y parte de la interfaz. Sin acceso al llavero ni a procesos del equipo local |
 | Workspace Trust | `compatible` | Trust por workspace y Restricted Mode con política de activación honrada por el host: una extensión bloqueada ni siquiera viaja en el handshake. Safe Mode (`--disable-extensions` o decisión persistida) vacía el conjunto activable en el origen |
-| Diagnóstico del proceso | `partial` | Activaciones, API faltantes notificadas, tiempos de espera, registros de sesión, historial acotado por perfil y exportación de métricas. Los rechazos asíncronos con propietario se registran sin copiar el motivo original. Los fallos del proceso Node compartido se registran por separado |
+| Diagnóstico del proceso | `partial` | CPU y memoria del proceso Node compartido, actividad por área y extensión, activaciones, API faltantes, tiempos de espera, registros, historial por perfil y exportación de métricas. Los rechazos asíncronos con propietario se registran sin copiar el motivo original. Los fallos del proceso Node compartido se registran por separado |
 | Extension Host (kernel) | `compatible` | `utilityProcess` con handshake, envelope RPC, heartbeat, backoff y circuit breaker; carga extensiones, activa por evento, ejecuta comandos y se diagnostica en la UI (estado, tiempos, fallos). Safe Mode disponible. El Hello World oficial corre sin modificar |
 
 ## Matriz objetivo por contribution point

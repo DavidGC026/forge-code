@@ -1,3 +1,4 @@
+import { activityArea, type Outcome } from '../../domain/runtime-evidence';
 import type {
   ExtensionHost, ExtensionHostDescriptor, ExtensionHostEvent, ExtensionHostInitializePayload,
   ExtensionHostRequestOptions, ExtensionHostState,
@@ -13,6 +14,7 @@ export type SeparateHost = {
   forward?(method: string, payload: unknown, send: (data: unknown) => Promise<unknown>): Promise<unknown>;
 };
 type Options = UtilityProcessHostOptions & {
+  observeRequest?(result: Outcome): void;
   initialize(): Initial;
   snapshot(): Omit<Initial, 'extensions'>;
   separate(descriptor: ExtensionHostDescriptor): SeparateHost;
@@ -28,7 +30,7 @@ const unavailable = () => new RpcError('HOST_UNAVAILABLE', 'La sesión de la ext
 /** The local supervisor owns the generation. Separate hosts start only for
  * an activation, receive their own descriptor and never choose their owner. */
 export class RoutedExtensionHost implements ExtensionHost {
-  private local: ExtensionHost;
+  private local: UtilityProcessExtensionHost;
   private routes = new Map<string, ExtensionHostDescriptor>();
   private children = new Map<string, Child>();
   private subscribers = new Set<(event: ExtensionHostEvent) => void>();
@@ -51,6 +53,7 @@ export class RoutedExtensionHost implements ExtensionHost {
     });
   }
 
+  get processId() { return this.local.processId; }
   get state() { return this.local.state; }
   start() { return this.local.start(); }
   async restart(reason?: string) {
@@ -158,6 +161,27 @@ export class RoutedExtensionHost implements ExtensionHost {
   }
 
   async request(method: string, payload?: unknown, options?: ExtensionHostRequestOptions): Promise<unknown> {
+    const id = options?.extensionId;
+    const area = id && this.options.observeRequest && activityArea(method, payload);
+    if (!area || !id) return this.route(method, payload, options);
+    const generation = this.state.generation;
+    let outcome: boolean | undefined;
+    try {
+      const result = await this.route(method, payload, options);
+      outcome = true;
+      return result;
+    } catch (error) {
+      if (!(error instanceof RpcError && ['CANCELLED', 'HOST_UNAVAILABLE'].includes(error.code))) outcome = false;
+      throw error;
+    } finally {
+      if (outcome !== undefined && this.state.status === 'running' && generation === this.state.generation) {
+        try { this.options.observeRequest?.({ id, area, generation, completed: outcome }); }
+        catch { /* diagnostics must never mask an extension's response */ }
+      }
+    }
+  }
+
+  private async route(method: string, payload?: unknown, options?: ExtensionHostRequestOptions): Promise<unknown> {
     if (this.state.status !== 'running') throw unavailable();
     const owner = options?.extensionId;
     const target = owner && this.routes.get(owner);

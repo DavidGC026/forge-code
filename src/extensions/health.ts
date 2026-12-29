@@ -1,3 +1,4 @@
+import { runtimeVerdict } from '../../electron/extensions/domain/runtime-evidence';
 import { create } from 'zustand';
 import { summarizeExtensionRuntime, type ActivationReportLike } from './hostStatus';
 import type { InstalledExtension } from '../types';
@@ -19,9 +20,12 @@ export function healthRows(inventory: InstalledExtension[], activation: Activati
     const state = !item.enabled ? 'Deshabilitada' : target === 'blocked' ? 'Bloqueada' :
       target === 'declarative' ? 'Declarativa' : stopped ? 'Proceso detenido' : runtime.state === 'failed' ? 'Falló' :
         runtime.state === 'active' ? 'Activa' : 'En espera';
-    const attention = !!(isolated || missing.length || entry?.timeouts || pending.length || incomplete.length ||
+    const areas = health.activity.find(match)?.areas ?? [];
+    const verdict = runtimeVerdict({ enabled: item.enabled, target, stopped, active: runtime.state === 'active',
+      failed: runtime.state === 'failed', incidents: !!(missing.length || entry?.timeouts), areas });
+    const attention = !!(verdict === 'limited' || isolated || missing.length || entry?.timeouts || pending.length || incomplete.length ||
       runtime.error || state === 'Proceso detenido' || (item.enabled && target === 'blocked'));
-    return { item, runtime, target, entry, missing, pending, incomplete, attention, state, isolated };
+    return { item, runtime, target, areas, verdict, entry, missing, pending, incomplete, attention, state, isolated };
   }).sort((a, b) => Number(b.attention) - Number(a.attention) || a.item.id.localeCompare(b.item.id));
 }
 export type HealthRow = ReturnType<typeof healthRows>[number];

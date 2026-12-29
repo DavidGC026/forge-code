@@ -1,3 +1,4 @@
+import { activityNames, verdicts } from '../../../electron/extensions/domain/runtime-evidence';
 import type { HealthSnapshot } from '../../../electron/extensions/domain/extension-health';
 import type { HealthRow } from '../../extensions/health';
 import { describeActivationReason, formatDuration } from '../../extensions/hostStatus';
@@ -16,6 +17,21 @@ function PackageHealth({ row }: { row: HealthRow }) {
     <h3 className="text-sm font-medium break-all text-forge-text-strong">{item.id} <span className="text-forge-text-dim font-normal">v{item.version}</span></h3>
     <p>{state}{reason && ' · ' + reason}{runtime.durationMs !== null && ' · ' + formatDuration(runtime.durationMs)}</p>
     {item.placement && <p className="text-forge-text-dim">{item.placement.reason}</p>}
+    <h4 className="mt-2 font-medium text-forge-text-strong">Compatibilidad observada</h4>
+    <p className={row.verdict === 'limited' ? 'text-forge-gold' : undefined}>{verdicts[row.verdict]}</p>
+    {!!row.areas.length && <table className="w-full tabular-nums text-[11px]">
+      <caption className="text-left text-forge-text-dim mb-1">
+        Solicitudes a la extensión en el proceso actual. Una respuesta puede estar vacía.
+      </caption>
+      <thead><tr className="text-forge-text-dim">
+        <th className="text-left font-normal">Área</th><th className="text-right font-normal">Respuestas</th>
+        <th className="text-right font-normal">Fallos</th>
+      </tr></thead>
+      <tbody>{row.areas.map(a => <tr key={a.area} className="border-t border-forge-border/50">
+        <td className="py-1">{activityNames[a.area]}</td><td className="text-right">{a.completed}</td>
+        <td className={'text-right ' + (a.failed ? 'text-forge-gold' : '')}>{a.failed}</td>
+      </tr>)}</tbody>
+    </table>}
     {runtime.error && <p className="text-rose-300 break-words">{runtime.error.message}</p>}
     {!!entry?.timeouts && <p className="text-forge-gold">Solicitudes sin respuesta a tiempo · {entry.timeouts}</p>}
     <h4 className="mt-2 font-medium text-forge-text-strong">API sin implementar · {missing.length}</h4>

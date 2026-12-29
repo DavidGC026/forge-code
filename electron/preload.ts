@@ -342,6 +342,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     jsonSchemas: () => ipcRenderer.invoke('ext:jsonSchemas'),
     health: {
       ...extensionFeed<import('./extensions/domain/extension-health').HealthSnapshot>('ext:health'),
+      resources: () => ipcRenderer.invoke('ext:health:resources'),
       clear: () => ipcRenderer.invoke('ext:health:clear'),
       save: id => ipcRenderer.invoke('ext:health:save', id),
     },

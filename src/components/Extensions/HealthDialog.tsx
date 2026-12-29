@@ -6,6 +6,7 @@ import { useHealthDialog, healthRows } from '../../extensions/health';
 import { matches } from '../../extensions/extensionSearch';
 import { describeHostStatus, formatDuration } from '../../extensions/hostStatus';
 import type { HealthSnapshot } from '../../../electron/extensions/domain/extension-health';
+import HostResources from './HostResources';
 import Modal from '../ui/Modal';
 import { action, primary } from './ExtensionIcon';
 import { HealthDetails } from './HealthDetails';
@@ -40,7 +41,7 @@ function Inspector({ initial }: { initial?: string }) {
     return () => { active = false; listener.dispose(); };
   }, [api]);
 
-  const rows = useMemo(() => data ? healthRows(inventory, report, data, host?.status === 'disabled') : [], [inventory, report, data, host?.status]);
+  const rows = useMemo(() => data ? healthRows(inventory, report, data, !!host && host.status !== 'running') : [], [inventory, report, data, host?.status]);
   const row = rows.find(entry => entry.item.id === selected);
   const filtered = rows.filter(entry => (!issues || entry.attention) && matches(query, entry.item.id,
     entry.item.displayName, ...entry.pending, ...entry.missing.map(m => 'vscode.' + m.api)));
@@ -74,6 +75,7 @@ function Inspector({ initial }: { initial?: string }) {
         <span>Activas · {rows.filter(r => r.state === 'Activa').length}</span>
         <span className="text-forge-gold">Con avisos · {rows.filter(r => r.attention).length}</span>
       </div>
+      {host?.status === 'running' && <HostResources generation={host.generation}/>}
       <div className="grid sm:grid-cols-[minmax(240px,2fr)_minmax(0,3fr)] border-y border-forge-border">
         <div className="min-w-0 sm:border-r border-forge-border py-3 sm:pr-4 space-y-2">
           <label className="flex items-center gap-2 px-2 rounded bg-forge-input border border-forge-border focus-within:border-forge-accent">

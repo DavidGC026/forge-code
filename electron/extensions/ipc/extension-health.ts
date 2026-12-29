@@ -2,13 +2,16 @@ import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
+import { HostMetrics } from '../application/host-metrics';
 import { ProfileConfig } from '../../profile-config';
 import { ExtensionHealth, IncidentHistory } from '../application/extension-health';
 import { healthReport, type ReportContext } from '../application/health-report';
 
 let incidents: IncidentHistory | undefined;
 
-export function bindExtensionHealth() {
+const metrics = new HostMetrics(() => app.getAppMetrics());
+
+export function bindExtensionHealth(localPid: () => number | undefined) {
   const history = new ProfileConfig(() => path.join(app.getPath('userData'), 'extension-incidents.json'));
   let owner: Electron.WebContents | undefined;
   let notifying = false;
@@ -37,6 +40,10 @@ export function bindExtensionHealth() {
     register(web: Electron.WebContents, context: () => ReportContext) {
       owner = web;
       const ipcMain = web.ipc;
+      ipcMain.handle('ext:health:resources', event => {
+        validate(event);
+        return metrics.sample(localPid());
+      });
       ipcMain.handle('ext:health:snapshot', event => {
         validate(event);
         return health.snapshot();
@@ -49,7 +56,7 @@ export function bindExtensionHealth() {
         const window = validate(event);
         if (id !== undefined && (typeof id !== 'string' || !id || id.length > 200))
           throw new Error('Identificador de extensión inválido.');
-        const summary = healthReport(health.snapshot(), context(), id);
+        const summary = healthReport(health.snapshot(), context(), id, metrics.sample(localPid()));
         const result = await dialog.showSaveDialog(window, {
           title: 'Exportar diagnóstico de extensiones',
           defaultPath: 'forge-extensiones-' + Date.now() + '.json',

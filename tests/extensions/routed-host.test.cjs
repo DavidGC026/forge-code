@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { RoutedExtensionHost } = require('../../dist-electron/extensions/infrastructure/hosts/routed-host.js');
 const { createFakeLauncher, createFakeTimers, eventEnvelope, responseTo, flush } = require('./helpers/rpc-harness.cjs');
 
-function setup(t) {
+function setup(t, observeRequest) {
   const timers = createFakeTimers();
   const events = [], calls = [];
   const build = target => createFakeLauncher(timers, {
@@ -27,7 +27,7 @@ function setup(t) {
   });
   const host = new RoutedExtensionHost({
     launcher: launchers.node, timers, initialize: () => ({ ...snapshot(), extensions }),
-    snapshot, onRequest: async request => calls.push(request),
+    snapshot, observeRequest, onRequest: async request => calls.push(request),
     separate: descriptor => ({ launcher: launchers[descriptor.target], initialize: value => value }),
   });
   host.onEvent(event => events.push(event));
@@ -89,4 +89,20 @@ test('antes de guardar pregunta solo a procesos activos y mantiene la identidad 
   const changes = await host.request('documents.willSave', { uri: '/w/a', reason: 1, version: 5 });
   assert.deepEqual(changes.map(c => c.owner), ['test.node', 'test.web']);
   assert.equal(launchers.ssh.generations.length, 0);
+});
+
+test('el diagnóstico registra solo el propietario y la categoría de operaciones de los tres entornos', async t => {
+  const results = [];
+  const { host, send } = setup(t, r => {
+    results.push(r);
+    if (r.id === 'test.web') throw Error('diagnosis unavailable');
+  });
+  await host.start();
+  await assert.rejects(send('ssh', 'commands.execute'));
+  for (const id of ['node', 'web', 'ssh']) {
+    await send(id);
+    assert.equal(await host.request('commands.execute', { command: 'PRIVATE' }, { extensionId: 'test.' + id }), id);
+  }
+  assert.deepEqual(results, ['node', 'web', 'ssh'].map(id =>
+    ({ id: 'test.' + id, area: 'commands', generation: 1, completed: true })));
 });
