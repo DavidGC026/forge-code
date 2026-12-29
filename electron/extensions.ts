@@ -38,6 +38,7 @@ import {
   type MarketplaceSearchPayload,
   type WorkspaceTrustStatusPayload,
 } from './extensions/domain/extension-dto';
+import { RoutedExtensionHost } from './extensions/infrastructure/hosts/routed-host';
 import { placeExtension, executable } from './extensions/domain/host-placement';
 import type { InstalledExtensionRecord } from './extensions/domain/extension-manifest';
 import { FORGE_VSCODE_API_VERSION } from './extensions/domain/vscode-engine';
@@ -46,7 +47,6 @@ import {
   resolveExtensionTrust,
 } from './extensions/domain/workspace-trust';
 import {
-  UtilityProcessExtensionHost,
   createUtilityProcessLauncher,
 } from './extensions/infrastructure/hosts/utility-process-host';
 import type {
@@ -750,7 +750,21 @@ export const extensionUiBridge: WorkbenchUiBridge = new WorkbenchUiBridge(
   (owner, event) => extensionHost.request('window.uiEvent', event, { extensionId: owner }),
 );
 
-const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHost({
+function runtimeSnapshot() {
+  return {
+    apiVersion: FORGE_VSCODE_API_VERSION,
+    workspace: workspaceProvider(),
+    colorTheme: selectedColorTheme(),
+    trust: getWorkspaceTrustStatus().state === 'trusted',
+    ...hostConfigurationSnapshot(),
+    documents: openDocumentsSnapshot(),
+    editors: editorLayout,
+  };
+}
+
+const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
+  snapshot: runtimeSnapshot,
+  separate: () => { throw new RpcError('HOST_UNAVAILABLE', 'No hay adaptador para ese entorno.'); },
   launcher: createUtilityProcessLauncher({
     // Emitted by tsc next to this file's output, and copied by the packer.
     entryPoint: path.join(__dirname, 'extension-host', 'bootstrap.js'),
@@ -770,16 +784,7 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     extensionSecrets.begin(owners);
     editorOverlays.begin(owners);
     languageBridge.service.begin(owners);
-    return {
-      apiVersion: FORGE_VSCODE_API_VERSION,
-      extensions,
-      workspace: workspaceProvider(),
-      colorTheme: selectedColorTheme(),
-      trust: getWorkspaceTrustStatus().state === 'trusted',
-      ...hostConfigurationSnapshot(),
-      documents: openDocumentsSnapshot(),
-      editors: editorLayout,
-    };
+    return { ...runtimeSnapshot(), extensions };
   },
   onRequest: async (envelope) => {
     if (!hostSession.current) throw new RpcError('CANCELLED', 'La generación finalizó.');

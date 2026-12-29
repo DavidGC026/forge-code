@@ -466,6 +466,7 @@ export interface ExtensionHostState {
 /** Host traffic the renderer is allowed to observe. Requests never travel
  *  this way: main is the only broker (design §1.2). */
 export type ExtensionHostEvent =
+  | { type: 'separate-error'; generation: number; extensionId: string; message: string }
   | { type: 'state'; state: ExtensionHostState }
   | {
       type: 'logs';

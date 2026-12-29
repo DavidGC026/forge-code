@@ -261,7 +261,7 @@ export class UtilityProcessExtensionHost implements ExtensionHost {
         restartsInWindow: this.restartTimestamps.length,
         lastError: {
           code: 'HOST_UNAVAILABLE',
-          message: `Extension Host deshabilitado: ${this.restartTimestamps.length} reinicios en ${Math.round(windowMs / 1_000)} s.`,
+          message: budget === 0 ? error.message : `Extension Host deshabilitado: ${this.restartTimestamps.length} reinicios en ${Math.round(windowMs / 1_000)} s.`,
         },
       });
       return;

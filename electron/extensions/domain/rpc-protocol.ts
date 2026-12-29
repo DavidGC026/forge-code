@@ -144,6 +144,7 @@ export function methodFamily(method: string): string {
  * has no business knowing about themes or menus.
  */
 export interface ExtensionHostDescriptor {
+  target?: import('./host-placement').HostTarget;
   id: string;
   version: string;
   /** Absolute install directory. The entrypoint may not resolve outside it. */
@@ -162,7 +163,8 @@ export function isExtensionHostDescriptor(value: unknown): value is ExtensionHos
   if (value === null || typeof value !== 'object') return false;
   const descriptor = value as Partial<ExtensionHostDescriptor>;
   return (
-    typeof descriptor.id === 'string' && descriptor.id !== ''
+    (descriptor.target === undefined || ['node', 'web', 'ssh'].includes(descriptor.target))
+    && typeof descriptor.id === 'string' && descriptor.id !== ''
     && typeof descriptor.version === 'string'
     && typeof descriptor.dir === 'string' && descriptor.dir !== ''
     && (descriptor.main === null || typeof descriptor.main === 'string')

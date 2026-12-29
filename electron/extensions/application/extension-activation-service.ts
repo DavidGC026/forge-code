@@ -86,6 +86,12 @@ export class ExtensionActivationService {
   /** Drops per-generation state. A new host knows nothing of what the old
    *  one activated. */
   handleHostEvent(event: ExtensionHostEvent): void {
+    if (event.type === 'separate-error' && event.generation === this.generation && this.states.get(event.extensionId) === 'active') {
+      this.states.set(event.extensionId, 'failed');
+      this.activationFailures.push({ id: event.extensionId, reason: 'host', code: 'HOST_UNAVAILABLE',
+        message: event.message, at: Date.now() });
+      this.options.onDidChange?.();
+    }
     if (event.type !== 'state') return;
     const { status, generation } = event.state;
     if (generation !== this.generation || status === 'stopped' || status === 'disabled') {

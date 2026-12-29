@@ -29,3 +29,18 @@ adaptador.
 Referencias de diseño en [Extension Host](https://code.visualstudio.com/api/advanced-topics/extension-host),
 [Web Extensions](https://code.visualstudio.com/api/extension-guides/web-extensions) y
 [Virtual Workspaces](https://code.visualstudio.com/api/extension-guides/virtual-workspaces).
+
+## M9.2 · Coordinador de procesos
+
+`RoutedExtensionHost` separa los descriptores de Node local de los que
+necesitan un proceso propio. Cada entorno separado comienza con la primera
+activación y el estado actual del editor. Se comparten cambios de documentos,
+configuración, tema y selección. Los comandos, solicitudes de proveedores
+y eventos de interfaz llevan la identidad de la extensión. Al cambiar de
+proyecto o generación se cierran los procesos anteriores.
+
+El protocolo y el manejo de mensajes se comparten. Solo el adaptador decide
+cómo arrancar el proceso, cómo cargar código y qué solicitudes admite. Las
+pruebas de `routed-host.test.cjs` usan lanzadores simulados para comprobar
+la separación de descriptores, la activación única, la propagación de cambios,
+el rechazo de otra identidad y el cierre de un proceso aislado.

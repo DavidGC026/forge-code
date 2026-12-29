@@ -83,6 +83,7 @@ export interface ExtensionActivationReport {
 
 export type ExtensionHostEvent =
   | { type: 'state'; state: ExtensionHostState }
+  | { type: 'separate-error'; generation: number; extensionId: string; message: string }
   /** Aggregated `diagnostics.log` batch (design §3.4). */
   | { type: 'logs'; generation: number; entries: RpcLogEntry[] }
   /** Host-originated notification other than logs. */
