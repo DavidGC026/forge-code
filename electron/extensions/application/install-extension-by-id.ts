@@ -1,3 +1,4 @@
+import type { CatalogChoice } from '../domain/catalog';
 import type { CatalogExtensionMetadata, ExtensionCatalog } from './ports/extension-catalog';
 import type { ExtensionRegistry } from './ports/extension-registry';
 import type { InstallExtensionFromVsix } from './install-extension-from-vsix';
@@ -41,11 +42,11 @@ export class InstallExtensionById {
     this.maxExtensions = options.maxExtensions ?? 32;
   }
 
-  async install(extensionId: string): Promise<InstalledExtensionRecord> {
+  async install(extensionId: string, choice?: CatalogChoice): Promise<InstalledExtensionRecord> {
     const rootId = extensionId.trim().toLowerCase();
     const visited = new Set<string>();
     const pending: PlanStep[] = [];
-    await this.resolve(rootId, true, rootId, visited, pending);
+    await this.resolve(rootId, true, rootId, visited, pending, choice);
 
     let rootRecord: InstalledExtensionRecord | null = null;
     while (pending.length > 0) {
@@ -95,6 +96,7 @@ export class InstallExtensionById {
     rootId: string,
     visited: Set<string>,
     plan: PlanStep[],
+    choice?: CatalogChoice,
   ): Promise<void> {
     if (visited.has(id)) return;
     visited.add(id);
@@ -111,7 +113,7 @@ export class InstallExtensionById {
 
     let meta: CatalogExtensionMetadata;
     try {
-      meta = await this.options.catalog.latestMetadata(id);
+      meta = await this.options.catalog.latestMetadata(id, choice);
     } catch (err) {
       if (isRoot) throw err;
       if (required) {
@@ -134,11 +136,11 @@ export class InstallExtensionById {
   }
 
   private async downloadAndInstall({ id, meta }: PlanStep): Promise<InstalledExtensionRecord> {
-    const vsixPath = await this.options.catalog.downloadLatestVsix(id);
+    const { file, sha256, source } = await this.options.catalog.downloadVsix(meta);
     try {
-      return this.options.installer.install(vsixPath, { id, version: meta.version });
+      return this.options.installer.install(file, { id, version: meta.version, sha256, source });
     } finally {
-      this.options.deleteTempFile(vsixPath);
+      this.options.deleteTempFile(file);
     }
   }
 }

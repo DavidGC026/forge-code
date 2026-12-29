@@ -55,3 +55,37 @@ detecta corrupción accidental y se comprueba por separado de la firma.
 
 Referencias del [formato ZIP](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)
 y de los [límites de zlib](https://nodejs.org/api/zlib.html).
+
+## M10.3 · Versiones y procedencia
+
+El adaptador consulta la [API de Open VSX](https://open-vsx.org/v3/api-docs).
+Prioriza el paquete de la plataforma local y admite los destinos universal
+y web. Filtra las versiones por `engines.vscode`, disponibilidad y canal.
+El canal estable excluye preliminares. El canal de prueba admite ambas.
+La lista reciente se acota a seis páginas de cien resultados y se detiene
+cuando reúne al menos sesenta versiones para el equipo o agota el listado.
+La selección de una versión exacta usa una consulta independiente. Las
+consultas iguales comparten una caché de un minuto, salvo si fallan.
+
+La descarga usa la URL de esa versión. El cliente omite credenciales, limita
+tiempo y bytes recibidos y comprueba el origen antes de cada redirección.
+Solo admite la API HTTPS del registro y su CDN de Eclipse como destino de
+redirección. Se verifica la huella SHA-256 publicada y, si se anuncia una
+firma, la firma Ed25519 de los bytes completos con la clave pública obtenida
+de la API. Una firma incompleta o inválida cancela la instalación. La
+extracción vuelve a comprobar la huella antes de activar la copia.
+
+El registro conserva la procedencia de cada versión, incluso tras revertir.
+Distingue VSIX local, firma verificada, solo huella y sin comprobante. La
+clave y los comprobantes proceden del mismo registro. La firma acredita
+el archivo distribuido por ese servicio. No evalúa el comportamiento
+del código, la identidad del editor ni cambios en la carpeta extraída.
+Forge verifica la firma del archivo completo y deja la revisión del
+manifiesto de firma al ensayo independiente con
+[node-ovsx-sign](https://www.npmjs.com/package/node-ovsx-sign).
+
+Las pruebas de `open-vsx.test.cjs` usan un registro simulado y claves
+efímeras. En Linux también se probó el registro público con Electron.
+Se instalaron Prettier 11.0.3 y ESLint 2.4.4, se seleccionó Prettier
+10.4.0, se detectó la actualización y se revirtió a 11.0.3. Las tres
+huellas coinciden con el [corpus](./extensions-public-corpus.md).

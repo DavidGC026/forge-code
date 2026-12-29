@@ -111,6 +111,8 @@ import { ForgeWorkspaceSettingsStore } from './extensions/infrastructure/forge-w
 import { InstallExtensionById } from './extensions/application/install-extension-by-id';
 import { InstallExtensionFromVsix } from './extensions/application/install-extension-from-vsix';
 import { RollbackExtension } from './extensions/application/rollback-extension';
+import type { CatalogChoice } from './extensions/domain/catalog';
+import { catalogFetch } from './extensions/infrastructure/open-vsx/electron-fetch';
 import { OpenVsxCatalog } from './extensions/infrastructure/open-vsx-catalog';
 import { VsixPackageStore } from './extensions/infrastructure/vsix-package-store';
 import { FileGrammarContributionReader } from './extensions/infrastructure/grammar-contribution-reader';
@@ -200,6 +202,8 @@ function entryToPayload(
     compatibility,
     enabled: entry.enabled,
     previousVersion: entry.previousVersion?.version ?? null,
+    source: entry.source, sha256: entry.sha256, enginesVscode: entry.enginesVscode,
+    extensionDependencies: entry.extensionDependencies, extensionPack: entry.extensionPack,
     themes,
     iconThemes, productIcons,
     snippets,
@@ -299,7 +303,7 @@ const installFromVsix = new InstallExtensionFromVsix({
 
 const catalog = new OpenVsxCatalog({
   tempDir: () => app.getPath('temp'),
-  fetchImpl: net.fetch,
+  fetchImpl: catalogFetch,
 });
 
 const installById = new InstallExtensionById({
@@ -476,8 +480,10 @@ export function sweepExtensionStore(): void {
 // Open VSX (open-vsx.org) is the vendor-neutral extension registry used by
 // VSCode forks — the Microsoft marketplace is licensed for MS products only.
 
-export async function installFromOpenVsx(extensionId: string): Promise<InstalledExtensionPayload> {
-  const record = await installById.install(extensionId);
+export const catalogVersions = (id: string) => catalog.versions(id);
+
+export async function installFromOpenVsx(extensionId: string, choice?: CatalogChoice): Promise<InstalledExtensionPayload> {
+  const record = await installById.install(extensionId, choice);
   remotePermissions.forget(record.id);
   return entryToPayload(record);
 }

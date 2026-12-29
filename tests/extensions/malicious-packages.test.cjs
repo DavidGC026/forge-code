@@ -176,7 +176,7 @@ test('a marketplace download declaring another identity is refused before promot
         extensionDependencies: [],
         extensionPack: [],
       }),
-      downloadLatestVsix: async () => vsixPath,
+      downloadVsix: async () => ({ file: vsixPath }),
     },
     installer: h.useCase,
     registry: h.registry,

@@ -1,3 +1,4 @@
+import type { CatalogChoice } from '../../../electron/extensions/domain/catalog';
 import { compileWorkspaceGlob } from '../../../electron/extensions/domain/glob-matcher';
 import { associations, refreshTabLanguages } from '../../extensions/languageAssociations';
 import { getLanguageFromPath } from '../../types';
@@ -83,7 +84,7 @@ export interface ExtensionSlice {
   installVsixExtension: () => Promise<string | null>;
   /** Download `publisher.name` from Open VSX and install it. Shows the
    *  Extensions panel so progress/errors are visible. */
-  installExtensionById: (extensionId: string) => Promise<string | null>;
+  installExtensionById: (extensionId: string, choice?: CatalogChoice) => Promise<string | null>;
   uninstallExtension: (id: string) => Promise<void>;
   /** Enables/disables an installed extension; contributions follow suit. */
   setExtensionEnabled: (id: string, enabled: boolean) => Promise<void>;
@@ -376,7 +377,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
     }
   },
 
-  installExtensionById: async (extensionId: string) => {
+  installExtensionById: async (extensionId: string, choice?: CatalogChoice) => {
     // Make the Extensions panel visible so the spinner / error has a home —
     // this action is usually triggered from the command palette.
     set({
@@ -389,7 +390,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
       if (!window.electronAPI?.ext?.installFromOpenVsx) {
         throw new Error('La instalación desde Marketplace requiere abrir Forge como app de Electron.');
       }
-      const installed = await window.electronAPI.ext.installFromOpenVsx(extensionId);
+      const installed = await window.electronAPI.ext.installFromOpenVsx(extensionId, choice);
       await get().refreshExtensions();
       const firstTheme = installed.themes[0];
       if (firstTheme) {

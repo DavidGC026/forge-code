@@ -1,129 +1,108 @@
-import * as crypto from 'crypto';
-import * as fs from 'fs';
-import * as path from 'path';
-import type {
-  CatalogExtensionMetadata,
-  ExtensionCatalog,
-} from '../application/ports/extension-catalog';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { maxArchiveBytes } from '../../zip';
+import type { CatalogDownload, CatalogExtensionMetadata, ExtensionCatalog } from '../application/ports/extension-catalog';
+import { catalogChoice, type CatalogChoice } from '../domain/catalog';
 import { ExtensionInstallError } from '../domain/extension-install-error';
+import { FORGE_VSCODE_API_VERSION } from '../domain/vscode-engine';
+import { RegistryHttp, type CatalogFetch } from './open-vsx/http';
+import { verifyPackage } from './open-vsx/integrity';
+import { artifacts, fields, preferPlatform, referenceIds, registryId, release, type Release } from './open-vsx/releases';
 
-// Open VSX (open-vsx.org) is the vendor-neutral extension registry used by
-// VSCode forks — the Microsoft marketplace is licensed for MS products only.
+export type { CatalogFetch };
 
-/** Minimal fetch shape compatible with both global fetch and Electron's
- *  `net.fetch` (whose input type omits URL). The catalog only passes URLs
- *  as strings. */
-export type CatalogFetch = (input: string) => Promise<Response>;
-
-export interface OpenVsxCatalogOptions {
-  /** Directory for downloaded VSIX files (e.g. Electron's temp path). */
+export type OpenVsxCatalogOptions = {
   tempDir: () => string;
-  /** Injected so Electron can pass `net.fetch`; defaults to global fetch. */
   fetchImpl?: CatalogFetch;
   baseUrl?: string;
-}
+  platform?: string;
+};
+type Cached = { timestamp: number; releases: Promise<Release[]> };
 
-const EXTENSION_ID_PATTERN = /^([A-Za-z0-9][\w.-]*)\.([A-Za-z0-9][\w-]*)$/;
-
-/** Open VSX reports dependencies/bundled extensions as reference objects. */
-function referencedIds(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const ids = new Set<string>();
-  for (const entry of value) {
-    const id =
-      typeof entry === 'string'
-        ? entry
-        : entry && typeof entry === 'object'
-          ? `${(entry as any).namespace}.${(entry as any).extension}`
-          : '';
-    const normalized = id.trim().toLowerCase();
-    if (EXTENSION_ID_PATTERN.test(normalized)) ids.add(normalized);
-  }
-  return [...ids];
-}
-
+/** Selection and download use one metadata snapshot per release. No
+ * "latest" lookup is allowed between dependency resolution and install. */
 export class OpenVsxCatalog implements ExtensionCatalog {
-  private readonly fetchImpl: CatalogFetch;
-  private readonly baseUrl: string;
-
-  constructor(private readonly options: OpenVsxCatalogOptions) {
-    this.fetchImpl = options.fetchImpl ?? fetch;
-    this.baseUrl = options.baseUrl ?? 'https://open-vsx.org';
+  readonly http: RegistryHttp;
+  private platform: string;
+  private cache = new Map<string, Cached>();
+  private plans = new WeakMap<CatalogExtensionMetadata, Release>();
+  constructor(private options: OpenVsxCatalogOptions) {
+    this.http = new RegistryHttp(options.fetchImpl ?? fetch, options.baseUrl);
+    this.platform = options.platform ?? process.platform + '-' + (process.arch === 'arm' ? 'armhf' : process.arch);
   }
 
-  async latestMetadata(extensionId: string): Promise<CatalogExtensionMetadata> {
-    const { namespace, name } = this.parseId(extensionId);
-    const meta = await this.fetchLatest(namespace, name);
-    if (typeof meta?.version !== 'string' || !meta.version) {
-      throw new ExtensionInstallError(
-        'download-failed',
-        `Open VSX no reporta una versión para "${namespace}.${name}".`,
-      );
+  private async query(id: string, version?: string) {
+    const releases: Release[] = [];
+    let offset = 0;
+    for (let page = 0; page < 6; page++) {
+      const params = new URLSearchParams({ extensionId: id, includeAllVersions: 'true', size: '100', offset: String(offset) });
+      if (version) params.set('extensionVersion', version);
+      const result = fields(await this.http.json('/api/v2/-/query?' + params));
+      if (result.error || !Array.isArray(result.extensions))
+        throw new ExtensionInstallError('download-failed', 'Open VSX no devolvió la lista de versiones.');
+      for (const raw of result.extensions) {
+        const entry = release(id, raw);
+        if (entry && (!version || entry.info.version === version)) releases.push(entry);
+      }
+      offset += result.extensions.length;
+      if (!result.extensions.length || offset >= Number(result.totalSize) || version ||
+        preferPlatform(releases, this.platform).length >= 60) break;
     }
-    return {
-      id: `${namespace}.${name}`.toLowerCase(),
-      version: meta.version,
-      extensionDependencies: referencedIds(meta?.dependencies),
-      extensionPack: referencedIds(meta?.bundledExtensions),
+    return preferPlatform(releases, this.platform);
+  }
+
+  private list(id: string, version?: string) {
+    const key = id + '@' + (version ?? '*');
+    const recent = this.cache.get(key);
+    if (recent && Date.now() - recent.timestamp < 60_000) return recent.releases;
+    const releases = this.query(id, version);
+    this.cache.delete(key);
+    if (this.cache.size >= 24) this.cache.delete(this.cache.keys().next().value!);
+    this.cache.set(key, { timestamp: Date.now(), releases });
+    releases.catch(() => { if (this.cache.get(key)?.releases === releases) this.cache.delete(key); });
+    return releases;
+  }
+
+  async versions(extension: string) {
+    return (await this.list(registryId(extension))).map(item => item.info);
+  }
+
+  async latestMetadata(extension: string, selection?: CatalogChoice): Promise<CatalogExtensionMetadata> {
+    const id = registryId(extension);
+    const { version, channel } = catalogChoice(selection);
+    const releases = await this.list(id, version);
+    const item = releases.find(({ info }) => info.available && info.compatible &&
+      (!info.preRelease || channel === 'preview'));
+    if (!item) {
+      if (!releases.length) throw new ExtensionInstallError('not-found', 'No hay una versión para este equipo de ' + id + '.');
+      throw new ExtensionInstallError('incompatible-engine', 'No se encontró una versión disponible de ' + id +
+        ' para la API ' + FORGE_VSCODE_API_VERSION + ' en el canal seleccionado.');
+    }
+    const meta = {
+      id, version: item.info.version, extensionDependencies: referenceIds(item.data.dependencies),
+      extensionPack: referenceIds(item.data.bundledExtensions),
     };
+    this.plans.set(meta, item);
+    return meta;
   }
 
-  async downloadLatestVsix(extensionId: string): Promise<string> {
-    const { namespace, name } = this.parseId(extensionId);
-    const meta = await this.fetchLatest(namespace, name);
-    const downloadUrl: string | undefined = meta?.files?.download;
-    if (!downloadUrl) {
-      throw new ExtensionInstallError(
-        'download-failed',
-        `"${namespace}.${name}" no tiene un paquete descargable en Open VSX.`,
-      );
+  async downloadVsix(metadata: CatalogExtensionMetadata): Promise<CatalogDownload> {
+    const item = this.plans.get(metadata);
+    if (!item || metadata.id !== item.id || metadata.version !== item.info.version)
+      throw new ExtensionInstallError('integrity-failed', 'El paquete no coincide con la selección.');
+    const files = artifacts(this.http, item);
+    const buffer = await this.http.bytes(files.download, maxArchiveBytes, 120_000);
+    const { sha256, verification } = await verifyPackage(this.http, files, buffer);
+    const file = path.join(this.options.tempDir(), 'forge-vsix-' + crypto.randomUUID() + '.vsix');
+    const handle = await fs.promises.open(file, 'wx', 0o600);
+    try {
+      try { await handle.writeFile(buffer); } finally { await handle.close(); }
+    } catch (error) {
+      await fs.promises.rm(file, { force: true });
+      throw error;
     }
-
-    const dlRes = await this.fetchImpl(downloadUrl);
-    if (!dlRes.ok) {
-      throw new ExtensionInstallError(
-        'download-failed',
-        `La descarga del VSIX falló (HTTP ${dlRes.status}).`,
-      );
-    }
-    const buffer = Buffer.from(await dlRes.arrayBuffer());
-
-    const tmpPath = path.join(
-      this.options.tempDir(),
-      `forge-vsix-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.vsix`,
-    );
-    fs.writeFileSync(tmpPath, buffer);
-    return tmpPath;
-  }
-
-  private parseId(extensionId: string): { namespace: string; name: string } {
-    const match = extensionId.trim().match(EXTENSION_ID_PATTERN);
-    if (!match) {
-      throw new ExtensionInstallError(
-        'not-found',
-        `Identificador inválido: "${extensionId}". Usa el formato publisher.nombre ` +
-          '(ej. dracula-theme.theme-dracula).',
-      );
-    }
-    return { namespace: match[1], name: match[2] };
-  }
-
-  private async fetchLatest(namespace: string, name: string): Promise<any> {
-    const metaRes = await this.fetchImpl(
-      `${this.baseUrl}/api/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/latest`,
-    );
-    if (metaRes.status === 404) {
-      throw new ExtensionInstallError(
-        'not-found',
-        `No se encontró "${namespace}.${name}" en Open VSX (open-vsx.org).`,
-      );
-    }
-    if (!metaRes.ok) {
-      throw new ExtensionInstallError(
-        'download-failed',
-        `Open VSX respondió ${metaRes.status} al buscar "${namespace}.${name}".`,
-      );
-    }
-    return metaRes.json();
+    const { targetPlatform, preRelease } = item.info;
+    return { file, sha256, source: { kind: 'open-vsx', targetPlatform, preRelease, verification } };
   }
 }

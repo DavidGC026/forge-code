@@ -1,3 +1,4 @@
+import type { CatalogChoice, CatalogVersion } from '../electron/extensions/domain/catalog';
 import { displayPath } from './store/utils/editorPaths.ts';
 import { associations } from './extensions/languageAssociations.ts';
 
@@ -604,6 +605,11 @@ export interface InstalledExtension {
   enabled: boolean;
   /** Retained version an explicit rollback would return to, if any. */
   previousVersion: string | null;
+  source?: import('../electron/extensions/domain/catalog').PackageSource;
+  sha256?: string;
+  enginesVscode?: string | null;
+  extensionPack?: string[];
+  extensionDependencies?: string[];
   themes: ExtensionTheme[];
   snippets: ExtensionSnippets[];
   languages: ExtensionLanguageContribution[];
@@ -963,7 +969,8 @@ export interface ElectronAPI {
      *  installed extension payload, or null if the dialog was cancelled. */
     installVsix: () => Promise<InstalledExtension | null>;
     /** Downloads and installs `publisher.name` from open-vsx.org. */
-    installFromOpenVsx: (extensionId: string) => Promise<InstalledExtension>;
+    versions: (id: string) => Promise<CatalogVersion[]>;
+    installFromOpenVsx: (extensionId: string, choice?: CatalogChoice) => Promise<InstalledExtension>;
     searchOpenVsx: (query: string, size?: number) => Promise<MarketplaceSearchResult>;
     /** Full metadata + README for the extension-detail tab. */
     detail: (extensionId: string) => Promise<MarketplaceExtensionDetail>;

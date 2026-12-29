@@ -207,10 +207,11 @@ export interface InstalledExtensionRecord extends NormalizedExtensionManifest {
   dir: string;
   /** sha256 (hex) of the VSIX the version was installed from, when known. */
   sha256?: string;
+  source?: import('./catalog').PackageSource;
   /** Disabled extensions stay installed but contribute nothing. */
   enabled: boolean;
   /** Retained previous install, kept on disk to support explicit rollback. */
-  previousVersion?: { version: string; sha256?: string };
+  previousVersion?: { version: string; sha256?: string; source?: import('./catalog').PackageSource };
 }
 
 // ── Manifest validation ─────────────────────────────────────────────────

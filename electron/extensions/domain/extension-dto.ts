@@ -167,6 +167,11 @@ export interface InstalledExtensionPayload {
   enabled: boolean;
   /** Retained version an explicit rollback would return to, if any. */
   previousVersion: string | null;
+  source?: import('./catalog').PackageSource;
+  sha256?: string;
+  enginesVscode?: string | null;
+  extensionPack?: string[];
+  extensionDependencies?: string[];
   themes: ExtensionThemePayload[];
   snippets: ExtensionSnippetsPayload[];
   productIcons?: import('./product-icons').ProductIcons;

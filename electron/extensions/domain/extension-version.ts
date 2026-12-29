@@ -5,6 +5,7 @@
 // string so exotic versions order deterministically instead of throwing.
 
 function mainAndPrerelease(version: string): [string, string | null] {
+  version = version.split('+', 1)[0];
   const idx = version.indexOf('-');
   return idx === -1 ? [version, null] : [version.slice(0, idx), version.slice(idx + 1)];
 }
@@ -31,7 +32,17 @@ export function compareExtensionVersions(a: string, b: string): number {
   if (aPre === bPre) return 0;
   if (aPre === null) return 1;
   if (bPre === null) return -1;
-  return aPre < bPre ? -1 : aPre > bPre ? 1 : 0;
+  const left = aPre.split('.');
+  const right = bPre.split('.');
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const a = left[i], b = right[i];
+    if (a === b) continue;
+    const an = /^\d+$/.test(a), bn = /^\d+$/.test(b);
+    if (an !== bn) return an ? -1 : 1;
+    if (an && a.length !== b.length) return a.length - b.length;
+    return a < b ? -1 : 1;
+  }
+  return left.length - right.length;
 }
 
 /** True when `candidate` is strictly newer than `installed`. */

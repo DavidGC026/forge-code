@@ -50,8 +50,10 @@ export class RollbackExtension {
       dir: previousDir,
       ...(previous.sha256 ? { sha256: previous.sha256 } : {}),
       enabled: current.enabled,
+      ...(previous.source && { source: previous.source }),
       previousVersion: {
         version: current.version,
+        ...(current.source && { source: current.source }),
         ...(current.sha256 ? { sha256: current.sha256 } : {}),
       },
     };

@@ -112,6 +112,7 @@ test('upgrading retains exactly the previous version for rollback', (t) => {
   assert.deepEqual(h.registry.get(v2.id).previousVersion, {
     version: '1.0.0',
     sha256: v1.sha256,
+    source: { kind: 'local' },
   });
   assert.ok(fs.existsSync(v1.dir), 'previous version stays on disk for rollback');
   assert.ok(fs.existsSync(v2.dir));
@@ -394,11 +395,13 @@ function createCatalogHarness(packages) {
         extensionPack: manifest.extensionPack || [],
       };
     },
-    async downloadLatestVsix(id) {
+    async downloadVsix({ id }) {
       downloads.push(id);
       const source = packages[id];
       if (!source) throw notFound(id);
-      return writeVsix(h.tempRoot, [{ name: 'extension/package.json', data: source }]);
+      const file = writeVsix(h.tempRoot, [{ name: 'extension/package.json', data: source }]);
+      return { file, sha256: require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
+        source: { kind: 'open-vsx', verification: 'sha256', targetPlatform: 'universal', preRelease: false } };
     },
   };
   const { InstallExtensionById } = require(
@@ -543,7 +546,7 @@ test('update check reports only extensions with a newer catalog version', async 
         if (latest === null) throw new Error('catálogo caído');
         return { id, version: latest, extensionDependencies: [], extensionPack: [] };
       },
-      async downloadLatestVsix() { throw new Error('unused'); },
+      async downloadVsix() { throw new Error('unused'); },
     },
   });
 

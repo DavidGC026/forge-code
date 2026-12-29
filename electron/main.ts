@@ -36,6 +36,7 @@ import {
 import {
   installVsix,
   installFromOpenVsx,
+  catalogVersions,
   searchOpenVsx,
   getOpenVsxDetail,
   listExtensions,
@@ -1780,11 +1781,13 @@ ipcMain.handle('ext:installVsix', async () => {
   return result;
 });
 
-ipcMain.handle('ext:installFromOpenVsx', async (_event, extensionId: string) => {
+ipcMain.handle('ext:versions', (_event, id: string) => catalogVersions(id));
+
+ipcMain.handle('ext:installFromOpenVsx', async (_event, extensionId: string, choice?: import('./extensions/domain/catalog').CatalogChoice) => {
   if (typeof extensionId !== 'string' || !extensionId.trim()) {
     throw new Error('Identificador de extensión requerido.');
   }
-  const result = await installFromOpenVsx(extensionId);
+  const result = await installFromOpenVsx(extensionId, choice);
   await syncExtensionHost('instalación desde Open VSX');
   return result;
 });

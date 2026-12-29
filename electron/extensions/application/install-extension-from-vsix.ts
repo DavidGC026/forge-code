@@ -1,3 +1,4 @@
+import type { PackageSource } from '../domain/catalog';
 import type { ExtensionPackageStore } from './ports/extension-package-store';
 import type { ExtensionRegistry } from './ports/extension-registry';
 import { ExtensionInstallError } from '../domain/extension-install-error';
@@ -27,7 +28,7 @@ export class InstallExtensionFromVsix {
     this.warn = options.warn ?? ((message) => console.warn('[forge:ext]', message));
   }
 
-  install(vsixPath: string, expected?: { id: string; version: string; sha256?: string }): InstalledExtensionRecord {
+  install(vsixPath: string, expected?: { id: string; version: string; sha256?: string; source?: PackageSource }): InstalledExtensionRecord {
     const staged = this.options.packageStore.stage(vsixPath);
     try {
       if (expected) {
@@ -58,11 +59,13 @@ export class InstallExtensionFromVsix {
       // An upgrade keeps the user's enabled/disabled choice for the extension.
       const previous = this.options.registry.get(staged.manifest.id);
       const previousVersion = previous && previous.version !== staged.manifest.version
-        ? { version: previous.version, ...(previous.sha256 && { sha256: previous.sha256 }) }
+        ? { version: previous.version, ...(previous.sha256 && { sha256: previous.sha256 }),
+            ...(previous.source && { source: previous.source }) }
         : previous?.previousVersion;
       const record = this.options.packageStore.commit(staged, dir => {
         const next: InstalledExtensionRecord = {
           ...staged.manifest, dir, sha256: staged.sha256, enabled: previous?.enabled ?? true,
+          source: expected?.source ?? { kind: 'local' },
           ...(previousVersion && { previousVersion }),
         };
         this.options.registry.upsert(next);
