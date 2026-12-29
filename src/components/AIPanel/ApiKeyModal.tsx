@@ -339,8 +339,8 @@ export default function ApiKeyModal() {
               </button>
             </div>
             <p className="mt-2 text-[11px] text-forge-text-dim leading-relaxed">
-              Tu clave se guarda solo en este equipo (electron-store local) y
-              nunca se envía a ningún servidor de Forge.
+              La clave se guarda en la configuración local del perfil y se usa
+              para las solicitudes al proveedor elegido.
             </p>
           </div>
 

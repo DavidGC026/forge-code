@@ -86,7 +86,7 @@ compatibilidad de datos: [brand-and-rename.md](./docs/brand-and-rename.md).
 
 ## Requisitos
 
-- Node.js 22.12+ (requerido por `@electron/rebuild`) y [pnpm](https://pnpm.io)
+- Node.js 22.13+ y [pnpm](https://pnpm.io) 11.11.0. El instalador de pnpm 11 requiere Node 22.13 o posterior.
 - `git` en el PATH (Source Control)
 - cliente OpenSSH (`ssh`) si vas a abrir un workspace remoto
 - Los CLIs de los agentes de terminal (`codex`, `claude`, `cursor-agent`,
@@ -100,7 +100,7 @@ Tras clonar, entra en la carpeta y prepara el módulo nativo `node-pty`:
 ```bash
 git clone git@github.com:DavidGC026/forge-code.git
 cd forge-code
-pnpm install
+pnpm install --frozen-lockfile
 pnpm rebuild:native
 ```
 
@@ -136,9 +136,11 @@ Repositorios, publicación y descargas: [repositories-and-releases.md](./docs/re
 ## Empaquetado
 
 `pnpm package` corre `scripts/prepare-pack.mjs` y luego electron-builder
-sobre `.electron-pack/`. El script aplana el store de pnpm porque
-electron-builder no sigue `node_modules/.pnpm`. Salida: AppImage en
-`release/` con el nombre de producto **Forge Code**. `node-pty` va fuera
+sobre `.electron-pack/`. El script sigue los enlaces de pnpm desde cada
+paquete, anida las versiones en conflicto y comprueba el árbol preparado
+antes de empaquetar. Si falta una dependencia de producción, el proceso
+se detiene. El AppImage queda en `release/` con el nombre de producto
+**Forge Code**. `node-pty` va fuera
 del asar (`asarUnpack`). El paquete se llama `forge-code`; el identificador
 instalable continúa siendo `com.forge.app` por compatibilidad.
 

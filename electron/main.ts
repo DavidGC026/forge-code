@@ -1434,11 +1434,7 @@ ipcMain.on('lsp:notification', (_event, method: string, params: any) => {
 
 // ── AI providers / Agent ─────────────────────────────────────────────────
 //
-// API keys live in the same JSON config file used for `lastWorkspace`.
-// electron-store is installed as a dependency, but our main process is
-// compiled to CommonJS while electron-store v11 is ESM-only — so we just
-// extend the existing fs-based helpers, which provide identical "stored
-// locally, never leaves the machine" semantics.
+// AI configuration belongs to the current profile.
 
 interface AIConfig {
   apiKeys?: Partial<Record<ProviderId, string>>;

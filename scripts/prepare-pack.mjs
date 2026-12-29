@@ -1,73 +1,23 @@
 /**
  * Build a self-contained staging directory for electron-builder.
  *
- * pnpm keeps dependencies inside `.pnpm/…`; electron-builder only bundles
- * top-level node_modules entries. We flatten production deps into
- * `.electron-pack/node_modules` without mutating the dev tree.
+ * Copy the resolved production graph into a disposable directory.
+ * The installed node_modules tree and development tools stay untouched.
  */
+import { stageDependencies } from './stage-dependencies.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pnpmDir = path.join(root, 'node_modules', '.pnpm');
 const stagingRoot = path.join(root, '.electron-pack');
 const stagingNodeModules = path.join(stagingRoot, 'node_modules');
-
-function findVirtualNodeModules(packageName) {
-  if (packageName.startsWith('@')) {
-    const [scope, name] = packageName.split('/');
-    const prefix = `${scope}+${name}@`;
-    const entry = fs.readdirSync(pnpmDir).find((dir) => dir.startsWith(prefix));
-    if (!entry) return null;
-    return path.join(pnpmDir, entry, 'node_modules');
-  }
-
-  const entry = fs
-    .readdirSync(pnpmDir)
-    .find((name) => name.startsWith(`${packageName}@`));
-  if (!entry) return null;
-  return path.join(pnpmDir, entry, 'node_modules');
-}
-
-function ensurePackage(packageName, seen = new Set()) {
-  if (seen.has(packageName)) return;
-  seen.add(packageName);
-
-  const virtualNodeModules = findVirtualNodeModules(packageName);
-  if (!virtualNodeModules) {
-    console.warn(`[prepare-pack] ${packageName} not found in .pnpm`);
-    return;
-  }
-
-  const src = path.join(virtualNodeModules, packageName);
-  const dest = path.join(stagingNodeModules, packageName);
-  if (!fs.existsSync(src)) {
-    console.warn(`[prepare-pack] ${packageName} source missing`);
-    return;
-  }
-
-  if (!fs.existsSync(dest)) {
-    fs.cpSync(src, dest, { recursive: true, dereference: true });
-    console.log(`[prepare-pack] copied ${packageName}`);
-  }
-
-  const pkg = JSON.parse(fs.readFileSync(path.join(src, 'package.json'), 'utf8'));
-  for (const dep of Object.keys(pkg.dependencies ?? {})) {
-    ensurePackage(dep, seen);
-  }
-}
 
 function copyIfExists(from, to) {
   if (!fs.existsSync(from)) {
     throw new Error(`[prepare-pack] required path missing: ${from}`);
   }
   fs.cpSync(from, to, { recursive: true });
-}
-
-if (!fs.existsSync(pnpmDir)) {
-  console.error('[prepare-pack] node_modules/.pnpm not found — run pnpm install first');
-  process.exit(1);
 }
 
 // Clean staging on every run so stale deps never linger.
@@ -109,9 +59,8 @@ stagingPkg.build.electronVersion = electronVersion;
 copyIfExists(path.join(root, 'dist'), path.join(stagingRoot, 'dist'));
 copyIfExists(path.join(root, 'dist-electron'), path.join(stagingRoot, 'dist-electron'));
 
-for (const dep of Object.keys(appPkg.dependencies ?? {})) {
-  ensurePackage(dep);
-}
+const graph = stageDependencies(root, stagingRoot);
+console.log('[prepare-pack] verified', graph.packages, 'packages and', graph.edges, 'dependency resolutions');
 
 // Fail before packaging an editor that would need a CDN or a workspace
 // installation of TypeScript. These are runtime assets, even if tsc also

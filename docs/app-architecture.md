@@ -95,10 +95,10 @@ cargan `any` en varios payloads.
   archivo).
 - **Search:** find/replace de proyecto. Reutiliza `agent-tools`, no un
   motor aparte.
-- **Run:** lista de comandos del usuario (`localStorage`
-  `forge.runCommands.v1`) más scripts de `package.json`. Los lanza en
-  la terminal integrada. **No hay debugger** — las pestañas Output y
-  Debug Console del panel inferior son placeholders.
+- **Ejecutar** reúne comandos del usuario (`localStorage`
+  `forge.runCommands.v1`), scripts de `package.json`, tareas y pruebas
+  de extensiones. La [depuración DAP](./extensions-phase7-progress.md)
+  integra puntos de interrupción, variables y consola.
 - **Command palette / Quick Open:** `commandRegistry.ts` + fuzzy. Atajos
   nativos habituales (`Ctrl+P`, `Ctrl+S`, `Ctrl+B`, `` Ctrl+` ``, etc.).
 - **Live Server:** HTTP estático desde el workspace, puerto base 5500.
@@ -108,8 +108,8 @@ cargan `any` en varios payloads.
   de una extensión viven en su vista de detalle.
 
 Persistencia de layout: `localStorage`. Persistencia de producto:
-`forge-config.json` en `userData` (reemplazó a `electron-store`; la
-dependencia en `package.json` ya no se usa).
+`forge-config.json` en `userData`, con escritura atómica por perfil.
+Se retiró la dependencia de `electron-store`.
 
 `electron/app-identity.ts` se carga primero en main y conserva los perfiles
 históricos `forge` / `Forge`, incluido el almacenamiento de Chromium.
