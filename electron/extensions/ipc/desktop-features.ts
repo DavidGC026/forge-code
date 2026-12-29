@@ -197,6 +197,7 @@ export class DesktopFeatures {
     if (method === 'features.webviews') return this.webviews.service.update(owner, data as WebUpdate);
     if (method === 'features.debug') return this.debug.update(owner, data as DebugUpdate);
     if (method === 'features.tests') return this.tests.update(owner, data as TestUpdate);
+    if (method === 'features.tasks.configured') return this.tasks.configuredFor(owner, data);
     if (method === 'features.tasks') return this.tasks.update(owner, data as TaskUpdate);
     if (method === 'features.terminal') return this.terminals?.handle(owner, data as TerminalAction) ?? false;
     if (method === 'features.auth.register') return this.auth.register(owner, data as AuthRegistration);

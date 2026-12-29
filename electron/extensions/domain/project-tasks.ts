@@ -13,7 +13,7 @@ export type TaskCommand = {
 export type ProjectTask = {
   label: TaskLabel;
   command?: TaskCommand;
-  definition?: Record<string, unknown>;
+  definition?: { type: string; [key: string]: unknown };
   matches: string[];
   defaultBuild: boolean;
   depends: string[];
@@ -114,7 +114,7 @@ function task(raw: Data, folder: TaskFile): ProjectTask {
   } else {
     const definition = Object.fromEntries(Object.entries(raw).filter(([key]) => !reserved.has(key)));
     if (JSON.stringify(definition).length > 32768) invalid();
-    result.definition = definition;
+    result.definition = { ...definition, type };
   }
   return result;
 }

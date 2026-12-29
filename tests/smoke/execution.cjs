@@ -28,6 +28,13 @@ async function run({ evaluate, wait, click, key }) {
   await click('Limpiar resultados');
   await wait('la limpieza', '!document.querySelector("aside").innerText.includes("Queda una tarea pendiente")');
   console.log('Descubrimiento, ejecución y limpieza de pruebas OK');
+  await click('Ejecutar Tarea configurada');
+  await wait('la resolución en la extensión', 'electronAPI.ext.tasks.snapshot().then(s => s.runs[0]?.status === "success")');
+  const stats = await evaluate('electronAPI.ext.executeCommand("fixture.tasks.stats",[])');
+  assert.ok(stats.result.events.includes('inicio proyecto'));
+  assert.equal(stats.result.count, 5);
+  assert.equal(await evaluate('electronAPI.ext.tasks.snapshot().then(s => s.runs.length)'), 1);
+  console.log('Resolución de tasks.json por una extensión con una sola ejecución visible OK');
   await click('Ejecutar Revisión');
   await click('1 problema');
   await wait('el aviso', 'document.body.innerText.includes("Falta publicar")');
@@ -49,6 +56,10 @@ async function run({ evaluate, wait, click, key }) {
 desktop({
   fixtures: ['tasks', 'testing', 'debug'], run,
   setup(workspace) {
+    fs.mkdirSync(path.join(workspace, '.vscode'));
+    fs.writeFileSync(path.join(workspace, '.vscode/tasks.json'), JSON.stringify({
+      version: '2.0.0', tasks: [{ type: 'ensayo', id: 'proyecto', label: 'Tarea configurada', presentation: { reveal: 'never' } }],
+    }));
     fs.writeFileSync(path.join(workspace, 'tareas.txt'), 'TODO escribir pruebas\nYa revisado\nTODO publicar\n');
   },
 }).catch(error => { console.error(error); process.exitCode = 1; });

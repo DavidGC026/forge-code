@@ -1,6 +1,7 @@
 import { setMaxListeners } from 'node:events';
 import { taskLimit } from '../domain/tasks';
 import { projectTaskOwner, type ProjectCatalog, type ProjectTask } from '../domain/project-tasks';
+import type { ConfiguredLaunch } from './configured-tasks';
 import type { TaskUpdate } from '../domain/tasks';
 import type { TerminalLaunch } from '../domain/terminals';
 import { runTaskPlan, selectTask, taskPlan, type TaskResult } from './task-plans';
@@ -14,6 +15,8 @@ export type ProjectTaskOptions = {
 type Options = ProjectTaskOptions & {
   workspace(): string | null;
   trusted(): boolean;
+  activate(types: Set<string>): Promise<void>;
+  resolve(task: ProjectTask): ConfiguredLaunch | undefined;
   update(owner: string, event: TaskUpdate): boolean;
   error(message: string): void;
 };
@@ -59,7 +62,15 @@ export class ProjectTaskService {
     const { tasks } = await this.options.read(root);
     if (this.generation !== generation || signal.aborted) return false;
     try {
-      return await this.start({ tasks, root }, selectTask(tasks, label), signal);
+      const target = selectTask(tasks, label);
+      const types = new Set<string>();
+      taskPlan(tasks, target, item => {
+        if (item.definition) types.add(item.label.type);
+        return true;
+      });
+      if (types.size) await this.options.activate(types);
+      if (this.generation !== generation || signal.aborted) return false;
+      return await this.start({ tasks, root }, target, signal);
     } catch { return false; }
   }
 
@@ -82,9 +93,15 @@ export class ProjectTaskService {
     if (!valid()) throw new Error('La carpeta de la tarea cambió.');
     const file = this.options.activeFile();
     const launches = new Map<ProjectTask, TerminalLaunch>();
+    const configured = new Map<ProjectTask, ConfiguredLaunch>();
     const plan = taskPlan(tasks, task, value => {
       if (value.command) launches.set(value, this.options.prepare(value, root, file));
-      return !value.definition;
+      if (value.definition) {
+        const resolved = this.options.resolve(value);
+        if (!resolved) return false;
+        configured.set(value, resolved);
+      }
+      return true;
     });
     const source = new AbortController();
     const { signal } = source;
@@ -104,7 +121,9 @@ export class ProjectTaskService {
         if (await ready() && valid() && !signal.aborted) {
           const launch = launches.get(item);
           send({ kind: 'running', run });
-          result = launch ? await this.options.launch(run, launch, signal) : { code: 0 };
+          const provider = configured.get(item);
+          result = provider ? await provider(run, signal)
+            : launch ? await this.options.launch(run, launch, signal) : { code: 0 };
           if (result.cancelled) stop();
         }
       } catch { result = { failed: true }; }

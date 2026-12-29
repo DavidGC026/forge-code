@@ -15,11 +15,11 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const owner = 'test.tareas';
 const records = [{ id: owner, taskDefinitions: [{ type: 'local' }] }];
 const build = execution => new Task({ type: 'local' }, TaskScope.Workspace, 'Compilar', 'Taller', execution);
-function setup(t, trusted = true) {
+function setup(t, trusted = true, project) {
   const state = { trusted, provider: { provideTasks: () => [] } };
   const activated = [], launches = [], terminal = [];
   const service = new TaskService({
-    trusted: () => state.trusted, changed() {}, workspace: () => process.cwd(),
+    project, trusted: () => state.trusted, changed() {}, workspace: () => process.cwd(),
     activate: async (id, reason) => {
       activated.push([id, reason]);
       state.registration ??= tasks.registerTaskProvider('local', state.provider);
@@ -30,6 +30,7 @@ function setup(t, trusted = true) {
   const host = new HostFeatures({
     warn() {},
     send: async (id, method, event) => {
+      if (method === 'tasks.configured') return service.configuredFor(id, event);
       if (method === 'tasks') return service.update(id, event);
       assert.equal(method, 'terminal');
       terminal.push(event);
@@ -161,4 +162,93 @@ test('POSIX quoting preserves literal arguments and expands workspace paths', as
   assert.equal(launch.cwd, '/folder/a b');
   assert.equal(launch.env.ROOT, launch.cwd);
   assert.deepEqual(launch.shellArgs, ['-c', "'printf' '%s\\n' 'uno '\\'' dos' '$VAR' 'a b'"]);
+});
+
+function configuredProject() {
+  const { readProjectTasks } = require('../../dist-electron/extensions/domain/project-tasks.js');
+  const tasks = [
+    { label: 'Configurar', type: 'local', id: 'local-1', group: 'build', presentation: { reveal: 'never' } },
+    { label: 'Falta campo', type: 'local' },
+    { label: 'Ajena', type: 'another', id: 'other' },
+    { label: 'Proceso', type: 'process', command: 'private' },
+    { label: 'Encadenada', type: 'local', id: 'local-2', dependsOn: 'Configurar' },
+  ];
+  return { read: async () => readProjectTasks({ tasks }, '.vscode', process.platform), activeFile: () => null,
+    prepare() { throw new Error('No process expected'); }, launch() { assert.fail('No process expected'); } };
+}
+const configuredRecords = [{ id: owner, taskDefinitions: [{ type: 'local', required: ['id'] }] }, { id: 'other' }];
+
+test('configured task resolution is scoped to one matching provider and yields just one project execution', async t => {
+  const { state, tasks, exit, service, refresh, launches } = setup(t, true, configuredProject());
+  service.begin(configuredRecords);
+  state.provider = { provideTasks: () => [build(new ProcessExecution('demo'))], resolveTask(item) {
+    assert.equal(item.scope.uri.fsPath, process.cwd());
+    assert.equal(item.group?.id, 'build');
+    assert.deepEqual(item.definition, { type: 'local', id: 'local-1' });
+    assert.equal(item.execution, undefined);
+    item.execution = new ProcessExecution('demo', ['value']);
+    return item;
+  } };
+  await refresh();
+  assert.deepEqual((await tasks.fetchTasks()).map(item => item.name), ['Configurar', 'Compilar']);
+  assert.deepEqual(await service.configuredFor('other', ['local']), []);
+  const execute = name => service.request({ action: 'run', key: service.snapshot().tasks.find(item => item.name === name).key });
+  assert.equal(await execute('Falta campo'), false);
+  assert.equal(await execute('Ajena'), false);
+  assert.ok(await execute('Configurar'));
+  await turn();
+  assert.equal(launches.length, 1);
+  assert.equal(service.snapshot().runs.length, 1);
+  assert.equal(service.snapshot().runs[0].name, 'Configurar');
+  assert.equal(service.monitor(owner, launches[0].taskRun, process.cwd()), undefined);
+  assert.equal(service.monitor(owner, launches[0].taskRun, process.cwd()), null);
+  exit(launches[0].handle, 2, 0);
+  await turn();
+  assert.equal(service.snapshot().runs[0].status, 'success');
+  service.update('other', { kind: 'register', registration: 42, type: 'local' });
+  assert.deepEqual((await tasks.fetchTasks()).map(t => t.name), ['Compilar']);
+  assert.equal(await execute('Configurar'), false);
+});
+
+test('named provider tasks activate on demand, reject a replaced definition and propagate abort to their terminal', async t => {
+  const { state, service, activated, terminal, launches } = setup(t, true, configuredProject());
+  service.begin(configuredRecords);
+  let replace = true;
+  state.provider = { provideTasks() { return []; }, resolveTask(item) {
+    if (replace) item.definition = { ...item.definition };
+    item.execution = new ProcessExecution('demo');
+    return item;
+  } };
+  const source = new AbortController();
+  assert.equal(await service.runNamed('Configurar', source.signal), false);
+  assert.equal(launches.length, 0);
+  assert.deepEqual(activated, [[owner, 'onTaskType:local']]);
+  replace = false;
+  const job = service.runNamed('Configurar', source.signal);
+  await turn();
+  assert.equal(launches.length, 1);
+  source.abort();
+  assert.equal(await job, false);
+  assert.equal(terminal.at(-1).action, 'dispose');
+  assert.equal(service.snapshot().runs[0].status, 'cancelled');
+});
+
+test('cancelling while resolveTask is pending blocks the late start, even from the correct provider', async t => {
+  const { state, service, launches } = setup(t, true, configuredProject());
+  let release;
+  state.provider = { provideTasks() { return []; }, async resolveTask(item) {
+    await new Promise(resolve => { release = resolve; });
+    item.execution = new ProcessExecution('demo');
+    return item;
+  } };
+  const source = new AbortController();
+  const job = service.runNamed('Configurar', source.signal);
+  await turn();
+  source.abort();
+  assert.equal(await job, false);
+  release();
+  await turn();
+  assert.deepEqual(launches, []);
+  assert.equal(service.snapshot().runs.length, 1);
+  assert.equal(service.snapshot().runs[0].status, 'cancelled');
 });

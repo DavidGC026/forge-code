@@ -1,12 +1,13 @@
+import path from 'node:path';
 import { asExtension } from './owner';
-import { CancellationError, CancellationTokenSource, Disposable, EventEmitter, type CancellationToken } from './vscode-api/primitives';
-import { type Task, TaskRevealKind, CustomExecution } from './vscode-api/task-types';
+import { Uri, CancellationError, CancellationTokenSource, Disposable, EventEmitter, type CancellationToken } from './vscode-api/primitives';
+import { Task, TaskRevealKind, CustomExecution } from './vscode-api/task-types';
 import { taskLaunch } from './task-launch';
 import type { FeaturePorts } from './feature-ports';
 import type { HostTerminals } from './terminals';
 import { TerminalExitReason } from '../extensions/domain/terminals';
 import {
-  taskLabel, taskLimit, taskType, type HostTaskRequest, type TaskOffer, type TaskUpdate,
+  taskLabel, taskLimit, taskType, type HostTaskRequest, type ConfiguredTask, type TaskOffer, type TaskUpdate,
 } from '../extensions/domain/tasks';
 
 type Result<T> = T | undefined | null | PromiseLike<T | undefined | null>;
@@ -90,11 +91,30 @@ class TaskGroup {
     return tasks.slice(0, taskLimit.items).filter(task => label(task)?.type === entry.type);
   }
 
+  private configured(value: ConfiguredTask) {
+    const folder = { uri: Uri.file(this.workspace!), index: 0, name: path.basename(this.workspace!) };
+    const task = new Task(value.definition, folder, value.label.name, value.label.source, undefined, value.matches);
+    task.detail = value.label.detail;
+    if (value.label.group) task.group = { id: value.label.group };
+    task.presentationOptions = { reveal: value.reveal ? TaskRevealKind.Always : TaskRevealKind.Never, focus: value.focus };
+    return task;
+  }
+
   private async fetch(filter?: { type?: string; version?: string }) {
     this.check();
     if (filter?.version && filter.version !== '2.0.0') return [];
     const entries = [...this.providers.values()].filter(entry => !filter?.type || filter.type === entry.type);
-    return (await Promise.all(entries.map(entry => this.list(entry)))).flat().slice(0, taskLimit.items);
+    const owners = entries.filter(entry => entry.provider.resolveTask);
+    const configured = owners.length
+      ? this.ports.send(this.owner, 'tasks.configured', owners.map(entry => entry.type)).catch(() => []) : [];
+    const [project, provided] = await Promise.all([configured, Promise.all(entries.map(entry => this.list(entry)))]);
+    this.check();
+    const tasks: Task[] = [];
+    if (Array.isArray(project)) for (const value of project.slice(0, taskLimit.items)) {
+      const active = this.providers.get(value.definition?.type);
+      if (active && owners.includes(active)) tasks.push(this.configured(value));
+    }
+    return [...tasks, ...provided.flat()].slice(0, taskLimit.items);
   }
 
   async accept(query: HostTaskRequest) {
@@ -119,6 +139,11 @@ class TaskGroup {
       }
       return result;
     }
+    if (query.action === 'configured') {
+      if (!entry.provider.resolveTask || query.task.definition.type !== entry.type) return false;
+      await this.execute(this.configured(query.task), entry, query.projectRun);
+      return true;
+    }
     if (query.action !== 'run') return false;
     const task = entry.offers.get(query.ticket);
     if (!task || task.definition?.type !== entry.type) return false;
@@ -126,11 +151,14 @@ class TaskGroup {
     return true;
   }
 
-  private async execute(input: Task, entry = this.providers.get(input?.definition?.type)): Promise<Execution> {
+  private async execute(input: Task, entry = this.providers.get(input?.definition?.type), projectRun?: number): Promise<Execution> {
     this.check();
+    const original = input?.definition;
     const task = !input?.execution && entry?.provider.resolveTask
       ? await this.call(token => entry.provider.resolveTask!(input, token)) : input;
     this.check();
+    if (projectRun && (task?.definition !== original || task?.isBackground))
+      throw new Error('La definición no se puede ejecutar en este plan.');
     if (!task?.execution || (entry && (this.providers.get(entry.type) !== entry || task.definition?.type !== entry.type)))
       throw new Error('No se pudo resolver la tarea.');
     const display = label(task);
@@ -138,7 +166,7 @@ class TaskGroup {
     const run = this.next();
     const matchers = Array.isArray(task.problemMatchers)
       ? task.problemMatchers.filter(item => typeof item === 'string' && item.length <= 128).slice(0, 16) : [];
-    if (!await this.send({ kind: 'start', run, label: display, matchers })) throw new Error('Tarea rechazada.');
+    if (!await this.send({ kind: 'start', run, label: display, matchers, ...(projectRun && { projectRun }) })) throw new Error('Tarea rechazada.');
     let terminal: ReturnType<HostTerminals['createTaskTerminal']> | undefined;
     let watcher: Disposable | undefined;
     let processStarted = false;

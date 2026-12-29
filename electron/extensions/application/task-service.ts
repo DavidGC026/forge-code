@@ -1,3 +1,4 @@
+import { ConfiguredTasks, type TaskProvider } from './configured-tasks';
 import { projectTaskOwner, type ProjectTask } from '../domain/project-tasks';
 import { ProjectTaskService, type ProjectTaskOptions } from './project-task-service';
 import {
@@ -17,7 +18,7 @@ type Options = {
   activate(owner: string, reason: string): Promise<void>;
   send(owner: string, request: HostTaskRequest): Promise<unknown>;
 };
-type Registration = { owner: string; type: string; registration: number };
+type Registration = TaskProvider;
 type Entry = { card: TaskCard } & ({ source: Registration; ticket: number } | { project: ProjectTask });
 type Run = { card: TaskRun; id: number; attached?: boolean; watch?: (cwd: string) => TaskMonitor };
 const positive = (id: number) => Number.isSafeInteger(id) && id > 0;
@@ -28,27 +29,54 @@ export class TaskService {
   private revision = 0;
   private next = 1;
   private owners = new Set<string>();
-  private declarations: { owner: string; type: string }[] = [];
+  private declarations: { owner: string; type: string; required?: string[] }[] = [];
   private providers = new Set<Registration>();
   private catalog = new Map<number, Entry>();
   private runs = new Map<number, Run>();
   private loading = false;
   private error?: string;
   private generation = 0;
+  private configured: ConfiguredTasks;
   private project?: ProjectTaskService;
   constructor(private options: Options) {
+    this.configured = new ConfiguredTasks({
+      send: options.send, current: source => this.allowed() && this.providers.has(source),
+    });
     if (options.project) this.project = new ProjectTaskService({
+      resolve: task => this.configured.prepare(task, [...this.providers]),
+      activate: async types => {
+        const owners = new Map(this.declarations.filter(d => types.has(d.type)).map(d => [d.owner, d.type]));
+        await Promise.allSettled([...owners].map(([id, type]) => options.activate(id, 'onTaskType:' + type)));
+      },
       ...options.project, trusted: options.trusted, workspace: options.workspace,
       update: (owner, event) => this.apply(owner, event),
       error: message => { this.error = message; this.changed(); },
     });
   }
+  async configuredFor(owner: string, types: unknown) {
+    const root = this.options.workspace();
+    const sources = [...this.providers];
+    const generation = this.generation;
+    if (!root || !this.options.project || !this.owners.has(owner) || !this.allowed() || !Array.isArray(types) ||
+        types.length > taskLimit.providers || !types.every(taskType) ||
+        !sources.some(item => item.owner === owner && types.includes(item.type))) return [];
+    const { tasks } = await this.options.project.read(root);
+    if (this.generation !== generation || root !== this.options.workspace() || !this.allowed()) return [];
+    const providers = [...this.providers];
+    return tasks.flatMap(task => {
+      if (!task.definition || task.depends.length || !types.includes(task.definition.type)) return [];
+      const match = this.configured.match(task, providers);
+      return match?.source.owner === owner && sources.includes(match.source) ? [match.data] : [];
+    });
+  }
+
   runNamed(name: string, signal: AbortSignal) {
     return this.project?.named(name, signal) ?? Promise.resolve(false);
   }
 
   begin(records: TaskOwner[]) {
     this.generation++;
+    this.configured.reset();
     this.project?.reset();
     this.options.problems?.begin(this.project ? [...records, { id: projectTaskOwner,
       problemMatchers: records.flatMap(record => record.problemMatchers ?? []).slice(0, 512),
@@ -62,7 +90,8 @@ export class TaskService {
         if (event.startsWith('onTaskType:')) types.add(event.slice('onTaskType:'.length));
       }
       for (const type of types) if (taskType(type) && this.declarations.length < taskLimit.providers)
-        this.declarations.push({ owner: record.id, type });
+        this.declarations.push({ owner: record.id, type,
+          required: record.taskDefinitions?.find(item => item.type === type)?.required });
     }
     this.providers.clear();
     this.catalog.clear();
@@ -85,7 +114,14 @@ export class TaskService {
   }
 
   update(owner: string, data: TaskUpdate) {
-    return owner !== projectTaskOwner && this.owners.has(owner) && this.apply(owner, data);
+    if (owner === projectTaskOwner || !this.owners.has(owner) || !data || typeof data !== 'object' || !this.allowed()) return false;
+    if ('run' in data) {
+      if (data.kind === 'start' && [...this.runs.values()].some(entry =>
+        entry.id === data.run && entry.card.owner === owner && entry.card.ended === undefined)) return false;
+      const handled = this.configured.update(owner, data);
+      if (handled !== undefined) return handled;
+    }
+    return this.apply(owner, data);
   }
 
   private apply(owner: string, data: TaskUpdate) {
@@ -100,7 +136,8 @@ export class TaskService {
         for (const [key, entry] of this.catalog) if ('source' in entry && entry.source === current) this.catalog.delete(key);
       } else {
         if (current || this.providers.size >= taskLimit.providers) return false;
-        this.providers.add({ owner, type, registration });
+        const required = this.declarations.find(d => d.owner === owner && d.type === type)?.required;
+        this.providers.add({ owner, type, registration, required });
       }
     } else {
       if (!('run' in data) || !positive(data.run)) return false;
@@ -133,7 +170,9 @@ export class TaskService {
     return true;
   }
 
-  monitor(owner: string, id: number, cwd: string) {
+  monitor(owner: string, id: number, cwd: string): TaskMonitor | undefined | null {
+    const configured = this.configured.find(owner, id);
+    if (configured) return this.monitor(projectTaskOwner, configured.project, cwd);
     const entry = [...this.runs.values()].find(run => run.card.owner === owner && run.id === id);
     if (!entry || entry.card.ended !== undefined || entry.attached || !this.allowed()) return null;
     entry.attached = true;

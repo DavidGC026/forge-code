@@ -29,14 +29,19 @@ export type TaskApi = {
   onChange(callback: (snapshot: TaskSnapshot) => void): { dispose(): void };
   request(query: TaskRequest): Promise<boolean>;
 };
+export type ConfiguredTask = {
+  definition: { type: string; [key: string]: unknown };
+  label: TaskLabel; matches: string[]; reveal: boolean; focus: boolean;
+};
 export type HostTaskRequest =
+  | { action: 'configured'; registration: number; projectRun: number; task: ConfiguredTask }
   | { action: 'list'; type: string; registration: number }
   | { action: 'run'; ticket: number; registration: number }
   | { action: 'stop'; run: number };
 export type TaskOffer = TaskLabel & { ticket: number };
 export type TaskUpdate =
   | { kind: 'register' | 'remove'; type: string; registration: number }
-  | { kind: 'start'; run: number; label: TaskLabel; matchers: string[] }
+  | { kind: 'start'; run: number; projectRun?: number; label: TaskLabel; matchers: string[] }
   | { kind: 'running'; run: number }
   | { kind: 'end'; run: number; code?: number; cancelled?: boolean; failed?: boolean };
 

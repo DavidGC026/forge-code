@@ -80,7 +80,7 @@ de cada función, con los límites conocidos.
 | Colores y pistas | `partial` | Muestras, presentaciones, pistas con partes y resolución al pasar el cursor. Edición vinculada opcional. Sin comandos en las pistas ni expresiones regulares propias del proveedor |
 | Resaltado semántico | `partial` | Proveedores de documento y rango, actualizaciones parciales, invalidación, `semanticTokenColors` y `semanticTokenScopes`. Sin tokens multilínea o solapados |
 | Servidores de lenguaje | `partial` | El cliente de ESLint ejecuta su propio servidor. [Resultados en Linux](./extensions-public-corpus.md). El LSP integrado funciona en paralelo |
-| Tareas | `partial` | Proveedores, resolución, proyectos con `tasks.json`, dependencias, procesos, shell y ejecución personalizada. Estado, cancelación y avisos con `problemMatchers` y `problemPatterns` al terminar. Visibilidad por extensión |
+| Tareas | `partial` | Proveedores, resolución de tipos de extensión desde `tasks.json`, dependencias, procesos, shell y ejecución personalizada. Estado, cancelación y avisos con `problemMatchers` y `problemPatterns` al terminar. Visibilidad por extensión |
 | Terminales | `partial` | Terminales de sistema y pseudoterminales persistentes en el panel. API limitada a sesiones de la propia extensión en carpetas locales de confianza |
 | Pruebas | `partial` | Árbol por controlador, perfiles, selección, cancelación, resultados y navegación a fallos |
 | Depuración | `partial` | `debuggers`, configuración, observadores y una sesión DAP local. Adaptador integrado y proceso por entrada estándar verificados |

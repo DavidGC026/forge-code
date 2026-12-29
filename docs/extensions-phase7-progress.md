@@ -230,6 +230,25 @@ de GCC, la cancelación y la revocación de permisos. La suite contractual
 incluye rutas con comillas y espacios, carpetas enlazadas y cambios de
 proyecto durante una ejecución.
 
+## 7.9 — Tipos de tarea de extensiones en el proyecto
+
+Una entrada con `label`, un `type` propio de la extensión y las propiedades
+obligatorias de `taskDefinitions` se envía a su proveedor registrado.
+La lista de la interfaz conserva solo la etiqueta. Al ejecutar, la
+extensión recibe un objeto `Task` con carpeta y definición y puede
+completarlo en `resolveTask`. Si falta el proveedor, varios registran el
+mismo tipo o la definición cambia de identidad, la ejecución se rechaza.
+Se admiten los tres tipos de ejecución de la API en primer plano.
+La extensión sigue recibiendo los eventos de su ejecución. La tarea de
+proyecto mantiene una sola fila con el resultado y la opción de detenerla.
+
+`fetchTasks` combina las ofertas del proveedor con las configuraciones
+de sus tipos que no necesitan coordinar otras tareas. Se excluyen las
+definiciones de otros proveedores y los comandos nativos del proyecto.
+La cancelación mientras se resuelve una tarea impide iniciar después
+la terminal. El ensayo de escritorio `execution.cjs` comprueba la lista,
+la definición recibida por el VSIX y el historial sin duplicados.
+
 ## Verificación del ejecutable de Linux
 
 Después de `pnpm package`, ejecuta `pnpm test:desktop` con Node 22.12
