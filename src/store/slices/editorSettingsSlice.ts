@@ -8,6 +8,7 @@ const SETTINGS_STORAGE_KEY = 'forge.editorSettings.v1';
 interface PersistedEditorSettings {
   autoSave: boolean;
   formatOnSave: boolean;
+  formatOnType: boolean;
   wordWrap: boolean;
   minimapEnabled: boolean;
   tabSize: number;
@@ -18,6 +19,7 @@ interface PersistedEditorSettings {
 const DEFAULT_EDITOR_SETTINGS: PersistedEditorSettings = {
   autoSave: false,
   formatOnSave: false,
+  formatOnType: false,
   wordWrap: false,
   minimapEnabled: true,
   tabSize: 2,
@@ -37,11 +39,12 @@ function clampEditorFontSize(size: number): number {
 
 function snapshotEditorSettings(state: Pick<
   EditorState,
-  'autoSave' | 'formatOnSave' | 'wordWrap' | 'minimapEnabled' | 'tabSize' | 'gitDiffMode' | 'editorFontSize'
+  'autoSave' | 'formatOnSave' | 'formatOnType' | 'wordWrap' | 'minimapEnabled' | 'tabSize' | 'gitDiffMode' | 'editorFontSize'
 >): PersistedEditorSettings {
   return {
     autoSave: state.autoSave,
     formatOnSave: state.formatOnSave,
+    formatOnType: state.formatOnType,
     wordWrap: state.wordWrap,
     minimapEnabled: state.minimapEnabled,
     tabSize: state.tabSize,
@@ -58,6 +61,7 @@ function loadEditorSettings(): PersistedEditorSettings {
     return {
       autoSave: Boolean(parsed?.autoSave),
       formatOnSave: Boolean(parsed?.formatOnSave),
+      formatOnType: Boolean(parsed?.formatOnType),
       wordWrap: Boolean(parsed?.wordWrap),
       minimapEnabled:
         typeof parsed?.minimapEnabled === 'boolean'
@@ -91,6 +95,7 @@ export const createEditorSettingsSlice: Slice<EditorSettingsSlice> = (set, get) 
   editorFontSize: initialEditorSettings.editorFontSize,
   autoSave: initialEditorSettings.autoSave,
   formatOnSave: initialEditorSettings.formatOnSave,
+  formatOnType: initialEditorSettings.formatOnType,
   wordWrap: initialEditorSettings.wordWrap,
   minimapEnabled: initialEditorSettings.minimapEnabled,
   tabSize: initialEditorSettings.tabSize,
@@ -155,6 +160,13 @@ export const createEditorSettingsSlice: Slice<EditorSettingsSlice> = (set, get) 
     set((state) => {
       persistEditorSettings({ ...snapshotEditorSettings(state), formatOnSave: enabled });
       return { formatOnSave: enabled };
+    });
+  },
+
+  setFormatOnType: (enabled: boolean) => {
+    set(state => {
+      persistEditorSettings({ ...snapshotEditorSettings(state), formatOnType: enabled });
+      return { formatOnType: enabled };
     });
   },
 

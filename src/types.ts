@@ -933,6 +933,7 @@ export interface ElectronAPI {
   };
   // ── Extensions (VSIX / Open VSX) ────────────────────────────────────
   ext: {
+    providers: import('../electron/extensions/domain/providers').ProvidersApi;
     diagnostics: import('../electron/extensions/domain/diagnostics').DiagnosticsApi;
     ui: import('../electron/extensions/domain/workbench-ui').ExtensionUiApi;
     onHostMessageClosed: (fn: (id: number) => void) => { dispose: () => void };

@@ -32,6 +32,7 @@ import type { ExtensionContext, MementoStore } from './extension-context';
 import { createVscodeApi } from './vscode-api/facade';
 import { createFileSystemApi } from './vscode-api/workspace-fs';
 import { asExtension, currentExtension } from './owner';
+import { LanguageProviders } from './language-providers';
 import { HostDiagnostics } from './vscode-api/diagnostics';
 import { HostWindowUi } from './vscode-api/window-ui';
 import type { UiHostEvent } from '../extensions/domain/workbench-ui';
@@ -110,6 +111,7 @@ export class ExtensionRuntime {
    *  it is the same file. */
   readonly documents: DocumentRegistry;
   private readonly diagnostics: HostDiagnostics;
+  readonly providers: LanguageProviders;
   readonly editors: EditorRegistry;
   private uninstallHook: (() => void) | null = null;
 
@@ -135,6 +137,17 @@ export class ExtensionRuntime {
           options.log('warn', 'No se pudo publicar la colección de diagnósticos.', owner));
       },
     );
+    this.providers = new LanguageProviders({
+      documents: this.documents,
+      send: async (owner, change) => {
+        if (!options.request) throw new RpcError('HOST_UNAVAILABLE', 'Falta conexión con Forge.');
+        return options.request('languages.register', change, owner);
+      },
+      languages: async () => options.request
+        ? await options.request('languages.ids', {}, currentExtension() ?? '') as string[]
+        : [...new Set(this.documents.textDocuments.map(document => document.languageId))],
+      warn: (owner, message) => options.log('warn', message, owner),
+    });
     if (options.documents?.length) this.documents.reset(options.documents);
     this.editors = new EditorRegistry(this.documents, {
       // `editor.edit()` and `workspace.applyEdit` share one path, so the
@@ -169,6 +182,7 @@ export class ExtensionRuntime {
   setExtensions(descriptors: ExtensionHostDescriptor[]): void {
     for (const ui of this.windows.values()) void ui.dispose();
     this.windows.clear();
+    this.providers.release();
     for (const files of this.workspaceFiles.values()) void files.dispose();
     this.workspaceFiles.clear();
     this.uninstallHook?.();
@@ -383,7 +397,7 @@ export class ExtensionRuntime {
       reportUnsupported: (apiName, owner) => this.options.reportUnsupportedApi(apiName, owner),
       implemented: {
         commands: this.commandsApiFor(extensionId),
-        languages: this.diagnostics.api(extensionId),
+        languages: { ...this.diagnostics.api(extensionId), ...this.providers.api(extensionId) },
         env: { clipboard: this.uiFor(extensionId).clipboard },
         window: this.windowApiFor(extensionId),
         workspace: this.workspaceApiFor(extensionId),
@@ -709,6 +723,7 @@ export class ExtensionRuntime {
   }
 
   private async disposeExtensionResources(owner: string): Promise<void> {
+    this.providers.release(owner);
     this.diagnostics.release(owner);
     await this.windows.get(owner)?.dispose();
     const files = this.workspaceFiles.get(owner);

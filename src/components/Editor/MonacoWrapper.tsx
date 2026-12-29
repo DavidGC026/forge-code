@@ -25,6 +25,7 @@ export default function MonacoWrapper() {
   const setCursorPosition = useStore((s) => s.setCursorPosition);
   const editorFontSize = useStore((s) => s.editorFontSize);
   const activeTheme = useStore((s) => s.activeTheme);
+  const formatOnType = useStore(s => s.formatOnType);
   const wordWrap = useStore((s) => s.wordWrap);
   const minimapEnabled = useStore((s) => s.minimapEnabled);
   const tabSize = useStore((s) => s.tabSize);
@@ -206,11 +207,12 @@ export default function MonacoWrapper() {
 
   useEffect(() => {
     editorRef.current?.updateOptions({
+      formatOnType,
       wordWrap: wordWrap ? 'on' : 'off',
       minimap: { enabled: minimapEnabled },
       tabSize,
     });
-  }, [wordWrap, minimapEnabled, tabSize]);
+  }, [formatOnType, wordWrap, minimapEnabled, tabSize]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -316,6 +318,7 @@ export default function MonacoWrapper() {
           cursorBlinking: 'smooth',
           cursorSmoothCaretAnimation: 'on',
           renderLineHighlight: 'all',
+          formatOnType,
           wordWrap: wordWrap ? 'on' : 'off',
           lineNumbers: 'on',
           glyphMargin: false,

@@ -60,6 +60,15 @@ export class DocumentSyncService {
     return [...this.documents.keys()];
   }
 
+  /** A provider may be requested immediately after typing. Drain the
+   * debounce before matching against the host's document revision. */
+  revisionFor(uri: string, content: string): number | undefined {
+    const document = this.documents.get(uri);
+    if (!document || (document.pendingContent ?? document.sentContent) !== content) return;
+    this.flush(uri);
+    return document.version;
+  }
+
   open(uri: string, languageId: string, content: string, isDirty = false): void {
     const existing = this.documents.get(uri);
     if (existing) {

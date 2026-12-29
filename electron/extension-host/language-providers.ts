@@ -1,0 +1,144 @@
+import { asExtension } from './owner';
+import { CancellationTokenSource, Disposable, Position, Range } from './vscode-api/primitives';
+import type { CancellationToken } from './vscode-api/primitives';
+import type { TextDocument } from './vscode-api/text-document';
+import { compileSelector, match, normalizeSelector, type Selector } from './vscode-api/selectors';
+import { serializeProviderOutput } from './vscode-api/language-output';
+import type { HostProviderQuery, ProviderChange, ProviderInput, ProviderKind } from '../extensions/domain/providers';
+import type { DocumentRegistry } from './document-registry';
+
+interface Options {
+  documents: DocumentRegistry;
+  send(owner: string, message: ProviderChange): Promise<unknown>;
+  warn(owner: string, message: string): void;
+  languages(): Promise<string[]>;
+}
+type Provider = Record<string, unknown>;
+type Registration = {
+  owner: string;
+  kind: ProviderKind;
+  provider: Provider;
+  score: ReturnType<typeof compileSelector>;
+  disposable: Disposable;
+};
+type Call = { id: number; owner: string; uri: string; source: CancellationTokenSource };
+
+type SignatureTriggers = { triggerCharacters?: string[]; retriggerCharacters?: string[] };
+type Register = (selector: Selector, provider: Provider, ...triggers: string[]) => Disposable;
+
+const methods: Record<ProviderKind, string> = {
+  format: 'provideDocumentFormattingEdits', rangeFormat: 'provideDocumentRangeFormattingEdits',
+  typeFormat: 'provideOnTypeFormattingEdits', hover: 'provideHover',
+  completion: 'provideCompletionItems', signature: 'provideSignatureHelp',
+};
+
+function argumentsFor(kind: ProviderKind, doc: TextDocument, input: ProviderInput, token: CancellationToken) {
+  const position = input.position && new Position(input.position.line, input.position.character);
+  const range = input.range;
+  const options = input.options ?? { insertSpaces: true, tabSize: 4 };
+  switch (kind) {
+    case 'format': return [doc, options, token];
+    case 'rangeFormat': return [doc, range && new Range(range.startLine, range.startCharacter,
+      range.endLine, range.endCharacter), options, token];
+    case 'typeFormat': return [doc, position, input.triggerCharacter, options, token];
+    case 'hover': return [doc, position, token];
+    case 'completion': return [doc, position, token, {
+      triggerKind: input.triggerKind ?? 0, triggerCharacter: input.triggerCharacter,
+    }];
+    case 'signature': return [doc, position, token, {
+      triggerKind: input.triggerKind ?? 1, triggerCharacter: input.triggerCharacter, isRetrigger: !!input.retrigger,
+    }];
+  }
+}
+
+export class LanguageProviders {
+  private sequence = 1;
+  private registrations = new Map<number, Registration>();
+  private pending = new Map<number, Call>();
+
+  constructor(private readonly options: Options) {
+    const changed = (doc: TextDocument) => {
+      for (const entry of this.pending.values()) if (entry.uri === doc.fileName) entry.source.cancel();
+    };
+    options.documents.onDidChangeTextDocument(e => changed(e.document));
+    options.documents.onDidCloseTextDocument(changed);
+  }
+
+  api(owner: string) {
+    const register = (kind: ProviderKind): Register =>
+      (selector, provider, ...triggers) => this.register(owner, kind, selector, provider, triggers);
+    return {
+      match,
+      getLanguages: () => this.options.languages(),
+      registerDocumentFormattingEditProvider: register('format'),
+      registerDocumentRangeFormattingEditProvider: register('rangeFormat'),
+      registerOnTypeFormattingEditProvider: register('typeFormat'),
+      registerHoverProvider: register('hover'),
+      registerCompletionItemProvider: register('completion'),
+      registerSignatureHelpProvider: (selector: Selector, provider: Provider, ...args: [SignatureTriggers] | string[]) => {
+        const first = args[0];
+        return typeof first === 'object'
+          ? this.register(owner, 'signature', selector, provider, first.triggerCharacters ?? [], first.retriggerCharacters)
+          : this.register(owner, 'signature', selector, provider, args as string[]);
+      },
+    };
+  }
+
+  private register(owner: string, kind: ProviderKind, selector: Selector, provider: Provider,
+    triggers: string[] = [], retriggers: string[] = []) {
+    if (typeof provider?.[methods[kind]] !== 'function') throw new TypeError('Proveedor de lenguaje inválido.');
+    if (this.registrations.size >= 1024) throw new RangeError('Demasiados proveedores de lenguaje.');
+    const filters = normalizeSelector(selector);
+    const score = compileSelector(filters);
+    const id = this.sequence++;
+    const disposable = new Disposable(() => {
+      if (!this.registrations.delete(id)) return;
+      for (const call of this.pending.values()) if (call.id === id) call.source.cancel();
+      void this.options.send(owner, { op: 'dispose', id }).catch(() => undefined);
+    });
+    this.registrations.set(id, { owner, kind, provider, score, disposable });
+    void this.options.send(owner, { op: 'register', definition: { id, kind, filters, triggers, retriggers } })
+      .catch(() => {
+        this.registrations.delete(id);
+        this.options.warn(owner, 'Forge rechazó el proveedor de lenguaje ' + kind + '.');
+      });
+    return disposable;
+  }
+
+  async provide(owner: string, query: HostProviderQuery) {
+    const { id, requestId, uri, version, input } = query;
+    const entry = this.registrations.get(id);
+    const document = this.options.documents.get(uri);
+    if (!entry || entry.owner !== owner || !document || document.version !== version ||
+        this.pending.has(requestId) || !entry.score(document)) return null;
+    const source = new CancellationTokenSource();
+    this.pending.set(requestId, { id, uri, owner, source });
+    const cancelled = new Promise<null>(resolve => source.token.onCancellationRequested(() => resolve(null)));
+    try {
+      const method = entry.provider[methods[entry.kind]] as (...args: unknown[]) => unknown;
+      const args = argumentsFor(entry.kind, document, input, source.token);
+      const result = await Promise.race([cancelled, asExtension(owner, () => method.apply(entry.provider, args))]);
+      if (source.token.isCancellationRequested || document.isClosed || version !== document.version) return null;
+      return serializeProviderOutput(entry.kind, result);
+    } catch (err) {
+      if (!source.token.isCancellationRequested && (err as Error)?.name !== 'Canceled') {
+        this.options.warn(owner, 'Falló el proveedor de lenguaje ' + entry.kind + '.');
+      }
+      return null;
+    } finally {
+      source.dispose();
+      this.pending.delete(requestId);
+    }
+  }
+
+  cancel(owner: string, requestId: number) {
+    const call = this.pending.get(requestId);
+    if (call?.owner === owner) call.source.cancel();
+  }
+
+  release(owner?: string) {
+    for (const registration of this.registrations.values()) {
+      if (!owner || registration.owner === owner) registration.disposable.dispose();
+    }
+  }
+}

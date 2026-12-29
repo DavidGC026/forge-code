@@ -13,6 +13,7 @@
  * `attachParentPort`, so the protocol behaviour is testable in-process
  * against the real broker.
  */
+import type { HostProviderQuery } from '../extensions/domain/providers';
 import { AsyncLocalStorage } from 'async_hooks';
 import { UI_TIMEOUT, type UiHostEvent } from '../extensions/domain/workbench-ui';
 import Module from 'module';
@@ -373,6 +374,16 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
               );
           }
           return reply(message, 'response', { ok: true });
+        }
+        case 'languages.provide': {
+          if (!message.extensionId) throw new RpcError('INVALID_PAYLOAD', 'Falta la extensión del proveedor.');
+          const output = await requireRuntime().providers.provide(message.extensionId, message.payload as HostProviderQuery);
+          return reply(message, 'response', output);
+        }
+        case 'languages.cancel': {
+          const { requestId } = message.payload as { requestId: number };
+          if (message.extensionId) requireRuntime().providers.cancel(message.extensionId, requestId);
+          return reply(message, 'response', null);
         }
         case 'window.uiEvent': {
           if (!message.extensionId) throw new RpcError('INVALID_PAYLOAD', 'Falta la extensión del control.');

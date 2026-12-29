@@ -11,6 +11,7 @@ export interface CommandBuildContext {
   installedExtensionThemeCount: number;
   autoSave: boolean;
   formatOnSave: boolean;
+  formatOnType: boolean;
   wordWrap: boolean;
   minimapEnabled: boolean;
   close: () => void;
@@ -32,6 +33,7 @@ export interface CommandBuildContext {
   openGitDiff: (relPath: string, staged?: boolean) => Promise<void>;
   setAutoSave: (enabled: boolean) => void;
   setFormatOnSave: (enabled: boolean) => void;
+  setFormatOnType: (enabled: boolean) => void;
   setWordWrap: (enabled: boolean) => void;
   setMinimapEnabled: (enabled: boolean) => void;
   themeCommands: Command[];
@@ -192,6 +194,11 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
       id: 'pref-format-save',
       keywords: ['format', 'prettier'],
       action: wrap(() => ctx.setFormatOnSave(!ctx.formatOnSave)),
+    }),
+    withCategory(`Formato al escribir (${ctx.formatOnType ? 'activo' : 'inactivo'})`, 'Preferencias', {
+      id: 'pref-format-type',
+      keywords: ['format on type', 'formato', 'extensiones'],
+      action: wrap(() => ctx.setFormatOnType(!ctx.formatOnType)),
     }),
     withCategory(`Toggle Word Wrap (${ctx.wordWrap ? 'On' : 'Off'})`, 'Preferences', {
       id: 'pref-word-wrap',

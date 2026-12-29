@@ -11,6 +11,9 @@ declarativo y el Extension Host ya carga `main` y ejecuta
 siendo parcial. Las extensiones ya pueden publicar texto en **Salida**,
 solicitar datos, mostrar progreso y pedir acceso al portapapeles por operación.
 En carpetas de confianza, `context.secrets` utiliza el llavero del sistema.
+Los [proveedores de lenguaje](./docs/extensions-phase5-progress.md) aportan
+diagnósticos, formato, sugerencias, ayuda al pasar el cursor y firmas.
+Puedes activar **Formato al escribir** en Preferencias.
 La [verificación en Linux](./docs/extensions-phase4-progress.md) incluye un VSIX
 con una lista de selección y validación de texto en el editor empaquetado. Consulta la
 [matriz de compatibilidad](./docs/extensions-compatibility.md) antes de

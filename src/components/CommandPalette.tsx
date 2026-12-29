@@ -78,7 +78,9 @@ export default function CommandPalette() {
   const autoSave = useStore((s) => s.autoSave);
   const setAutoSave = useStore((s) => s.setAutoSave);
   const formatOnSave = useStore((s) => s.formatOnSave);
+  const formatOnType = useStore((s) => s.formatOnType);
   const setFormatOnSave = useStore((s) => s.setFormatOnSave);
+  const setFormatOnType = useStore((s) => s.setFormatOnType);
   const wordWrap = useStore((s) => s.wordWrap);
   const setWordWrap = useStore((s) => s.setWordWrap);
   const minimapEnabled = useStore((s) => s.minimapEnabled);
@@ -117,6 +119,7 @@ export default function CommandPalette() {
         installedExtensionThemeCount: themeCommands.length,
         autoSave,
         formatOnSave,
+        formatOnType,
         wordWrap,
         minimapEnabled,
         close,
@@ -138,6 +141,7 @@ export default function CommandPalette() {
         openGitDiff,
         setAutoSave,
         setFormatOnSave,
+        setFormatOnType,
         setWordWrap,
         setMinimapEnabled,
         themeCommands,
@@ -149,6 +153,7 @@ export default function CommandPalette() {
       gitIsRepo,
       autoSave,
       formatOnSave,
+      formatOnType,
       wordWrap,
       minimapEnabled,
       themeCommands,
@@ -170,6 +175,7 @@ export default function CommandPalette() {
       runAgentInTerminal,
       setAutoSave,
       setFormatOnSave,
+      setFormatOnType,
       setWordWrap,
       setMinimapEnabled,
     ],

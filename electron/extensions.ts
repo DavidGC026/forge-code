@@ -2,6 +2,8 @@
 import { HostSession } from './extensions/application/host-session';
 import { effectiveActivationEvents } from './extensions/domain/activation-events';
 import type { EditorRequests } from './extensions/ipc/editor-requests';
+import { LanguageBridge } from './extensions/ipc/language-bridge';
+import type { ProviderChange } from './extensions/domain/providers';
 import { DiagnosticService } from './extensions/application/diagnostic-service';
 import { publishSnapshot } from './extensions/ipc/snapshot';
 import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
@@ -712,6 +714,7 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
     extensionUiBridge.service.begin(owners);
     extensionSecrets.begin(owners);
     diagnostics.begin(owners);
+    languageBridge.service.begin(owners);
     return {
       apiVersion: FORGE_VSCODE_API_VERSION,
       extensions,
@@ -724,6 +727,13 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
   },
   onRequest: async (envelope) => {
     if (!hostSession.current) throw new RpcError('CANCELLED', 'La generación finalizó.');
+    if (envelope.method === 'languages.register') {
+      return languageBridge.service.update(envelope.extensionId ?? '', envelope.payload as ProviderChange);
+    }
+    if (envelope.method === 'languages.ids') {
+      const ids = extensionRegistry.list().filter(e => e.enabled).flatMap(e => e.languages.map(l => l.id));
+      return languageBridge.languages([...ids, ...openDocumentsSnapshot().map(doc => doc.languageId)]);
+    }
     if (envelope.method === 'languages.diagnostics') {
       return diagnostics.publish(envelope.extensionId ?? '', envelope.payload);
     }
@@ -826,12 +836,17 @@ function effectiveConfigurationSnapshot(): Record<string, unknown> {
 // alimentada por el renderer, y la usa para responder lo único que importa:
 // qué ve el usuario en ese archivo ahora mismo.
 
+export const languageBridge: LanguageBridge = new LanguageBridge(extensionHost, uri => documentMirror.get(uri)?.version);
+
 const changedDuringStartup = new Set<string>();
 
 const documentMirror = new DocumentMirror({
   notifyHost: (event, document) => {
     const uri = document?.uri ?? (event as { uri?: string }).uri;
-    if (uri && (event.kind === 'change' || event.kind === 'close')) diagnostics.invalidate(uri);
+    if (uri && (event.kind === 'change' || event.kind === 'close')) {
+      diagnostics.invalidate(uri);
+      languageBridge.service.invalidate(uri);
+    }
     if (hostSession.current && extensionHost.state.status === 'starting' && uri) {
       changedDuringStartup.add(uri);
       return;
@@ -1123,6 +1138,7 @@ function releaseHostResources() {
   extensionUiBridge.service.reset();
   extensionSecrets.begin([]);
   diagnostics.begin([]);
+  languageBridge.service.begin([]);
   for (const id of pendingMessages.keys()) resolveExtensionMessage(id, null);
 }
 

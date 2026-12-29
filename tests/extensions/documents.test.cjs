@@ -577,3 +577,19 @@ test('shared text documents and edits preserve SSH authority', () => {
   assert.equal(edit.serialize(() => 1).files[0].uri, uri);
   assert.equal(edit.entries()[0][0].authority, 'test-workspace');
 });
+
+test('language queries flush exactly the matching pending text and never reuse a stale revision', () => {
+  const s = createSync();
+  const uri = '/w/a.txt';
+  s.service.open(uri, 'plaintext', 'uno');
+  assert.equal(s.service.revisionFor(uri, 'uno'), 1);
+  s.service.change(uri, 'dos');
+  assert.equal(s.service.revisionFor(uri, 'uno'), undefined);
+  assert.equal(s.service.revisionFor(uri, 'difícil'), undefined);
+  assert.equal(s.sent.length, 1);
+  assert.equal(s.service.revisionFor(uri, 'dos'), 2);
+  s.tick();
+  assert.equal(s.sent.length, 2);
+  s.service.close(uri);
+  assert.equal(s.service.revisionFor(uri, 'dos'), undefined);
+});

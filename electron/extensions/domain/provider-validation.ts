@@ -1,0 +1,68 @@
+import { validSpan } from './diagnostics';
+import { isTextEditPayload } from './text-edits';
+import { providerKinds, type ProviderDefinition, type ProviderInput, type ProviderKind, type ProviderOutput } from './providers';
+import { RpcError } from './rpc-protocol';
+
+function invalid(): never {
+  throw new RpcError('INVALID_PAYLOAD', 'Petición de lenguaje inválida.');
+}
+function names(values: string[]) {
+  if (!Array.isArray(values) || values.length > 64 ||
+      !values.every(s => typeof s === 'string' && s.length <= 32)) invalid();
+  return [...new Set(values)];
+}
+function text(value: unknown, limit = 256) {
+  if (value === undefined) return;
+  if (typeof value !== 'string' || !value || value.length > limit) invalid();
+  return value;
+}
+export function providerDefinition(value: ProviderDefinition): ProviderDefinition {
+  if (!value || !Number.isSafeInteger(value.id) || value.id < 1 || !providerKinds.includes(value.kind) ||
+    !Array.isArray(value.filters) || !value.filters.length || value.filters.length > 128) invalid();
+  const filters = value.filters.map(filter => {
+    if (!filter || typeof filter !== 'object') invalid();
+    const language = text(filter.language);
+    const scheme = text(filter.scheme);
+    const notebookType = text(filter.notebookType);
+    const pattern = filter.pattern && {
+      pattern: text(filter.pattern.pattern, 1024) || invalid(), base: text(filter.pattern.base, 4096),
+    };
+    if (!language && !scheme && !pattern && !notebookType) invalid();
+    return { language, scheme, pattern, notebookType };
+  });
+  return { id: value.id, kind: value.kind, filters, triggers: names(value.triggers), retriggers: names(value.retriggers) };
+}
+
+export function validInput(kind: ProviderKind, input: ProviderInput) {
+  if (!input || typeof input !== 'object') return false;
+  const { position, options, range, triggerCharacter } = input;
+  if (range && !validSpan(range)) return false;
+  if (input.triggerKind !== undefined && (!Number.isInteger(input.triggerKind) ||
+      input.triggerKind < 0 || input.triggerKind > 3)) return false;
+  if (input.retrigger !== undefined && typeof input.retrigger !== 'boolean') return false;
+  if (position && ![position.line, position.character].every(n => Number.isSafeInteger(n) && n >= 0)) return false;
+  if (triggerCharacter !== undefined && (typeof triggerCharacter !== 'string' || triggerCharacter.length > 32)) return false;
+  if (options && (!Number.isInteger(options.tabSize) || options.tabSize < 1 || options.tabSize > 1024 ||
+      typeof options.insertSpaces !== 'boolean')) return false;
+  if (kind === 'format') return !!options;
+  if (kind === 'rangeFormat') return !!range && !!options;
+  if (kind === 'typeFormat') return !!position && !!triggerCharacter && !!options;
+  return !!position;
+}
+
+export function validOutput(kind: ProviderKind, output: ProviderOutput | null) {
+  if (!output || kind !== output.kind) return false;
+  const validEdit = (item: unknown) => isTextEditPayload(item) && validSpan(item);
+  switch (output.kind) {
+    case 'format':
+    case 'rangeFormat':
+    case 'typeFormat': return Array.isArray(output.value) && output.value.every(validEdit);
+    case 'hover': return Array.isArray(output.value?.contents) && output.value.contents.every(s => typeof s === 'string')
+      && (!output.value.range || validSpan(output.value.range));
+    case 'completion': return Array.isArray(output.value?.items) && output.value.items.length <= 2000 &&
+      output.value.items.every(item => item && typeof item.label === 'string' && typeof item.text === 'string'
+        && (!item.range || validSpan(item.range)) && (!item.additionalEdits || item.additionalEdits.every(validEdit)));
+    case 'signature': return Array.isArray(output.value?.signatures) &&
+      output.value.signatures.every(s => typeof s.label === 'string' && Array.isArray(s.parameters));
+  }
+}

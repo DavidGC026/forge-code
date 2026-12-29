@@ -33,3 +33,33 @@ juntos. El aviso seleccionó exactamente las columnas 4 a 9 de la segunda
 línea. La edición lo retiró, deshacer lo restituyó y deshabilitar la
 extensión conservó el error del servidor nativo. Volver a habilitarla
 restauró ambas fuentes sin reabrir el archivo.
+
+## 5.1 — Formato y ayuda durante la edición
+
+El host admite `registerDocumentFormattingEditProvider`,
+`registerDocumentRangeFormattingEditProvider`,
+`registerOnTypeFormattingEditProvider`, `registerCompletionItemProvider`,
+`registerHoverProvider` y `registerSignatureHelpProvider`. La opción
+**Formato al escribir** se guarda en Preferencias y empieza desactivada.
+
+Cada proveedor se registra con su extensión y sus disparadores.
+`languages.match` puntúa lenguaje, esquema, comodines, globs y
+`RelativePattern`. Los filtros de notebook quedan excluidos del editor
+de texto. El editor sincroniza la última edición antes de pedir resultados.
+El host y main cotejan la revisión. Al escribir, cerrar la pestaña o
+desechar el proveedor se cancela la petición. La cancelación de una ventana
+no afecta a otra con el mismo identificador de petición. El plazo de una
+petición al host es de diez segundos.
+
+El completado admite texto, snippets, ediciones adicionales y listas
+incompletas. Se limita a 2000 sugerencias por respuesta. La documentación
+se muestra sin privilegios de comandos ni HTML y convierte imágenes Markdown
+en enlaces. La resolución diferida de sugerencias queda pendiente.
+
+En el editor empaquetado para Linux, el VSIX `language` formateó
+`total=3`, convirtió la selección en mayúsculas y añadió un espacio al
+teclear el punto y coma con la opción activada. El completado insertó
+`forgeSuma(a, b)` con el primer argumento seleccionado. Se verificaron
+la firma, el número de revisión en la ayuda, la cancelación de una consulta
+lenta al cambiar el texto y la retirada de los proveedores al deshabilitar
+la extensión.

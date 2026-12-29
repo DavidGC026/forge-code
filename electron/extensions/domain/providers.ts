@@ -1,0 +1,67 @@
+import type { Span } from './diagnostics';
+import type { TextEditPayload } from './text-edits';
+
+export const providerKinds = [
+  'format', 'rangeFormat', 'typeFormat', 'hover', 'completion', 'signature',
+] as const;
+export type ProviderKind = typeof providerKinds[number];
+
+export interface DocumentFilter {
+  language?: string;
+  scheme?: string;
+  pattern?: { base?: string; pattern: string };
+  notebookType?: string;
+}
+export type ProviderDefinition = {
+  id: number;
+  kind: ProviderKind;
+  filters: DocumentFilter[];
+  triggers: string[];
+  retriggers: string[];
+};
+export type ProviderChange = { op: 'register'; definition: ProviderDefinition } | { op: 'dispose'; id: number };
+export type RegisteredProvider = ProviderDefinition & { owner: string; key: number };
+export interface ProviderSnapshot {
+  revision: number;
+  providers: RegisteredProvider[];
+}
+export type ProviderInput = {
+  position?: { line: number; character: number };
+  range?: Span;
+  triggerCharacter?: string;
+  triggerKind?: number;
+  retrigger?: boolean;
+  options?: { insertSpaces: boolean; tabSize: number };
+};
+export type ProviderQuery = {
+  key: number; requestId: number; uri: string; version: number; input: ProviderInput;
+};
+export type HostProviderQuery = Omit<ProviderQuery, 'key'> & { id: number };
+
+export type Signature = {
+  label: string; documentation?: string; activeParameter?: number;
+  parameters: { label: string | [number, number]; documentation?: string }[];
+};
+export type Suggestion = {
+  label: string; kind: number; detail?: string; documentation?: string;
+  text: string; snippet?: boolean; range?: Span; sortText?: string; filterText?: string;
+  preselect?: boolean; additionalEdits?: TextEditPayload[]; commitCharacters?: string[];
+};
+export type ProviderOutputs = {
+  format: TextEditPayload[];
+  rangeFormat: TextEditPayload[];
+  typeFormat: TextEditPayload[];
+  hover: { contents: string[]; range?: Span };
+  completion: { items: Suggestion[]; incomplete: boolean };
+  signature: { signatures: Signature[]; activeSignature: number; activeParameter: number };
+};
+export type ProviderOutput = {
+  [K in ProviderKind]: { kind: K; value: ProviderOutputs[K] }
+}[ProviderKind];
+export type ProvidersApi = {
+  snapshot(): Promise<ProviderSnapshot>;
+  onChange(fn: (state: ProviderSnapshot) => void): { dispose(): void };
+  provide(query: ProviderQuery): Promise<ProviderOutput | null>;
+  cancel(requestId: number): void;
+  languages(ids: string[]): void;
+};

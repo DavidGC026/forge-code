@@ -25,14 +25,14 @@ function SettingRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-3 border-b border-forge-border/30 last:border-b-0">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 py-3 border-b border-forge-border/30 last:border-b-0">
+      <div className="min-w-[120px] flex-1 break-words">
         <div className="text-[13px] text-forge-text-strong">{label}</div>
         {description && (
-          <div className="mt-0.5 text-[11px] leading-snug text-forge-text/50">{description}</div>
+          <div className="mt-0.5 text-[11px] leading-snug text-forge-text-dim">{description}</div>
         )}
       </div>
-      <div className="flex-shrink-0">{children}</div>
+      <div className="max-w-full">{children}</div>
     </div>
   );
 }
@@ -100,12 +100,14 @@ export default function SettingsPanel() {
   const resetZoom = useStore((s) => s.resetZoom);
   const autoSave = useStore((s) => s.autoSave);
   const formatOnSave = useStore((s) => s.formatOnSave);
+  const formatOnType = useStore((s) => s.formatOnType);
   const wordWrap = useStore((s) => s.wordWrap);
   const minimapEnabled = useStore((s) => s.minimapEnabled);
   const tabSize = useStore((s) => s.tabSize);
   const gitDiffMode = useStore((s) => s.gitDiffMode);
   const setAutoSave = useStore((s) => s.setAutoSave);
   const setFormatOnSave = useStore((s) => s.setFormatOnSave);
+  const setFormatOnType = useStore((s) => s.setFormatOnType);
   const setWordWrap = useStore((s) => s.setWordWrap);
   const setMinimapEnabled = useStore((s) => s.setMinimapEnabled);
   const setTabSize = useStore((s) => s.setTabSize);
@@ -133,12 +135,12 @@ export default function SettingsPanel() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="h-[35px] flex items-center px-4 text-[11px] uppercase tracking-wide text-forge-text/70 flex-shrink-0">
         <Settings size={13} className="mr-2 text-forge-accent" />
-        Settings
+        Preferencias
       </div>
 
       <div className="flex-1 overflow-y-auto sidebar-scroll px-3 pb-6">
-        <Section title="Appearance" icon={<Palette size={14} />}>
-          <SettingRow label="Color Theme" description="Editor syntax colors and UI chrome.">
+        <Section title="Apariencia" icon={<Palette size={14} />}>
+          <SettingRow label="Tema de color" description="Colores del código y de la interfaz.">
             <select
               value={isThemeAvailable(activeTheme) ? activeTheme : 'forge-dark'}
               onChange={(e) => void setColorTheme(e.target.value)}
@@ -151,12 +153,12 @@ export default function SettingsPanel() {
               ))}
             </select>
           </SettingRow>
-          <SettingRow label="Editor Font Size" description={`Currently ${editorFontSize}px.`}>
+          <SettingRow label="Tamaño de letra" description={`${editorFontSize} px`}>
             <div className="flex items-center gap-1">
               <button
                 onClick={zoomOut}
                 className="w-7 h-7 flex items-center justify-center rounded hover:bg-white/5 text-forge-text"
-                title="Decrease"
+                title="Reducir"
               >
                 <Minus size={14} />
               </button>
@@ -171,7 +173,7 @@ export default function SettingsPanel() {
               <button
                 onClick={zoomIn}
                 className="w-7 h-7 flex items-center justify-center rounded hover:bg-white/5 text-forge-text"
-                title="Increase"
+                title="Aumentar"
               >
                 <Plus size={14} />
               </button>
@@ -179,20 +181,20 @@ export default function SettingsPanel() {
                 onClick={resetZoom}
                 className="ml-1 px-2 py-1 text-[11px] rounded hover:bg-white/5 text-forge-text/60"
               >
-                Reset
+                Restaurar
               </button>
             </div>
           </SettingRow>
-          <SettingRow label="Minimap" description="Code overview on the right edge.">
-            <Toggle checked={minimapEnabled} onChange={setMinimapEnabled} label="Minimap" />
+          <SettingRow label="Minimapa" description="Muestra un resumen del archivo a la derecha.">
+            <Toggle checked={minimapEnabled} onChange={setMinimapEnabled} label="Minimapa" />
           </SettingRow>
-          <SettingRow label="Word Wrap" description="Wrap long lines instead of horizontal scroll.">
-            <Toggle checked={wordWrap} onChange={setWordWrap} label="Word wrap" />
+          <SettingRow label="Ajuste de línea" description="Adapta las líneas largas al ancho disponible.">
+            <Toggle checked={wordWrap} onChange={setWordWrap} label="Ajuste de línea" />
           </SettingRow>
         </Section>
 
         <Section title="Editor" icon={<Type size={14} />}>
-          <SettingRow label="Tab Size" description="Spaces per Tab key press.">
+          <SettingRow label="Tabulación" description="Espacios al pulsar Tab.">
             <select
               value={tabSize}
               onChange={(e) => setTabSize(Number(e.target.value))}
@@ -200,29 +202,35 @@ export default function SettingsPanel() {
             >
               {[2, 4, 8].map((n) => (
                 <option key={n} value={n}>
-                  {n} spaces
+                  {n} {n === 1 ? 'espacio' : 'espacios'}
                 </option>
               ))}
             </select>
           </SettingRow>
           <SettingRow
-            label="Auto Save"
-            description="Save files automatically after 1 second of inactivity."
+            label="Guardado automático"
+            description="Guarda tras un segundo de inactividad."
           >
-            <Toggle checked={autoSave} onChange={setAutoSave} label="Auto save" />
+            <Toggle checked={autoSave} onChange={setAutoSave} label="Guardado automático" />
           </SettingRow>
           <SettingRow
-            label="Format on Save"
-            description="Run the document formatter before each save (Ctrl+S)."
+            label="Formato al guardar"
+            description="Formatea el documento activo antes de guardarlo."
           >
-            <Toggle checked={formatOnSave} onChange={setFormatOnSave} label="Format on save" />
+            <Toggle checked={formatOnSave} onChange={setFormatOnSave} label="Formato al guardar" />
+          </SettingRow>
+          <SettingRow
+            label="Formato al escribir"
+            description="El lenguaje decide qué teclas aplican formato, como el punto y coma."
+          >
+            <Toggle checked={formatOnType} onChange={setFormatOnType} label="Formato al escribir" />
           </SettingRow>
         </Section>
 
         <Section title="Git" icon={<Monitor size={14} />}>
           <SettingRow
-            label="Default Diff View"
-            description="How Git changes open from Source Control."
+            label="Vista de cambios"
+            description="Cómo se comparan las versiones en Git."
           >
             <div className="flex items-center gap-1">
               <button
@@ -234,7 +242,7 @@ export default function SettingsPanel() {
                 }`}
               >
                 <Rows2 size={12} />
-                Inline
+                En línea
               </button>
               <button
                 onClick={() => setGitDiffMode('side-by-side')}
@@ -245,19 +253,19 @@ export default function SettingsPanel() {
                 }`}
               >
                 <Columns2 size={12} />
-                Side by side
+                En paralelo
               </button>
             </div>
           </SettingRow>
         </Section>
 
-        <Section title="AI" icon={<Bot size={14} />}>
+        <Section title="IA" icon={<Bot size={14} />}>
           <SettingRow
-            label="Active Provider"
+            label="Proveedor activo"
             description={
               aiActiveProvider && aiActiveModel
                 ? `${aiActiveProvider} · ${aiActiveModel}`
-                : 'No provider selected'
+                : 'Sin proveedor'
             }
           >
             <button
@@ -265,39 +273,39 @@ export default function SettingsPanel() {
               className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[12px] bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25"
             >
               <KeyRound size={13} />
-              Configure
+              Configurar
             </button>
           </SettingRow>
           <SettingRow
-            label="Configured Providers"
-            description={`${aiConfiguredProviders.length} API key${aiConfiguredProviders.length === 1 ? '' : 's'} stored.`}
+            label="Proveedores configurados"
+            description={`${aiConfiguredProviders.length} ${aiConfiguredProviders.length === 1 ? 'clave guardada' : 'claves guardadas'}.`}
           >
-            <span className="text-[12px] text-forge-text/50">
+            <span className="text-[12px] text-forge-text-dim">
               {aiConfiguredProviders.length > 0
                 ? aiConfiguredProviders.join(', ')
-                : 'None'}
+                : 'Ninguno'}
             </span>
           </SettingRow>
         </Section>
 
         <Section title="Terminal" icon={<Terminal size={14} />}>
           <SettingRow
-            label="Agent Dock"
-            description="Where Codex, Claude, Cursor and Antigravity terminals open."
+            label="Terminales de agentes"
+            description="Ubicación de las terminales de los agentes."
           >
             <select
               value={agentTerminalDock}
               onChange={(e) => setAgentTerminalDock(e.target.value as 'right' | 'sidebar' | 'bottom')}
               className="bg-forge-input text-forge-text text-[12px] px-2 py-1 rounded border border-forge-border/60 outline-none focus:border-forge-accent/60"
             >
-              <option value="right">Right side</option>
-              <option value="sidebar">Left sidebar</option>
-              <option value="bottom">Bottom panel</option>
+              <option value="right">Derecha</option>
+              <option value="sidebar">Izquierda</option>
+              <option value="bottom">Abajo</option>
             </select>
           </SettingRow>
           <SettingRow
-            label="Right Panel Width"
-            description={`Default width ${aiPanelWidth}px.`}
+            label="Ancho del panel derecho"
+            description={`${aiPanelWidth} px`}
           >
             <input
               type="range"
@@ -309,24 +317,24 @@ export default function SettingsPanel() {
             />
           </SettingRow>
           <SettingRow
-            label="Right Panel Maximized"
-            description="Temporarily expands the AI workspace."
+            label="Ampliar panel derecho"
+            description="Amplía el espacio de trabajo de la IA."
           >
             <Toggle
               checked={rightPanelMaximized}
               onChange={setRightPanelMaximized}
-              label="Right panel maximized"
+              label="Ampliar panel derecho"
             />
           </SettingRow>
           <SettingRow
-            label="Integrated Terminal"
-            description="Open the bottom panel terminal."
+            label="Terminal integrada"
+            description="Muestra la terminal inferior."
           >
             <button
               onClick={() => setBottomTab('terminal')}
               className="px-2.5 py-1 rounded text-[12px] border border-forge-border/60 text-forge-text hover:border-forge-accent/50 hover:text-forge-accent"
             >
-              Open Terminal
+              Abrir terminal
             </button>
           </SettingRow>
         </Section>

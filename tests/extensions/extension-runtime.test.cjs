@@ -76,7 +76,11 @@ function createRuntime(overrides = {}) {
     workspacePath: '/w',
     moduleSystem: require('node:module'),
     loadModule: (entryPoint) => {
-      delete require.cache[require.resolve(entryPoint)];
+      // Nested modules also retain the facade of the previous test host.
+      const directory = path.dirname(require.resolve(entryPoint)) + path.sep;
+      for (const file of Object.keys(require.cache)) {
+        if (file.startsWith(directory)) delete require.cache[file];
+      }
       return require(entryPoint);
     },
     entryPointDeps: realEntryPointDeps,
@@ -807,4 +811,38 @@ test('language fixture publishes a warning and removes it on change and deactiva
   assert.equal(await runtime.executeCommand('fixture.diagnostics'), 1);
   await runtime.deactivate(owner);
   assert.deepEqual(updates.filter(e => e.method === 'languages.diagnostics').at(-1).update.items, []);
+});
+
+test('language fixture loads in the real host and answers all primary providers', async t => {
+  const owner = 'forge-tests.language';
+  const uri = '/work/code.txt';
+  const registrations = [];
+  const { runtime } = createRuntime({
+    documents: [{ uri, languageId: 'plaintext', content: 'sum=3  ', version: 1, isDirty: false }],
+    request: async (method, update, id) => {
+      if (method === 'languages.register') registrations.push({ ...update, owner: id });
+    },
+  });
+  runtime.setExtensions([descriptorFor('language')]);
+  t.after(() => runtime.deactivateAll());
+  await runtime.activate(owner);
+  const call = async (kind, input = {}) => {
+    const registration = registrations.find(r => r.definition?.kind === kind);
+    assert.equal(registration.owner, owner);
+    const result = await runtime.providers.provide(owner, {
+      id: registration.definition.id, requestId: 1, uri, version: 1, input: { position: { line: 0, character: 2 }, ...input },
+    });
+    assert.equal(result?.kind, kind);
+    return result.value;
+  };
+  assert.match((await call('hover')).contents[0], /Ayuda de Forge/);
+  assert.equal((await call('completion')).items[0].snippet, true);
+  assert.equal((await call('signature')).signatures[0].parameters.length, 2);
+  assert.equal((await call('format'))[0].newText, 'sum = 3');
+  const range = { startLine: 0, startCharacter: 0, endLine: 0, endCharacter: 3 };
+  assert.equal((await call('rangeFormat', { range }))[0].newText, 'SUM');
+  assert.equal((await call('typeFormat', { triggerCharacter: ';' }))[0].newText, ' ');
+  await runtime.deactivate(owner);
+  assert.deepEqual(registrations.filter(r => r.op === 'dispose').map(r => r.id).sort(),
+    registrations.filter(r => r.op === 'register').map(r => r.definition.id).sort());
 });
