@@ -67,7 +67,10 @@ En una [carpeta SSH](./docs/remote-workspaces.md), **Extensiones → Confiar
 durante esta sesión** permite elegir qué paquetes se ejecutan en el
 servidor. Pulsa **Permitir por SSH** en la extensión y confirma la versión.
 Requiere Node.js 18 o posterior en el servidor y acceso SSH sin interacción.
-Puedes retirar el permiso de una extensión o la confianza en toda la carpeta.
+Con **Selección SSH** puedes guardar las versiones y preferencias de edición
+para esa carpeta en tu perfil. Cada sesión requiere volver a confirmar la
+ejecución. Puedes retirar el permiso de una extensión o la confianza en toda
+la carpeta.
 
 Con un depurador instalado, marca una línea con **F9**, elige una
 configuración en **Ejecutar** e inicia con **F5**. En pausa puedes

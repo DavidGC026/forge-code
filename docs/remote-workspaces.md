@@ -58,3 +58,13 @@ se puede retirar. Consulta [el alcance y las pruebas](./extensions-phase9-progre
 `RemoteSSHModal`). Primero se valida el host, después se elige la
 carpeta (filtro local o path escrito). Errores en línea; nada de
 `prompt()` / `alert()`.
+
+## Selección de extensiones por perfil
+
+Tras confiar en la carpeta SSH, abre **Extensiones → Selección SSH**.
+Puedes elegir versiones instaladas en el perfil y los valores de tabulación,
+sangría y fin de línea que recibirá el servidor. Guardar esta selección
+no concede permisos. Para activarla, revisa la lista, pulsa **Aplicar a
+esta sesión** y confirma cada paquete. Al volver a conectar hay que
+cargar la selección y autorizarla de nuevo. Véanse los
+[límites de la transferencia y del proceso](./extensions-phase9-progress.md).

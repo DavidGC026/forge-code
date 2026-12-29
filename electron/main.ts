@@ -1,5 +1,6 @@
 import { activeProfile, profileCatalog } from './app-identity';
 import { loadConfig, saveConfig } from './config';
+import { registerSshProfile } from './extensions/ipc/ssh-profile';
 import { confirmSsh } from './extensions/ipc/ssh-approval';
 import { sshTarget, buildRemoteWorkspaceUri, parseRemoteWorkspaceUri } from './extensions/domain/ssh-workspace';
 import { createRemoteFileSystemObserver } from './extensions/infrastructure/remote-file-system-observer';
@@ -1991,6 +1992,8 @@ function visibleWorkspace(event: Electron.IpcMainInvokeEvent) {
   const folder = windowWorkspaces.get(event.sender);
   return folder === currentWorkspacePath ? folder : undefined;
 }
+
+registerSshProfile(sshExecution, visibleWorkspace, () => broadcastWorkspaceTrust(getWorkspaceTrustStatus()));
 
 ipcMain.handle('ext:ssh:permission', async (event, workspace: string, id: string, version: string, allow: boolean) => {
   if (!workspace || !id || !version || typeof workspace !== 'string' || typeof id !== 'string' ||

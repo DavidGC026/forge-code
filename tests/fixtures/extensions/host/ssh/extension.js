@@ -21,6 +21,9 @@ exports.activate = context => {
       version: window.activeTextEditor?.document.version ?? 0,
       directory: context.extensionPath,
       disk: fs.readFileSync(file, 'utf8'), api: new TextDecoder().decode(api),
+      tabSize: workspace.getConfiguration('editor').get('tabSize', null),
+      spaces: workspace.getConfiguration('editor').get('insertSpaces', null),
+      eol: workspace.getConfiguration('files').get('eol', null),
       count: context.workspaceState.get('writes', 0),
       matches: (await workspace.findFiles('*.txt')).map(uri => path.basename(uri.fsPath)).sort(),
     };

@@ -566,6 +566,7 @@ export const sshExecution = new SshExecution({
   permissions: remotePermissions, storageRoot: extensionStorageRoot, packageRoot: getExtensionsRoot,
   workspace: () => workspaceProvider(), safeMode: () => safeModeService.active,
   get: id => extensionRegistry.get(id), descriptor: toHostDescriptor, refresh: syncExtensionHost,
+  list: () => extensionRegistry.list(), settings: () => hostConfigurationSnapshot().configuration,
 });
 
 function placementFor(entry: InstalledExtensionRecord, trust: 'trusted' | 'restricted', safeMode = false) {

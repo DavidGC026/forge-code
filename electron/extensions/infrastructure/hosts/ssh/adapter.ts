@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { RpcError, type ExtensionHostDescriptor } from '../../../domain/rpc-protocol';
+import type { SshPreferences } from '../../../domain/ssh-profile';
 import { hostStorage } from '../host-storage';
 import type { SeparateHost } from '../routed-host';
 import { record, remoteSettings, resources, type Data } from './resources';
@@ -9,7 +10,7 @@ import { collectPackage } from './package';
 
 type Options = {
   descriptor: ExtensionHostDescriptor; workspace: string; storageRoot: string;
-  packageRoot: string; digest: string; authorized(): boolean;
+  packageRoot: string; digest: string; authorized(): boolean; preferences?: SshPreferences;
 };
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const unsupported = () => new RpcError('UNSUPPORTED_API', 'La operación no está disponible para extensiones SSH.');
@@ -75,7 +76,7 @@ export function sshHost(options: Options): SeparateHost {
       const { id, version, main, extensionMode } = descriptor;
       return {
         apiVersion: snapshot.apiVersion, workspace: project.root, trust: true,
-        colorTheme: snapshot.colorTheme, configuration: remoteSettings(snapshot.configuration), scopes: {},
+        colorTheme: snapshot.colorTheme, configuration: remoteSettings(options.preferences ?? snapshot.configuration), scopes: {},
         documents: project.files(snapshot.documents), editors: project.editors(snapshot.editors),
         extensions: [{ id, version, main, extensionMode, target: 'ssh', dir: '/extension',
           globalStoragePath: '/global', workspaceStoragePath: '/workspace', mementos: storage.snapshot() }],
@@ -95,7 +96,7 @@ export function sshHost(options: Options): SeparateHost {
           return send({ kind: body.kind, uri, ...(body.document ? { document: { ...document, uri } } : {}) });
         }
         case 'editors.sync': return send(project.editors(payload));
-        case 'configuration.update': return send({ values: remoteSettings(body.values), scopes: {} });
+        case 'configuration.update': return send({ values: remoteSettings(options.preferences ?? body.values), scopes: {} });
         case 'commands.execute': {
           const args = Array.isArray(body.args) ? body.args.map(arg => {
             const resource = record(arg).$forgeResource;

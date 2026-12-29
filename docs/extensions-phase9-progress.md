@@ -271,3 +271,41 @@ que están en memoria.
 la edición desde una extensión, los conflictos y la desconexión. También se
 verificó en Linux la recuperación manual de una copia de texto en un archivo
 con permisos 0600.
+
+## M9.11 · Selección de extensiones y preferencias para SSH
+
+En una carpeta SSH de confianza, **Extensiones → Selección SSH** permite
+revisar las extensiones de proyecto que pueden ejecutarse en el servidor
+y compartir de forma opcional tres valores de edición. Se admiten
+`editor.tabSize` entre 1 y 32, `editor.insertSpaces` booleano y `files.eol`
+automático, LF o CRLF. **Sin compartir** retira el valor del conjunto
+enviado. Puedes elegir el tamaño de tabulación marcado como local.
+
+- **Guardar selección** recuerda hasta 16 identificadores con versiones
+  exactas y las preferencias elegidas. Dentro del perfil local se usa
+  `extension-ssh-profiles.json`, con una clave derivada del destino y la
+  carpeta. Se almacenan hasta 256 selecciones. Guardar y olvidar una
+  selección no afectan a los permisos actuales.
+- **Cargar selección guardada** prepara una propuesta. El panel avisa de
+  versiones ausentes o deshabilitadas y las omite. Instalar una versión
+  nueva exige volver a seleccionarla.
+- **Aplicar a esta sesión** reemplaza los permisos de la carpeta. Cada
+  versión requiere confirmación nativa tras revisar los archivos. Cancelar
+  cualquiera de los avisos deja intacta la sesión anterior. Forge comprueba
+  de nuevo la instalación y la sesión y actualiza los procesos una sola vez.
+  Los paquetes se transfieren cuando se activan. La sesión utiliza los
+  valores aplicados hasta volver a cambiarlos o terminar la conexión.
+- Con cero extensiones, **Retirar permisos** conserva la carpeta abierta y
+  detiene la ejecución de las extensiones remotas. **Retirar confianza** y
+  cambiar de proyecto también descartan las preferencias de la sesión.
+
+La selección no transfiere perfiles completos, listas de otras extensiones,
+credenciales del equipo local ni archivos de configuración. La ejecución
+individual sigue disponible desde la ficha. El código autorizado conserva
+los permisos de la cuenta del servidor descritos en M9.6.
+
+`tests/extensions/ssh-profile.test.cjs` cubre datos no válidos, aislamiento
+por perfil, revocación, versiones y preferencias. En Linux se comprobó
+con OpenSSH local la cancelación del segundo paquete, la recepción de las
+preferencias, la revocación y el reinicio en modo restringido. La prueba
+usó un perfil y una carpeta temporales.

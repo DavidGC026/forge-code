@@ -361,7 +361,7 @@ Trabajo:
 - [Selección de ubicación](./extensions-phase9-progress.md) por entradas y preferencias, con motivo en la ficha.
 - [Recuperación ante cierres y bloqueos](./extensions-phase9-progress.md) por extensión web o remota.
 - [Documentos y carpetas virtuales](./extensions-phase9-progress.md) con `virtualWorkspaces`, `onFileSystem` y proveedores de Node y navegador. La raíz inicial sigue siendo local para añadir carpetas virtuales.
-- Sincronización selectiva de extensiones/perfiles con remoto.
+- [Selección por carpeta y perfil SSH](./extensions-phase9-progress.md) de versiones y preferencias. Confirmación por paquete en cada sesión.
 
 Criterios de salida:
 

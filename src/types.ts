@@ -982,6 +982,7 @@ export interface ElectronAPI {
     ) => { dispose: () => void };
     /** Trust of the open workspace; Restricted Mode is the default. */
     trustStatus: () => Promise<WorkspaceTrustStatus>;
+    sshProfile: import('../electron/extensions/domain/ssh-profile').SshProfileApi;
     setSshPermission: (workspace: string, id: string, version: string, allow: boolean) => Promise<boolean>;
     /** Records that the user trusts the open workspace. */
     grantWorkspaceTrust: (workspace?: string) => Promise<WorkspaceTrustStatus>;

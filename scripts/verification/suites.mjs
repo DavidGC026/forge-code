@@ -10,7 +10,7 @@ const areas = {
   'Terminal, tareas, pruebas y depuración': 'dap-session debug-api project-tasks task-problems tasks terminals testing',
   'Vistas web, editores y cuadernos': 'custom-editors notebook-registry notebooks webview-history webviews',
   'Worker y documentos virtuales': 'browser-host host-placement routed-host virtual-documents virtual-files',
-  'SSH': 'remote-file-system-observer remote-permissions ssh-adapter ssh-host',
+  'SSH': 'remote-file-system-observer remote-permissions ssh-adapter ssh-host ssh-profile',
   'Entradas generadas': 'generated-inputs',
 };
 const groups = new Map();

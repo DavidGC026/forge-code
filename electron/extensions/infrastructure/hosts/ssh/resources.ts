@@ -52,13 +52,4 @@ export function resources(workspace: string) {
 
 // Settings may contain private local paths, account data or secrets.
 // Only editor primitives in this list travel to the remote account.
-export function remoteSettings(raw: unknown) {
-  const input = record(raw);
-  const values: Data = {};
-  if (typeof input['editor.insertSpaces'] === 'boolean') values['editor.insertSpaces'] = input['editor.insertSpaces'];
-  const size = input['editor.tabSize'];
-  if (typeof size === 'number' && Number.isInteger(size) && size > 0 && size <= 32) values['editor.tabSize'] = size;
-  const eol = input['files.eol'];
-  if (eol === '\r\n' || eol === '\n' || eol === 'auto') values['files.eol'] = eol;
-  return values;
-}
+export { allowedPreferences as remoteSettings } from '../../../domain/ssh-profile';

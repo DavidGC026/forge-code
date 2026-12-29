@@ -9,6 +9,7 @@ import { UpdateOptions } from './Extensions/Updates';
 import Recommendations from './Extensions/Recommendations';
 import MarketplaceList from './Extensions/MarketplaceList';
 import ThemePicker from './Extensions/ThemePicker';
+import SshProfileButton from './Extensions/SshProfile';
 import WorkspaceTrustBanner from './WorkspaceTrustBanner';
 import ExtensionHostStatus from './ExtensionHostStatus';
 
@@ -96,7 +97,7 @@ export default function ExtensionsPanel() {
       <button aria-label="Cerrar aviso" className={tool} onClick={() => useStore.setState({ extError: null })}><X size={12}/></button>
     </div>}
     <div ref={scroll} className="flex-1 min-h-0 overflow-y-auto sidebar-scroll pb-3">
-      {!market && !themes && <div className="px-3 pb-2"><WorkspaceTrustBanner/><ExtensionHostStatus/></div>}
+      {!market && !themes && <div className="px-3 pb-2"><WorkspaceTrustBanner/><SshProfileButton/><ExtensionHostStatus/></div>}
       {!market && !themes && filter !== 'installed' && <div className="px-3 flex items-center justify-between gap-2 text-[11px] text-forge-text-dim">
         <span>{filters[filter]}</span>
         <button className={tool} title="Quitar filtro" aria-label="Quitar filtro" onClick={() => choose('installed')}><X size={12}/></button>

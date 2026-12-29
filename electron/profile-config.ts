@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
 
 type Config = Record<string, unknown>;
@@ -37,7 +38,7 @@ export class ProfileConfig {
 
   write = (config: Config) => {
     try { this.readFile(); }
-    catch { throw new Error('Forge no pudo leer forge-config.json. Se conservó el archivo original.'); }
+    catch { throw new Error('Forge no pudo leer ' + path.basename(this.filename()) + '. Se conservó el archivo original.'); }
     const file = this.filename();
     const tmp = file + '.tmp-' + crypto.randomUUID();
     const fd = fs.openSync(tmp, 'wx', 0o600);
