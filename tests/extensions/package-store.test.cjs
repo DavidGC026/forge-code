@@ -639,3 +639,27 @@ test('exige una versión segura antes de crear la carpeta temporal', t => {
   }
   assert.equal(fs.existsSync(h.rootDir), false);
 });
+
+test('no admite entradas duplicadas, ambiguas o que colisionan con directorios', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  const base = { name: 'extension/package.json', data: manifestSource() };
+  for (const names of [['package.json'], ['Package.json'], ['a', 'a/b'], ['a/b', 'a'], ['.'], ['a/../b'],
+    ['a//b'], ['C:archivo'], ['a.'], ['á', 'a\u0301'], ['A.js', 'a.js']]) {
+    const vsix = writeVsix(h.tempRoot, [base, ...names.map(name => ({ name: 'extension/' + name, data: 'x' }))]);
+    assert.throws(() => h.useCase.install(vsix), { code: 'unsafe-path' });
+  }
+  assert.deepEqual(h.registry.list(), []);
+  assert.deepEqual(stagingLeftovers(h.rootDir), []);
+});
+
+test('el manifiesto y los datos comprimidos respetan las cuotas antes de instalar', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  const manifest = { name: 'extension/package.json', data: manifestSource(), deflate: true };
+  const vsix = writeVsix(h.tempRoot, [{ ...manifest, data: manifest.data + ' '.repeat(2 * 1024 * 1024) }]);
+  assert.throws(() => h.useCase.install(vsix), { code: 'file-too-large' });
+  const large = writeVsix(h.tempRoot, [manifest, { name: 'extension/large', data: 'x'.repeat(5 * 1024 * 1024), deflate: true }]);
+  assert.throws(() => h.useCase.install(large), { code: 'package-too-large' });
+  assert.deepEqual(stagingLeftovers(h.rootDir), []);
+});

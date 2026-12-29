@@ -377,7 +377,7 @@ Trabajo:
 - Runtime status, activation time, logs, crash history y export diagnostic.
 - Recommendations, extension packs y workspace recommendations.
 - Filtros `@installed`, `@enabled`, `@disabled`, `@updates`, `@builtin`.
-- [Validación previa y recuperación de la instalación](./extensions-phase10-progress.md). Firma e integridad cuando la fuente lo permita.
+- [Validación de ZIP y recuperación de la instalación](./extensions-phase10-progress.md). Firma e integridad cuando la fuente lo permita.
 - Matriz CI por SO, arquitectura, local/remoto y versión de API objetivo.
 - Auditoría de seguridad, fuzzing de VSIX/JSONC/RPC y pruebas de carga.
 

@@ -27,3 +27,31 @@ versiones e identidades distintas, reinstalación y perfiles incompletos.
 El alcance es el manejo de errores detectados durante el proceso. Una
 interrupción física entre los renombres y la escritura del registro no
 equivale a una transacción de base de datos.
+
+## M10.2 · Lectura de archivos VSIX
+
+Forge lee una sola copia de cada ZIP y valida el directorio central, las
+cabeceras locales, los descriptores, los intervalos de datos, la longitud y
+el CRC de cada archivo extraído. El lector admite entradas STORED y DEFLATE,
+un volumen y nombres UTF-8. Rechaza archivos cifrados, ZIP64, enlaces,
+duplicados que solo difieren en mayúsculas o normalización Unicode y
+colisiones entre archivos y carpetas. Las escrituras en staging son exclusivas.
+
+| Límite | Valor |
+| --- | --- |
+| Archivo VSIX comprimido | 256 MiB |
+| Manifiesto | 2 MiB |
+| Archivo individual | 128 MiB |
+| Contenido extraído | 512 MiB |
+| Entradas bajo `extension/` | 20 000 |
+| Expansión para entradas de más de 4 MiB o contenido total de más de 8 MiB | 500 veces |
+
+Se comprueba el tamaño declarado antes de preparar el directorio de
+instalación y se limita la salida de descompresión a ese mismo tamaño.
+Las pruebas abarcan paquetes truncados en cada posición, discrepancias de
+cabeceras y rutas ambiguas. Se leyeron también los dos VSIX y ambos paquetes
+de firma del [corpus público](./extensions-public-corpus.md). El CRC
+detecta corrupción accidental y se comprueba por separado de la firma.
+
+Referencias del [formato ZIP](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)
+y de los [límites de zlib](https://nodejs.org/api/zlib.html).

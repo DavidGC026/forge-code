@@ -1,7 +1,7 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { readZipEntries, type ZipEntry } from '../../zip';
+import { archiveFailure, contentPrefix, readVsix } from './vsix-archive';
 import type {
   ExtensionPackageStore,
   StagedExtensionPackage,
@@ -15,8 +15,6 @@ import {
 } from '../domain/extension-manifest';
 
 const STAGING_DIR = '.staging';
-const MANIFEST_ENTRY = 'extension/package.json';
-const CONTENT_PREFIX = 'extension/';
 
 export interface VsixPackageStoreOptions {
   /** Root of the extension store (e.g. `<userData>/extensions`). */
@@ -50,24 +48,10 @@ export class VsixPackageStore implements ExtensionPackageStore {
   }
 
   stage(vsixPath: string): StagedExtensionPackage {
-    const sha256 = crypto
-      .createHash('sha256')
-      .update(fs.readFileSync(vsixPath))
-      .digest('hex');
-    const entries = readZipEntries(vsixPath).filter(
-      (entry) => !entry.isDirectory && entry.name.startsWith(CONTENT_PREFIX),
-    );
-
-    const manifestEntry = entries.find((entry) => entry.name === MANIFEST_ENTRY);
-    if (!manifestEntry) {
-      throw new ExtensionInstallError(
-        'missing-manifest',
-        'El archivo no parece un VSIX válido (falta extension/package.json).',
-      );
-    }
-    const result = this.options.manifestReader.readWithDiagnostics(
-      manifestEntry.getData().toString('utf-8'),
-    );
+    const archive = readVsix(vsixPath, {
+      files: this.maxEntries, perFile: this.maxFileBytes, total: this.maxTotalBytes,
+    });
+    const result = this.options.manifestReader.readWithDiagnostics(archive.source.toString('utf-8'));
     const rejected = result.ok ? fatalIssues(result.issues) : result.issues;
     if (!result.ok || rejected.length > 0) {
       throw new ExtensionInstallError(
@@ -78,25 +62,26 @@ export class VsixPackageStore implements ExtensionPackageStore {
       );
     }
 
-    if (entries.length > this.maxEntries) {
-      throw new ExtensionInstallError(
-        'entry-limit-exceeded',
-        `El paquete contiene ${entries.length} archivos (límite ${this.maxEntries}).`,
-      );
-    }
-
     this.versionDir(result.manifest.id, result.manifest.version);
     const stagingRoot = this.childDir(STAGING_DIR);
     const stagingDir = fs.mkdtempSync(path.join(stagingRoot, 'install-'));
 
     try {
-      this.extract(entries, stagingDir);
+      for (const entry of archive.files) {
+        const target = path.resolve(stagingDir, entry.name.slice(contentPrefix.length));
+        if (!target.startsWith(stagingDir + path.sep)) {
+          throw new ExtensionInstallError('unsafe-path', 'La entrada escapa del directorio del paquete.');
+        }
+        const data = entry === archive.manifest ? archive.source : entry.getData(this.maxFileBytes);
+        fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+        fs.writeFileSync(target, data, { flag: 'wx', mode: 0o600 });
+      }
     } catch (err) {
       fs.rmSync(stagingDir, { recursive: true, force: true });
-      throw err;
+      throw archiveFailure(err);
     }
 
-    return { manifest: result.manifest, sha256, stagingDir };
+    return { manifest: result.manifest, sha256: archive.sha256, stagingDir };
   }
 
   commit<T>(staged: StagedExtensionPackage, persist: (directory: string) => T): T {
@@ -250,45 +235,5 @@ export class VsixPackageStore implements ExtensionPackageStore {
       );
     }
     return path.join(this.options.rootDir(), id.toLowerCase(), version);
-  }
-
-  private extract(entries: ZipEntry[], stagingDir: string): void {
-    let totalBytes = 0;
-    for (const entry of entries) {
-      // A symlink entry is data that becomes a path once written: honouring
-      // it would let a package publish a link to anywhere on the machine,
-      // and every later reader resolves paths under the install root in
-      // good faith. Packages that need one are rejected, not sanitized.
-      if (entry.isSymlink) {
-        throw new ExtensionInstallError(
-          'unsafe-path',
-          `La entrada "${entry.name}" es un enlace simbólico y no se admite en un VSIX.`,
-        );
-      }
-      const rel = entry.name.slice(CONTENT_PREFIX.length);
-      const target = path.resolve(stagingDir, rel);
-      if (target !== stagingDir && !target.startsWith(stagingDir + path.sep)) {
-        throw new ExtensionInstallError(
-          'unsafe-path',
-          `La entrada "${entry.name}" escapa del directorio del paquete.`,
-        );
-      }
-      const data = entry.getData();
-      if (data.length > this.maxFileBytes) {
-        throw new ExtensionInstallError(
-          'file-too-large',
-          `"${entry.name}" pesa ${data.length} bytes (límite ${this.maxFileBytes}).`,
-        );
-      }
-      totalBytes += data.length;
-      if (totalBytes > this.maxTotalBytes) {
-        throw new ExtensionInstallError(
-          'package-too-large',
-          `El paquete supera el límite de ${this.maxTotalBytes} bytes.`,
-        );
-      }
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, data);
-    }
   }
 }
