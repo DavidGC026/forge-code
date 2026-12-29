@@ -202,3 +202,20 @@ La muestra de color pasó de `#e05a68` al nuevo valor elegido. La pista
 «cantidad» se insertó con doble clic y se verificó su actualización por evento.
 La opción de edición vinculada persistió tras reiniciar y editó ambas etiquetas.
 Los tres tipos de edición se revirtieron con **Ctrl+Z**.
+
+## 5.6 — Detección de lenguajes de extensiones
+
+Forge consulta las asociaciones activas antes de usar sus asignaciones
+integradas. La prioridad es nombre exacto, patrón de nombre o ruta y sufijo.
+Entre patrones o sufijos gana el más largo y en un empate gana la primera
+contribución activa. Se compara sin distinguir mayúsculas. Se admiten hasta
+128 patrones por lenguaje y 512 en total. Un patrón inválido se omite.
+La selección inicial de Forge se basa en la ruta del archivo.
+
+Al instalar, deshabilitar o retirar una extensión, Forge revisa las pestañas
+de texto y conserva el contenido sin guardar. Si cambia el lenguaje, el host
+recibe un cierre y una apertura antes de volver a publicar el editor activo.
+El VSIX `semantic` activa el lenguaje `mirador` al abrir `Miradorfile`,
+`mirador-demo.inc` o `ejemplo.mirador.txt`. Se verificaron las tres rutas,
+la gramática TextMate y la conservación de los cambios y de deshacer al
+deshabilitar y volver a habilitar el lenguaje con la pestaña abierta.

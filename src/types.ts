@@ -1,3 +1,5 @@
+import { associations } from './extensions/languageAssociations.ts';
+
 // ── Tree Node (file explorer) ──────────────────────────────────────────
 export interface TreeNode {
   id: string;
@@ -152,14 +154,16 @@ export const extensionToLanguage: Record<string, string> = {
 };
 
 export function getLanguageFromPath(filePath: string): string {
-  const name = filePath.split('/').pop() || filePath.split('\\').pop() || '';
+  const name = filePath.split(/[\\/]/).pop() || '';
+  const contributed = associations.language(filePath);
+  if (contributed) return contributed;
   // Handle dotfiles like .gitignore, Dockerfile, etc.
   const lowerName = name.toLowerCase();
   if (lowerName === 'dockerfile') return 'dockerfile';
   if (lowerName === 'makefile') return 'plaintext';
 
   const ext = name.includes('.') ? name.split('.').pop()?.toLowerCase() || '' : '';
-  return extensionToLanguage[ext] || 'plaintext';
+  return Object.prototype.hasOwnProperty.call(extensionToLanguage, ext) ? extensionToLanguage[ext] : 'plaintext';
 }
 
 // ── Terminal Disposable ────────────────────────────────────────────────
@@ -380,6 +384,7 @@ export interface ExtensionLanguageContribution {
   aliases: string[];
   extensions: string[];
   filenames: string[];
+  filenamePatterns?: string[];
   firstLine: string | null;
   configuration: ExtensionLanguageConfiguration | null;
 }

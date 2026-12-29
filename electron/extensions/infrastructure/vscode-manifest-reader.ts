@@ -87,6 +87,8 @@ function normalizeLanguages(contributes: UnknownRecord): ExtensionLanguageManife
       aliases: stringArray(language.aliases),
       extensions: stringArray(language.extensions),
       filenames: stringArray(language.filenames),
+      ...(Array.isArray(language.filenamePatterns) &&
+        { filenamePatterns: stringArray(language.filenamePatterns).slice(0, 128) }),
       firstLine: typeof language.firstLine === 'string' ? language.firstLine : null,
       configPath: typeof language.configuration === 'string'
         ? relativeContributionPath(language.configuration)

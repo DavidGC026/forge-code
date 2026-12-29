@@ -21,6 +21,7 @@ export interface ExtensionLanguageManifest {
   aliases: string[];
   extensions: string[];
   filenames: string[];
+  filenamePatterns?: string[];
   firstLine: string | null;
   configPath: string | null;
 }

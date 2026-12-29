@@ -71,7 +71,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     // The Extension Host mirrors every text buffer, not just the ones a
     // language server understands: an extension may care about any file.
     // One reconciliation call covers both new and closed tabs.
-    documentSyncService.syncOpenDocuments(
+    const languages = documentSyncService.syncOpenDocuments(
       openTabs
         .filter((tab) => !tab.imageDataUrl && !tab.extension && !tab.gitDiff && tab.path)
         .map((tab) => ({
@@ -85,7 +85,9 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     // Publish documents first: the host can only create editor views for
     // documents it already knows. Layout dedup would otherwise prevent a
     // dropped initial view from being repaired until the caret moved.
+    if (languages.length) editorSyncService.reset();
     publishEditorLayout();
+    for (const language of languages) window.electronAPI?.ext?.notifyLanguage?.(language);
   }, [openTabs, publishEditorLayout]);
 
   // Focus moving between tabs is an `onDidChangeActiveTextEditor` for every

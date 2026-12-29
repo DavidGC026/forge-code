@@ -35,7 +35,7 @@ El motor declarativo cerró en el Milestone 2.
 | IPC de tienda | `partial` | Preload tipado, handshake list v1, `ext:config:*` y `ext:host:*`; el envelope RPC es del host, no de la tienda |
 | Color themes | `partial` | Conversión aproximada TextMate → tokens Monaco; Monaco no permite retirar un tema |
 | Snippets | `declarative` | Providers por extensión con ownership y cleanup |
-| Languages | `declarative` | Registro y configuración con ownership; algunos campos sin cubrir |
+| Languages | `declarative` | Lenguajes por nombre, patrón y extensión del archivo. Reactivación con pestañas abiertas y gramáticas TextMate. La detección por primera línea depende de Monaco |
 | Icon themes | `declarative` | Aplicados al Explorer (0.5) con persistencia; `rootFolder` / `rootFolderExpanded` aún no |
 | Recursos declarativos | `partial` | Readers aislados, path traversal y symlinks bloqueados en extract; falta validación de corpus público |
 | Analyzer | `partial` | Nivel `none` / `partial` / `full` + blockers tipados por carga real; sin evidencia runtime |

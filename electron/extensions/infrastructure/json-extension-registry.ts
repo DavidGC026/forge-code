@@ -72,6 +72,7 @@ function languages(value: unknown): ExtensionLanguageManifest[] {
     aliases: strings(item.aliases),
     extensions: strings(item.extensions),
     filenames: strings(item.filenames),
+    ...(Array.isArray(item.filenamePatterns) && { filenamePatterns: strings(item.filenamePatterns).slice(0, 128) }),
     firstLine: typeof item.firstLine === 'string' ? item.firstLine : null,
     configPath: typeof item.configPath === 'string' ? item.configPath : null,
   }] : []);

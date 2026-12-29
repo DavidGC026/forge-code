@@ -97,6 +97,7 @@ export class FileLanguageContributionReader implements LanguageContributionReade
         aliases: language.aliases,
         extensions: language.extensions,
         filenames: language.filenames,
+        ...(language.filenamePatterns && { filenamePatterns: language.filenamePatterns }),
         firstLine: language.firstLine,
         configuration,
       };

@@ -1,0 +1,8 @@
+{
+  "scopeName": "source.mirador",
+  "patterns": [
+    { "name": "keyword.control.mirador", "match": "\\b(usar|crear)\\b" },
+    { "name": "string.quoted.double.mirador", "begin": "\"", "end": "\"" },
+    { "name": "comment.line.mirador", "match": "//.*$" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "semantic",
+  "displayName": "Forge · Lenguaje Mirador",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [{ "id": "mirador", "aliases": ["Mirador"], "extensions": [".mirador", ".mirador.txt"], "filenames": ["Miradorfile"], "filenamePatterns": ["mirador-*.inc"] }],
+    "grammars": [{ "language": "mirador", "scopeName": "source.mirador", "path": "./mirador.tmLanguage.json" }]
+  }
+}

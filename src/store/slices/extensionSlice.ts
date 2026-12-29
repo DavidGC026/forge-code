@@ -1,3 +1,6 @@
+import { compileWorkspaceGlob } from '../../../electron/extensions/domain/glob-matcher';
+import { associations, refreshTabLanguages } from '../../extensions/languageAssociations';
+import { getLanguageFromPath } from '../../types';
 import type { Slice } from '../contract';
 import type {
   ExtensionActivationReport,
@@ -284,8 +287,10 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
     try {
       const { extensions, activeTheme, activeIconTheme, workspaceTrust } =
         await window.electronAPI.ext.list();
+      associations.sync(extensions, compileWorkspaceGlob);
       applyExtensions(extensions);
       set({
+        openTabs: refreshTabLanguages(get().openTabs, getLanguageFromPath),
         installedExtensions: extensions,
         // The list is produced against the trust state main resolved, so it
         // travels with it: the panel never shows extensions and trust from

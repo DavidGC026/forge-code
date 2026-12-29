@@ -171,17 +171,26 @@ export class DocumentSyncService {
    *  this from drifting when a tab disappears without notice. */
   syncOpenDocuments(
     tabs: readonly { path: string; language: string; content: string; isUnsaved?: boolean }[],
-  ): void {
+  ): string[] {
+    const changedLanguages = new Set<string>();
     const alive = new Set<string>();
     for (const tab of tabs) {
       if (!tab.path) continue;
       alive.add(tab.path);
+      const existing = this.documents.get(tab.path);
+      if (existing && existing.languageId !== tab.language) {
+        // VS Code models a language change as close followed by open.
+        // The fresh event carries the current text, including pending edits.
+        this.close(tab.path);
+        changedLanguages.add(tab.language);
+      }
       if (this.documents.has(tab.path)) this.change(tab.path, tab.content, tab.isUnsaved === true);
       else this.open(tab.path, tab.language, tab.content, tab.isUnsaved === true);
     }
     for (const uri of this.tracked) {
       if (!alive.has(uri)) this.close(uri);
     }
+    return [...changedLanguages];
   }
 
   /** Drops everything without notifying: used when the workspace changes,
