@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -29,21 +29,26 @@ export default function Modal({
   footer,
   children,
 }: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
   const close = () => {
     if (!closeDisabled) onClose();
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/55"
+    <dialog ref={ref} aria-label={title}
+      className="m-auto max-w-[calc(100vw-24px)] border-0 bg-transparent p-0 text-forge-text backdrop:bg-black/55"
+      onCancel={event => { event.preventDefault(); close(); }}
       onClick={close}
     >
       <div
-        className={`${widthClass} max-h-[80vh] bg-forge-sidebar border border-forge-border rounded-md shadow-2xl flex flex-col`}
+        className={`${widthClass} max-w-full max-h-[80vh] bg-forge-sidebar border border-forge-border rounded-md shadow-2xl flex flex-col`}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') close();
-        }}
+        onKeyDown={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-forge-border">
           <div className="flex items-center gap-2">
@@ -53,7 +58,7 @@ export default function Modal({
           <button
             onClick={close}
             className="text-forge-text hover:text-forge-text-strong"
-            title="Cerrar"
+            title="Cerrar" aria-label="Cerrar" disabled={closeDisabled}
           >
             <X size={16} />
           </button>
@@ -69,6 +74,6 @@ export default function Modal({
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

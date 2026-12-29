@@ -1,5 +1,6 @@
 import { createRemoteFileSystemObserver } from './extensions/infrastructure/remote-file-system-observer';
 import './app-identity';
+import { saveDocument, saveRemoteDocument } from './document-save';
 import { app, BrowserWindow, ipcMain, dialog, nativeImage, clipboard, screen, shell } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -695,10 +696,8 @@ ipcMain.handle('dialog:openFolder', async () => {
   });
   if (result.canceled || result.filePaths.length === 0) return null;
 
-  const selectedPath = result.filePaths[0];
-  currentWorkspacePath = selectedPath;
-  setLastWorkspaceInStore(selectedPath);
-  return selectedPath;
+  // fs:watch commits the change after the outgoing editor has agreed to close.
+  return result.filePaths[0];
 });
 
 ipcMain.handle(
@@ -714,10 +713,7 @@ ipcMain.handle(
     }
 
     const resolvedPath = await assertRemoteDirectory(target, requestedPath);
-    const uri = buildRemoteWorkspaceUri(target, resolvedPath);
-    currentWorkspacePath = uri;
-    setLastWorkspaceInStore(uri);
-    return uri;
+    return buildRemoteWorkspaceUri(target, resolvedPath);
   },
 );
 
@@ -791,6 +787,14 @@ ipcMain.handle('fs:readImageDataUrl', async (_event, filePath: string) => {
   } catch (err: any) {
     throw new Error(`Failed to read image: ${err.message}`);
   }
+});
+
+ipcMain.handle('fs:saveDocument', (_event, file: string, text: string, expected: string | null) => {
+  if (typeof file !== 'string' || !file || typeof text !== 'string' ||
+      (expected !== null && typeof expected !== 'string')) throw new Error('Documento inválido.');
+  return isRemoteWorkspacePath(file)
+    ? saveRemoteDocument(parseRemoteWorkspaceUri(file), text, expected, runSshCommand, shellQuote)
+    : saveDocument(file, text, expected);
 });
 
 ipcMain.handle('fs:writeFile', async (_event, filePath: string, content: string) => {
@@ -929,6 +933,10 @@ ipcMain.handle('fs:watch', async (_event, dirPath: string) => {
 
 ipcMain.handle('fs:unwatch', async () => {
   closeWorkspaceWatcher();
+  currentWorkspacePath = null;
+  setLastWorkspaceInStore('');
+  broadcastExtensionConfigChange('*');
+  broadcastWorkspaceTrust(getWorkspaceTrustStatus());
   return true;
 });
 

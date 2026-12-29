@@ -773,6 +773,8 @@ export interface ElectronAPI {
    *  suitable for embedding in <img src=...>. Used by the image viewer. */
   readImageDataUrl: (filePath: string) => Promise<{ dataUrl: string; size: number }>;
   writeFile: (filePath: string, content: string) => Promise<boolean>;
+  saveDocument: (filePath: string, text: string, expected: string | null) =>
+    Promise<{ saved: true } | { saved: false; disk: string | null }>;
   createFile: (filePath: string) => Promise<boolean>;
   createDirectory: (dirPath: string) => Promise<boolean>;
   deleteItem: (itemPath: string) => Promise<boolean>;

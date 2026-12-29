@@ -40,9 +40,16 @@ export const createFilesSlice: Slice<FilesSlice> = (set, get) => ({
 
   deleteItem: async (itemPath: string) => {
     try {
+      const affected = (file: string) => file === itemPath ||
+        file.startsWith(itemPath + '/') || file.startsWith(itemPath + '\\');
+      const tabs = get().openTabs.filter(t => affected(t.path));
+      if (tabs.some(t => t.isUnsaved)) {
+        set({ saveError: 'Hay cambios sin guardar. Cierra los archivos afectados antes de eliminarlos.' });
+        return;
+      }
       await window.electronAPI.deleteItem(itemPath);
       set((state) => {
-        const newTabs = state.openTabs.filter((t) => !t.path.startsWith(itemPath));
+        const newTabs = state.openTabs.filter((t) => !affected(t.path) || t.isUnsaved);
         let newActiveId = state.activeTabId;
         if (state.activeTabId && !newTabs.find((t) => t.id === state.activeTabId)) {
           newActiveId = newTabs.length > 0 ? newTabs[newTabs.length - 1].id : null;
@@ -93,7 +100,9 @@ export const createFilesSlice: Slice<FilesSlice> = (set, get) => ({
             }
             return t;
           }),
-          activeTabId: state.activeTabId === oldPath ? newPath : state.activeTabId,
+          activeTabId: state.activeTabId && (state.activeTabId === oldPath ||
+            state.activeTabId.startsWith(oldPath + '/') || state.activeTabId.startsWith(oldPath + '\\'))
+            ? newPath + state.activeTabId.slice(oldPath.length) : state.activeTabId,
           selectedPath: newSelectedPath,
         };
       });

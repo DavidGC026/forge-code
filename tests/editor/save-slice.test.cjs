@@ -1,0 +1,97 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const ts = require('typescript');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createStore } = require('zustand/vanilla');
+
+function setup(saveDocument = async () => ({saved: true})) {
+  const calls = [], events = [], timers = new Set();
+  const win = {
+    electronAPI: {saveDocument: (...args) => { calls.push(args); return saveDocument(...args); }},
+    setTimeout: fn => { timers.add(fn); return fn; }, clearTimeout: fn => timers.delete(fn),
+  };
+  const src = fs.readFileSync(path.join(__dirname,'../../src/store/slices/saveSlice.ts'),'utf8');
+  const compiled = ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  const out = {};
+  new Function('exports','window','require',compiled)(out,win,id=>{
+    if (id.endsWith('/registry')) return { documentSyncService:{
+      save:(...args)=>events.push(['save',...args]),change:(...args)=>events.push(['change',...args]),
+    }};
+    if (id.endsWith('/ipcError')) return {cleanIpcError:s=>s};
+    throw Error(id);
+  });
+  const store = createStore((...args)=>({
+    ...out.createSaveSlice(...args),
+    activeTabId:'a',autoSave:true,agentStreamingPaths:new Set(),
+    setActiveTab:id=>args[0]({activeTabId:id}),
+    openTabs:['a','b'].map(id=>({id,name:id,path:id,content:id,savedContent:'base',isUnsaved:true})),
+  }));
+  const update = (id,content) => store.setState(s=>({
+    openTabs:s.openTabs.map(t=>t.id===id?{...t,content,isUnsaved:true}:t),
+  }));
+  return { state:store.getState, calls, events, timers, update };
+}
+const tick = () => new Promise(r=>setImmediate(r));
+
+test('each document has an independent autosave, repeated keystrokes coalesce', async () => {
+  const {state,calls,timers}=setup();
+  for (const id of ['a','b','a']) state().scheduleAutoSave(id);
+  assert.equal(timers.size,2);
+  for(const run of timers) run();
+  await tick();
+  assert.equal(calls.length,2);
+  assert.ok(state().openTabs.every(t=>!t.isUnsaved));
+});
+
+test('a late SSH acknowledgement keeps newer text dirty and synchronizes the extension mirror', async () => {
+  const {resolve,promise}=Promise.withResolvers();
+  const {state,update,events,calls}=setup(()=>promise);
+  const writing=state().saveFile('a');
+  await tick();
+  update('a','later');
+  resolve({saved:true});
+  assert.equal(await writing,false);
+  const tab=state().openTabs[0];
+  assert.equal(tab.savedContent,'a');
+  assert.equal(tab.content,'later');
+  assert.ok(tab.isUnsaved);
+  assert.deepEqual(events,[['save','a','a'],['change','a','later',true]]);
+  await state().saveFile('a');
+  assert.deepEqual(calls[1],['a','later','a']);
+});
+
+test('failed save blocks the entire close and flags the failed tab', async () => {
+  const {state}=setup(async file=>{ if(file==='b') throw Error('disk full'); return {saved:true}; });
+  const result=state().canClose();
+  state().savePrompt.respond('save');
+  assert.equal(await result,false);
+  assert.equal(state().activeTabId,'b');
+  assert.match(state().saveError,/disk full/);
+  assert.equal(state().openTabs.length,2);
+});
+
+test('discard applies only to the contents the user reviewed', async () => {
+  const {state,update}=setup();
+  const result=state().canClose(['a']);
+  assert.deepEqual(state().savePrompt.files,['a']);
+  update('a','late extension edit');
+  state().savePrompt.respond('discard');
+  assert.equal(await result,false);
+  const other=state().canClose(['b']);
+  state().savePrompt.respond('cancel');
+  assert.equal(await other,false);
+});
+
+test('autosave never approves a conflict, manual overwrite rechecks that revision', async () => {
+  const {state,calls}=setup(async (_,__,expected)=>expected==='different'?{saved:true}:{saved:false,disk:'different'});
+  assert.equal(await state().saveFile('a',true),false);
+  assert.equal(state().savePrompt,null);
+  assert.ok(state().openTabs[0].isUnsaved);
+  const manual=state().saveFile('a');
+  await tick();
+  state().savePrompt.respond('overwrite');
+  assert.ok(await manual);
+  assert.deepEqual(calls.at(-1),['a','a','different']);
+});

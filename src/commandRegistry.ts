@@ -15,7 +15,7 @@ export interface CommandBuildContext {
   minimapEnabled: boolean;
   close: () => void;
   openFolder: () => Promise<void>;
-  saveFile: (tabId?: string) => Promise<void>;
+  saveFile: (tabId?: string) => Promise<boolean>;
   setQuickOpenOpen: (open: boolean) => void;
   toggleSidebar: () => void;
   togglePanel: () => void;

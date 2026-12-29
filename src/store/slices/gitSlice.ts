@@ -204,8 +204,12 @@ export const createGitSlice: Slice<GitSlice> = (set, get) => ({
     if (!workspacePath || relPaths.length === 0) return;
     set({ gitBusy: true, gitError: null });
     try {
-      await window.electronAPI.git.discard(workspacePath, relPaths);
       const affected = new Set(relPaths.map((rel) => joinPath(workspacePath, rel)));
+      if (get().openTabs.some(tab => affected.has(tab.path) && tab.isUnsaved)) {
+        set({ gitError: 'Guarda o cierra los archivos editados antes de descartar cambios en Git.' });
+        return;
+      }
+      await window.electronAPI.git.discard(workspacePath, relPaths);
       for (const tab of get().openTabs) {
         if (!affected.has(tab.path) || tab.gitDiff || tab.imageDataUrl) continue;
         try {
@@ -215,7 +219,7 @@ export const createGitSlice: Slice<GitSlice> = (set, get) => ({
           } else {
             set((state) => ({
               openTabs: state.openTabs.map((t) =>
-                t.id === tab.id
+                t.id === tab.id && !t.isUnsaved
                   ? { ...t, content, savedContent: content, isUnsaved: false }
                   : t,
               ),

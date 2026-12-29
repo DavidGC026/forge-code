@@ -37,6 +37,7 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
       }
 
       const tree = await window.electronAPI.readDirectory(resolvedFolderPath);
+      if (!await get().canClose()) return;
       // Use a regex that handles both forward and back slashes (Windows paths
       // with only backslashes were previously returning the whole path here).
       const segments = resolvedFolderPath.split(/[\\/]/).filter(Boolean);
@@ -182,38 +183,11 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
     });
   },
 
-  closeWorkspace: () => {
-    // Best-effort: persist the outgoing project's history before clearing
-    // it from memory. Fire-and-forget so closing remains synchronous.
-    try {
-      void get().saveProjectHistory();
-    } catch {
-      /* best-effort; ignore */
-    }
-
-    // Tear down the workspace: clear the path, file tree, expanded folders,
-    // sidebar selection and all open editor tabs. Also stop any active file
-    // system watcher in the main process if the API is available.
-    try {
-      const stopWatcher = (window as unknown as {
-        electronAPI?: { stopWatcher?: () => Promise<void> | void };
-      }).electronAPI?.stopWatcher;
-      if (typeof stopWatcher === 'function') {
-        Promise.resolve(stopWatcher()).catch(() => {
-          /* best-effort; ignore */
-        });
-      }
-    } catch {
-      /* best-effort; ignore */
-    }
-
-    // Stop the language server tied to this workspace. Fire-and-forget;
-    // the LSP client clears markers and document tracking eagerly.
-    try {
-      void lspClient.stopWorkspace().catch(() => undefined);
-    } catch {
-      /* best-effort; ignore */
-    }
+  closeWorkspace: async () => {
+    if (!await get().canClose()) return false;
+    void get().saveProjectHistory().catch(() => undefined);
+    void window.electronAPI.unwatchWorkspace().catch(() => undefined);
+    void lspClient.stopWorkspace().catch(() => undefined);
 
     set({
       workspacePath: null,
@@ -240,6 +214,7 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get) => ({
       aiPendingDiff: null,
       aiPendingDiffResolver: null,
     });
+    return true;
   },
 
   setSelectedPath: (selection: SelectedNode | null) => {

@@ -77,10 +77,10 @@ export interface EditorSlice {
     lineCount?: number;
     message?: string;
   }>;
-  closeTab: (tabId: string) => void;
+  closeTab: (tabId: string) => Promise<boolean>;
   /** Close every tab except the given one. */
-  closeOtherTabs: (tabId: string) => void;
-  closeAllTabs: () => void;
+  closeOtherTabs: (tabId: string) => Promise<boolean>;
+  closeAllTabs: () => Promise<boolean>;
   /** Close every tab without unsaved changes. */
   closeSavedTabs: () => void;
   /** Activate the tab next to / before the active one (wraps around). */
@@ -122,11 +122,25 @@ export interface EditorSettingsSlice {
   setEditorFontSize: (size: number) => void;
 }
 
+export type SaveChoice = 'save' | 'discard' | 'cancel' | 'reload' | 'overwrite';
+export interface SavePrompt {
+  kind: 'close' | 'conflict';
+  files: string[];
+  missing?: boolean;
+  respond: (choice: SaveChoice) => void;
+}
+
 export interface SaveSlice {
   /** Debounced auto-save scheduler (no-op when autoSave is off). */
   scheduleAutoSave: (tabId: string) => void;
 
-  saveFile: (tabId?: string) => Promise<void>;
+  saveFile: (tabId?: string, automatic?: boolean) => Promise<boolean>;
+  saveAll: () => Promise<boolean>;
+  canClose: (ids?: readonly string[]) => Promise<boolean>;
+  cancelAutoSave: (id?: string) => void;
+  savePrompt: SavePrompt | null;
+  saveError: string | null;
+  dismissSaveError: () => void;
 }
 
 export interface AiSlice {
@@ -231,7 +245,7 @@ export interface WorkspaceSlice {
   toggleFolder: (folderId: string) => void;
   expandFolder: (folderId: string) => void;
 
-  closeWorkspace: () => void;
+  closeWorkspace: () => Promise<boolean>;
 
   setSelectedPath: (selection: SelectedNode | null) => void;
 }

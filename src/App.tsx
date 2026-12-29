@@ -1,3 +1,4 @@
+import DocumentDialogs from './components/Editor/DocumentDialogs';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './store';
 import TitleBar from './components/TitleBar';
@@ -411,8 +412,8 @@ export default function App() {
         if (!tab) {
           return { success: false, saved: false, message: `Document not open: ${filePath}` };
         }
-        await state.saveFile(tab.id);
-        return { success: true, saved: true, filePath: tab.path };
+        const saved = await state.saveFile(tab.id);
+        return { success: saved, saved, filePath: tab.path };
       }
       if (command === 'closeTab') {
         const tabName = String(args?.tabName || '');
@@ -422,8 +423,7 @@ export default function App() {
           basename(t.path) === tabName
         ));
         if (!tab) return { closed: false };
-        state.closeTab(tab.id);
-        return { closed: true };
+        return { closed: await state.closeTab(tab.id) };
       }
       return { success: false, message: `Unknown renderer command: ${command}` };
     });
@@ -488,6 +488,7 @@ export default function App() {
   // primary modifier so the same combos feel native everywhere.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (useStore.getState().savePrompt || e.defaultPrevented) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
 
@@ -752,6 +753,7 @@ export default function App() {
       {quickOpenOpen && <QuickOpen />}
       <RemoteSSHModal />
       <ExtensionNotifications />
+      <DocumentDialogs />
     </div>
   );
 }

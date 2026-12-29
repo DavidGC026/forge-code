@@ -1,59 +1,155 @@
-import type { Slice, SaveSlice } from '../contract';
+import type { Slice, SaveChoice, SavePrompt, SaveSlice } from '../contract';
+import type { Tab } from '../../types';
 import { documentSyncService } from '../../extensions/registry';
+import { cleanIpcError } from '../utils/ipcError';
 
-let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
-let autoSaveTabId: string | null = null;
+const editable = (tab: Tab) => !tab.extension && !tab.imageDataUrl && !tab.gitDiff;
 
-export const createSaveSlice: Slice<SaveSlice> = (set, get) => ({
-  scheduleAutoSave: (tabId: string) => {
-    if (!get().autoSave) return;
-    autoSaveTabId = tabId;
-    if (autoSaveTimer) window.clearTimeout(autoSaveTimer);
-    autoSaveTimer = window.setTimeout(() => {
-      autoSaveTimer = null;
-      const id = autoSaveTabId;
-      autoSaveTabId = null;
-      if (!id) return;
-      const tab = get().openTabs.find((t) => t.id === id);
-      if (tab?.isUnsaved && !tab.gitDiff && !tab.imageDataUrl) {
-        void get().saveFile(id);
-      }
-    }, 1000);
-  },
+export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
+  const timers = new Map<string, number>();
+  const writes = new Map<string, Promise<boolean>>();
+  let closing = false;
+  const find = (id: string) => get().openTabs.find((t) => t.id === id);
+  const dirty = (ids?: readonly string[]) =>
+    get().openTabs.filter((t) => editable(t) && t.isUnsaved && (!ids || ids.includes(t.id)));
 
-  saveFile: async (tabId?: string) => {
+  function ask(prompt: Omit<SavePrompt, 'respond'>): Promise<SaveChoice> {
+    if (get().savePrompt) return Promise.resolve('cancel');
+    return new Promise((resolve) => {
+      const respond = (choice: SaveChoice) => {
+        if (get().savePrompt?.respond !== respond) return;
+        set({ savePrompt: null });
+        resolve(choice);
+      };
+      set({ savePrompt: { ...prompt, respond } });
+    });
+  }
+
+  function cancelAutoSave(id?: string) {
+    for (const [key, timer] of timers) {
+      if (id && key !== id) continue;
+      window.clearTimeout(timer);
+      timers.delete(key);
+    }
+  }
+
+  function scheduleAutoSave(id: string) {
+    cancelAutoSave(id);
+    if (!get().autoSave || !find(id)?.isUnsaved) return;
+    timers.set(id, window.setTimeout(() => {
+      timers.delete(id);
+      if (!get().autoSave || !find(id)?.isUnsaved) return;
+      if (closing || get().savePrompt) return scheduleAutoSave(id);
+      void saveFile(id, true);
+    }, 1000));
+  }
+
+  function complete(tab: Tab, disk: string, reload = false) {
+    if (!find(tab.id)) return false;
+    set((state) => ({
+      saveError: null,
+      openTabs: state.openTabs.map((entry) => {
+        if (entry.id !== tab.id) return entry;
+        const content = reload ? disk : entry.content;
+        return { ...entry, content, savedContent: disk, isUnsaved: content !== disk };
+      }),
+    }));
+    // An SSH round trip can outlive a keystroke. Tell the host what reached
+    // disk, then restore the newer dirty snapshot in the correct order.
+    if (!reload) documentSyncService.save(tab.path, disk);
+    const current = find(tab.id);
+    if (current?.isUnsaved || reload) {
+      documentSyncService.change(tab.path, current?.content ?? disk, !reload);
+    }
+    return !!current && !current.isUnsaved;
+  }
+
+  async function write(id: string, automatic: boolean) {
     const state = get();
-    const id = tabId || state.activeTabId;
-    if (!id) return;
+    const before = find(id);
+    if (!before || !editable(before) || state.agentStreamingPaths.has(before.path)) return false;
+    if (automatic && (!state.autoSave || !before.isUnsaved)) return !before.isUnsaved;
+    if (state.formatOnSave && id === state.activeTabId) {
+      try { await state.formatActiveDocument?.(); } catch { /* best-effort formatting */ }
+    }
+    const tab = find(id);
+    if (!tab || tab.path !== before.path || get().agentStreamingPaths.has(tab.path)) return false;
+    try {
+      const result = await window.electronAPI.saveDocument(tab.path, tab.content, tab.savedContent);
+      if (result.saved) return complete(tab, tab.content);
+      if (automatic || get().savePrompt) {
+        set({ saveError: 'Cambió fuera de Forge Code. Revisa ' + tab.name + ' con Guardar.' });
+        return false;
+      }
+      const choice = await ask({ kind: 'conflict', files: [tab.path], missing: result.disk === null });
+      if (find(id)?.content !== tab.content) return false;
+      if (choice === 'reload' && result.disk !== null) {
+        complete(tab, result.disk, true);
+        return false;
+      }
+      if (choice !== 'overwrite') return false;
+      // Approval covers only the conflicting version we just showed.
+      const retry = await window.electronAPI.saveDocument(tab.path, tab.content, result.disk);
+      if (!retry.saved) throw new Error('El archivo volvió a cambiar. Revisa la nueva versión.');
+      return complete(tab, tab.content);
+    } catch (err) {
+      set({ saveError: 'No se pudo guardar ' + tab.name + '. ' + cleanIpcError(String((err as Error).message ?? err)) });
+      return false;
+    }
+  }
 
-    const tab = state.openTabs.find((t) => t.id === id);
-    if (!tab || tab.gitDiff || tab.imageDataUrl) return;
+  function saveFile(id = get().activeTabId ?? '', automatic = false): Promise<boolean> {
+    if (!id || get().savePrompt) return Promise.resolve(false);
+    cancelAutoSave(id);
+    const previous = writes.get(id);
+    const operation = (previous ?? Promise.resolve()).then(() => write(id, automatic));
+    writes.set(id, operation);
+    return operation.finally(() => {
+      if (writes.get(id) === operation) writes.delete(id);
+    });
+  }
 
-    if (state.formatOnSave && state.formatActiveDocument && id === state.activeTabId) {
-      try {
-        await state.formatActiveDocument();
-      } catch {
-        /* best-effort */
+  async function saveAll(ids?: readonly string[]) {
+    for (const tab of dirty(ids)) {
+      if (!(await saveFile(tab.id))) {
+        if (find(tab.id)) get().setActiveTab(tab.id);
+        return false;
       }
     }
+    return !dirty(ids).length;
+  }
 
-    const latest = get().openTabs.find((t) => t.id === id);
-    if (!latest) return;
-
+  async function canClose(ids?: readonly string[]): Promise<boolean> {
+    if (closing || get().savePrompt) return false;
+    closing = true;
     try {
-      await window.electronAPI.writeFile(latest.path, latest.content);
-      set((state) => ({
-        openTabs: state.openTabs.map((t) =>
-          t.id === id
-            ? { ...t, savedContent: t.content, isUnsaved: false }
-            : t
-        ),
-      }));
-      // `onDidSaveTextDocument` must see the text that was written, so the
-      // save carries it instead of racing the pending change event.
-      documentSyncService.save(latest.path, latest.content);
-    } catch (err) {
-      console.error('Failed to save file:', err);
+      const selected = (id: string) => !ids || ids.includes(id);
+      if (get().openTabs.some(t => selected(t.id) && get().agentStreamingPaths.has(t.path))) {
+        set({ saveError: 'Espera a que el asistente termine de escribir antes de cerrar.' });
+        return false;
+      }
+      const pending = [...writes].filter(([id]) => selected(id)).map(([, task]) => task);
+      if (pending.length) await Promise.all(pending);
+      const tabs = dirty(ids);
+      if (tabs.length) {
+        const choice = await ask({ kind: 'close', files: tabs.map(t => t.path) });
+        if (choice === 'save') {
+          if (!await saveAll(ids)) return false;
+        } else if (choice === 'discard') {
+          // Never discard changes that arrived while the user was deciding.
+          if (dirty(ids).some(now => !tabs.some(t => t.id === now.id && t.content === now.content))) return false;
+        } else return false;
+      }
+      if (ids) ids.forEach(cancelAutoSave);
+      else cancelAutoSave();
+      return true;
+    } finally {
+      closing = false;
     }
-  },
-});
+  }
+
+  return {
+    saveFile, saveAll, canClose, cancelAutoSave, scheduleAutoSave,
+    savePrompt: null, saveError: null, dismissSaveError: () => set({ saveError: null }),
+  };
+};

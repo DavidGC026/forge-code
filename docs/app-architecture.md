@@ -137,3 +137,26 @@ desactivado. El agente nativo tampoco corre tools contra `ssh://`.
   [CODING_GUIDELINES.md](./CODING_GUIDELINES.md).
 - Un cambio de producto grande actualiza un doc de esta carpeta y el
   índice.
+
+## Guardado y cierre de documentos
+
+Cada archivo mantiene su último texto guardado. El autoguardado espera un
+segundo por pestaña. Las escrituras de esa pestaña se serializan y una
+respuesta tardía conserva como pendiente cualquier edición más reciente.
+**Archivo → Guardar todo** incluye las pestañas ancladas.
+
+Antes de cerrar pestañas, cerrar o cambiar de carpeta y salir de la ventana,
+Forge ofrece guardar, descartar o cancelar. Un error deja el editor abierto.
+El guardado manual permite resolver conflictos de disco de forma explícita.
+El automático nunca autoriza una sobrescritura en conflicto.
+
+En local, los archivos normales del usuario se escriben en un temporal
+junto al original y se reemplazan tras comparar el contenido. Se preservan
+los permisos Unix de acceso y los enlaces simbólicos. Los archivos con
+enlaces duros o de otro propietario se escriben en su lugar. El reemplazo
+no copia atributos extendidos ni ACL especiales. En SSH se compara con
+`cmp` tras recibir los datos por stdin. Se requieren `mktemp`, `base64`
+y un shell POSIX. La escritura remota final es en el archivo original.
+Ninguna de estas operaciones toma un bloqueo exclusivo frente a otros
+procesos. Las pruebas en `tests/editor/` cubren la comparación local y
+el comando remoto sobre un directorio temporal.

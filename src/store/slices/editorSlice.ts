@@ -194,49 +194,40 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     }
   },
 
-  closeTab: (tabId: string) => {
+  closeTab: async (tabId: string) => {
+    if (!await get().canClose([tabId])) return false;
     set((state) => {
-      const idx = state.openTabs.findIndex((t) => t.id === tabId);
-      const newTabs = state.openTabs.filter((t) => t.id !== tabId);
-      let newActiveId = state.activeTabId;
-
-      if (state.activeTabId === tabId) {
-        if (newTabs.length === 0) {
-          newActiveId = null;
-        } else if (idx >= newTabs.length) {
-          newActiveId = newTabs[newTabs.length - 1].id;
-        } else {
-          newActiveId = newTabs[idx].id;
-        }
-      }
-
-      return { openTabs: newTabs, activeTabId: newActiveId };
+      const index = state.openTabs.findIndex((tab) => tab.id === tabId);
+      const openTabs = state.openTabs.filter((tab) => tab.id !== tabId);
+      const activeTabId = state.activeTabId !== tabId
+        ? state.activeTabId
+        : openTabs[Math.min(index, openTabs.length - 1)]?.id ?? null;
+      return { openTabs, activeTabId };
     });
+    return true;
   },
 
-  closeOtherTabs: (tabId: string) => {
+  closeOtherTabs: async (id: string) => {
+    const closing = get().openTabs.filter(t => t.id !== id && !t.pinned).map(t => t.id);
+    if (!await get().canClose(closing)) return false;
     set((state) => {
-      const keep = state.openTabs.filter((t) => t.id === tabId || t.pinned);
-      return {
-        openTabs: keep,
-        activeTabId: keep.some((t) => t.id === tabId) ? tabId : state.activeTabId,
-      };
+      const openTabs = state.openTabs.filter(t => !closing.includes(t.id));
+      const activeTabId = openTabs.some(t => t.id === id) ? id : openTabs[0]?.id ?? null;
+      return { openTabs, activeTabId };
     });
+    return true;
   },
 
-  closeAllTabs: () => {
+  closeAllTabs: async () => {
+    const closing = get().openTabs.filter(t => !t.pinned).map(t => t.id);
+    if (!await get().canClose(closing)) return false;
     set((state) => {
-      const keep = state.openTabs.filter((t) => t.pinned);
-      const stillActive = keep.some((t) => t.id === state.activeTabId);
-      return {
-        openTabs: keep,
-        activeTabId: stillActive
-          ? state.activeTabId
-          : keep.length > 0
-            ? keep[0].id
-            : null,
-      };
+      const openTabs = state.openTabs.filter(t => !closing.includes(t.id));
+      const activeTabId = openTabs.some(t => t.id === state.activeTabId)
+        ? state.activeTabId : openTabs[0]?.id ?? null;
+      return { openTabs, activeTabId };
     });
+    return true;
   },
 
   closeSavedTabs: () => {

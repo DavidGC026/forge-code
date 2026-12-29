@@ -143,10 +143,12 @@ export const createEditorSettingsSlice: Slice<EditorSettingsSlice> = (set, get) 
   },
 
   setAutoSave: (enabled: boolean) => {
+    if (!enabled) get().cancelAutoSave();
     set((state) => {
       persistEditorSettings({ ...snapshotEditorSettings(state), autoSave: enabled });
       return { autoSave: enabled };
     });
+    if (enabled) get().openTabs.filter(tab => tab.isUnsaved).forEach(tab => get().scheduleAutoSave(tab.id));
   },
 
   setFormatOnSave: (enabled: boolean) => {

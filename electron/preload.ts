@@ -163,6 +163,8 @@ export interface ElectronAPI {
   readFile: (filePath: string) => Promise<string>;
   readImageDataUrl: (filePath: string) => Promise<{ dataUrl: string; size: number }>;
   writeFile: (filePath: string, content: string) => Promise<boolean>;
+  saveDocument: (filePath: string, text: string, expected: string | null) =>
+    Promise<{ saved: true } | { saved: false; disk: string | null }>;
   createFile: (filePath: string) => Promise<boolean>;
   createDirectory: (dirPath: string) => Promise<boolean>;
   deleteItem: (itemPath: string) => Promise<boolean>;
@@ -475,6 +477,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   readImageDataUrl: (filePath: string) =>
     ipcRenderer.invoke('fs:readImageDataUrl', filePath),
   writeFile: (filePath: string, content: string) => ipcRenderer.invoke('fs:writeFile', filePath, content),
+  saveDocument: (filePath: string, text: string, expected: string | null) =>
+    ipcRenderer.invoke('fs:saveDocument', filePath, text, expected),
   createFile: (filePath: string) => ipcRenderer.invoke('fs:createFile', filePath),
   createDirectory: (dirPath: string) => ipcRenderer.invoke('fs:createDirectory', dirPath),
   deleteItem: (itemPath: string) => ipcRenderer.invoke('fs:deleteItem', itemPath),

@@ -70,6 +70,7 @@ export default function TitleBar() {
   const openFolder = useStore((s) => s.openFolder);
   const openRemoteWorkspace = useStore((s) => s.openRemoteWorkspace);
   const saveFile = useStore((s) => s.saveFile);
+  const saveAll = useStore((s) => s.saveAll);
   const closeWorkspace = useStore((s) => s.closeWorkspace);
   const setQuickOpenOpen = useStore((s) => s.setQuickOpenOpen);
   const toggleSidebar = useStore((s) => s.toggleSidebar);
@@ -126,6 +127,7 @@ export default function TitleBar() {
                 <MenuItem label="Buscar archivo…" shortcut="Ctrl+P" onClick={() => { setQuickOpenOpen(true); closeMenu(); }} />
                 <MenuItem label="Guardar" shortcut="Ctrl+S" onClick={() => { void saveFile(); closeMenu(); }} />
                 <MenuDivider />
+                <MenuItem label="Guardar todo" onClick={() => { void saveAll(); closeMenu(); }} />
                 <MenuItem label="Cerrar carpeta" onClick={() => { closeWorkspace(); closeMenu(); }} />
               </MenuDropdown>
             )}
