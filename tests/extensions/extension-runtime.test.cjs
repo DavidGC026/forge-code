@@ -673,3 +673,37 @@ test('without a channel to main, showMessage fails typed instead of hanging', as
   });
   assert.equal(unsupported.length, 1);
 });
+
+test('the workbench fixture publishes output and asks two questions without holding up other extensions', async t => {
+  const { WorkbenchUi } = require('../../dist-electron/extensions/application/workbench-ui.js');
+  const id = 'forge-tests.workbench';
+  const ui = new WorkbenchUi({
+    changed() {}, callback: async (owner, event) => runtime.acceptUiEvent(owner, event),
+    canInteract: () => true, trusted: () => true, clipboard: {},
+  });
+  const { runtime, unsupported } = createRuntime({
+    request: (method, payload, owner) => {
+      assert.equal(method, 'window.ui');
+      return ui.handle(owner, payload);
+    },
+  });
+  ui.begin([id]);
+  runtime.setExtensions([descriptorFor('workbench'), descriptorFor('healthy')]);
+  t.after(() => runtime.deactivateAll());
+  await runtime.activate(id);
+  const result = runtime.executeCommand('fixture.pick', []);
+  await new Promise(resolve => setImmediate(resolve));
+  const [pick] = ui.snapshot().prompts;
+  assert.equal(pick.question.type, 'pick');
+  assert.equal((await runtime.activate('forge-tests.healthy')).status, 'active');
+  await ui.act({ key: pick.key, action: 'pick', indices: [2] });
+  await new Promise(resolve => setImmediate(resolve));
+  const [input] = ui.snapshot().prompts;
+  assert.equal((await ui.act({ key: input.key, action: 'input', value: 'a' })).ok, false);
+  await ui.act({ key: input.key, action: 'input', value: 'Norte' });
+  assert.deepEqual(await result, [73]);
+  assert.match(ui.snapshot().channels[0].text, /Norte \/ 73/);
+  assert.deepEqual(unsupported, []);
+  await runtime.deactivate(id);
+  assert.equal(ui.snapshot().channels.length, 0);
+});

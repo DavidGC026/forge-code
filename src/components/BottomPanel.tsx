@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useStore } from '../store';
 import { X, Terminal as TerminalIcon, AlertTriangle, FileOutput, Bug, Plus } from 'lucide-react';
 import type { BottomTab, Problem, TerminalSession } from '../types';
+import ExtensionOutput from './Extensions/ExtensionOutput';
 import XTermView from './Terminal/XTermView';
 
 interface PanelTab {
@@ -163,10 +164,10 @@ export function TerminalsPanel({
   const setActiveTerminalSession = useStore((s) => s.setActiveTerminalSession);
 
   useEffect(() => {
-    if ((kind === 'all' || kind === 'normal') && terminalSessions.filter((s) => kind === 'all' || !s.agentId).length === 0) {
+    if (visible && (kind === 'all' || kind === 'normal') && terminalSessions.filter((s) => kind === 'all' || !s.agentId).length === 0) {
       ensureTerminalSession();
     }
-  }, [terminalSessions, ensureTerminalSession, kind]);
+  }, [terminalSessions, ensureTerminalSession, kind, visible]);
 
   const sessions = terminalSessions.filter((session) => {
     if (sessionId && session.id !== sessionId) return false;
@@ -275,11 +276,7 @@ export default function BottomPanel() {
             <ProblemsView />
           </div>
         )}
-        {activeBottomTab === 'output' && (
-          <div className="absolute inset-0 p-3 font-mono text-[13px] text-forge-text">
-            El canal de salida está vacío.
-          </div>
-        )}
+        {activeBottomTab === 'output' && <ExtensionOutput />}
         {activeBottomTab === 'debug' && (
           <div className="absolute inset-0 p-3 font-mono text-[13px] text-forge-text">
             La consola de depuración está lista.

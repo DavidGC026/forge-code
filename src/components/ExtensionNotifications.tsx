@@ -46,7 +46,8 @@ export default function ExtensionNotifications() {
     const subscription = api.onHostMessage((message) => {
       setMessages((current) => [...current, message]);
     });
-    return () => subscription.dispose();
+    const closed = api.onHostMessageClosed(id => setMessages(list => list.filter(item => item.id !== id)));
+    return () => { subscription.dispose(); closed.dispose(); };
   }, []);
 
   useEffect(() => () => {
@@ -71,7 +72,7 @@ export default function ExtensionNotifications() {
         return (
           <div
             key={message.id}
-            className={`rounded border border-forge-border/70 border-l-2 ${accent} bg-forge-panel shadow-lg shadow-black/30`}
+            className={`rounded border border-forge-border/70 border-l-2 ${accent} bg-forge-editor shadow-lg shadow-black/30`}
           >
             <div className="flex items-start gap-2 px-3 pt-2.5">
               <Icon size={14} className={`${tint} mt-0.5 flex-shrink-0`} />
@@ -89,7 +90,7 @@ export default function ExtensionNotifications() {
             </div>
 
             {message.extensionId && (
-              <div className="px-3 pt-1 text-[10px] text-forge-text/35 truncate">
+              <div className="px-3 pt-1 text-[10px] text-forge-text-dim truncate">
                 {message.extensionId}
               </div>
             )}

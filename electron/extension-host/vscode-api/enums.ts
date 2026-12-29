@@ -81,6 +81,10 @@ export const FileType = Object.freeze({
   SymbolicLink: 64,
 } as const);
 
+export const ProgressLocation = Object.freeze({ SourceControl: 1, Window: 10, Notification: 15 } as const);
+export const InputBoxValidationSeverity = Object.freeze({ Info: 1, Warning: 2, Error: 3 } as const);
+export const QuickPickItemKind = Object.freeze({ Separator: -1, Default: 0 } as const);
+
 /** Every enum, keyed as the `vscode` namespace exposes them. */
 export const VSCODE_ENUMS = Object.freeze({
   ExtensionMode,
@@ -88,6 +92,9 @@ export const VSCODE_ENUMS = Object.freeze({
   ConfigurationTarget,
   ViewColumn,
   StatusBarAlignment,
+  ProgressLocation,
+  InputBoxValidationSeverity,
+  QuickPickItemKind,
   DiagnosticSeverity,
   LogLevel,
   UIKind,

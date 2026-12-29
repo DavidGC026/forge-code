@@ -59,7 +59,6 @@ import {
   executeExtensionCommand,
   getExtensionActivationReport,
   fireExtensionActivation,
-  fireWorkspaceContainsActivation,
   resolveExtensionMessage,
   getSafeModeStatus,
   setSafeMode,
@@ -70,6 +69,7 @@ import {
   syncExtensionEditors,
   configureExtensionDocumentReveal,
   configureExtensionEditApplier,
+  extensionUiBridge,
 } from './extensions';
 import { RpcError } from './extensions/domain/rpc-protocol';
 import {
@@ -563,6 +563,7 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
     },
   });
   mainWindow = window;
+  extensionUiBridge.observe(window);
 
   installEdgeSnap(window);
 
@@ -602,10 +603,12 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
   window.webContents.once('did-finish-load', () => {
     if (!restoreLastWorkspace) return;
     const lastPath = getLastWorkspaceFromStore();
-    if (lastPath && !window.isDestroyed()) {
-      currentWorkspacePath = lastPath;
-      window.webContents.send('workspace:restore', lastPath);
-    }
+    if (window.isDestroyed()) return;
+    currentWorkspacePath = lastPath || null;
+    if (lastPath) window.webContents.send('workspace:restore', lastPath);
+    // Trust is scoped to this workspace. Before restoration the host would
+    // see an empty, restricted window and cache the wrong activation set.
+    void startExtensionHost();
   });
 
   // The LSP manager forwards notifications (publishDiagnostics, etc.) to
@@ -1284,9 +1287,6 @@ ipcMain.handle('github:logout', async () => {
 // ── Claude Code IDE bridge ───────────────────────────────────────────────
 ipcMain.on('claude:editorStateChanged', (_event, state: ClaudeIdeEditorState) => {
   if (!state || typeof state !== 'object') return;
-  if (typeof state.workspacePath === 'string' || state.workspacePath === null) {
-    currentWorkspacePath = state.workspacePath;
-  }
   claudeIdeServer.updateEditorState({
     workspacePath:
       typeof state.workspacePath === 'string' && state.workspacePath
@@ -1960,6 +1960,8 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 });
 
 // ── Extensions (VSIX / Open VSX) ───────────────────────────────────────────
+extensionUiBridge.register();
+
 ipcMain.handle('ext:installVsix', async () => {
   return installVsix(mainWindow);
 });
@@ -2359,15 +2361,6 @@ app.whenReady().then(async () => {
   // No install is in flight yet: safe moment to drop abandoned staging and
   // orphan directories a post-commit failure could have left in the store.
   sweepExtensionStore();
-  // Non-blocking on purpose: a host that will not come up must not delay or
-  // prevent the window. It reports its state through `ext:host:event`.
-  void startExtensionHost().then(() => {
-    // Both triggers fire after the window exists, which is what
-    // `onStartupFinished` means: not "as early as possible" but "once the
-    // user has a workbench to see the result in".
-    void fireExtensionActivation({ kind: 'startupFinished' });
-    void fireWorkspaceContainsActivation();
-  });
   createWindow();
 });
 

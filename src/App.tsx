@@ -9,6 +9,7 @@ import BottomPanel, { TerminalsPanel } from './components/BottomPanel';
 import StatusBar from './components/StatusBar';
 import CommandPalette from './components/CommandPalette';
 import RemoteSSHModal from './components/RemoteSSHModal';
+import ExtensionUi from './components/Extensions/ExtensionUi';
 import ExtensionNotifications from './components/ExtensionNotifications';
 import QuickOpen from './components/QuickOpen';
 import ResizeDivider from './components/ResizeDivider';
@@ -753,6 +754,7 @@ export default function App() {
       {quickOpenOpen && <QuickOpen />}
       <RemoteSSHModal />
       <ExtensionNotifications />
+      <ExtensionUi />
       <DocumentDialogs />
     </div>
   );

@@ -31,6 +31,8 @@ import { createExtensionContext, disposeSubscriptions } from './extension-contex
 import type { ExtensionContext, MementoStore } from './extension-context';
 import { createVscodeApi } from './vscode-api/facade';
 import { createFileSystemApi } from './vscode-api/workspace-fs';
+import { HostWindowUi } from './vscode-api/window-ui';
+import type { UiHostEvent } from '../extensions/domain/workbench-ui';
 import { HostWorkspaceFiles } from './vscode-api/workspace-files';
 import { resourcePath, resourceUri } from './vscode-api/resource-uri';
 import type { WorkspaceFileEvent } from '../extensions/domain/workspace-glob';
@@ -100,6 +102,7 @@ export class ExtensionRuntime {
   private readonly loaded = new Map<string, LoadedExtension>();
   private readonly apis = new Map<string, unknown>();
   private readonly commands: HostCommandRegistry;
+  private readonly windows = new Map<string, HostWindowUi>();
   private readonly workspaceFiles = new Map<string, HostWorkspaceFiles>();
   /** Shared: a document is the same object for every extension, exactly as
    *  it is the same file. */
@@ -152,6 +155,8 @@ export class ExtensionRuntime {
   /** Publishes the descriptor set of this generation and arms the loader.
    *  Called once, from `lifecycle.initialize`. */
   setExtensions(descriptors: ExtensionHostDescriptor[]): void {
+    for (const ui of this.windows.values()) void ui.dispose();
+    this.windows.clear();
     for (const files of this.workspaceFiles.values()) void files.dispose();
     this.workspaceFiles.clear();
     this.uninstallHook?.();
@@ -250,6 +255,7 @@ export class ExtensionRuntime {
         ),
       });
       entry.context = context;
+      this.windows.get(descriptor.id)?.resume();
       this.workspaceFiles.get(descriptor.id)?.resume();
 
       const module = this.options.loadModule(resolution.entryPoint) as LoadedExtension['module'];
@@ -287,7 +293,7 @@ export class ExtensionRuntime {
       // Commands registered before the throw would otherwise stay visible in
       // the palette, pointing at an extension that never finished loading.
       this.commands.disposeOwner(descriptor.id);
-      await this.disposeWorkspaceFiles(descriptor.id);
+      await this.disposeExtensionResources(descriptor.id);
       entry.context = null;
       entry.module = null;
       this.options.log('error', `activación fallida: ${entry.error}`, descriptor.id);
@@ -330,7 +336,7 @@ export class ExtensionRuntime {
       // Whatever the extension forgot to dispose goes now: an unregistered
       // command is recoverable, a command whose handler is gone is not.
       this.commands.disposeOwner(id);
-      await this.disposeWorkspaceFiles(id);
+      await this.disposeExtensionResources(id);
     }
   }
 
@@ -339,8 +345,10 @@ export class ExtensionRuntime {
     for (const id of [...this.loaded.keys()]) {
       await this.deactivate(id);
     }
-    for (const id of [...this.workspaceFiles.keys()]) await this.disposeWorkspaceFiles(id);
+    for (const id of [...this.workspaceFiles.keys()]) await this.disposeExtensionResources(id);
     this.workspaceFiles.clear();
+    for (const ui of this.windows.values()) await ui.dispose();
+    this.windows.clear();
     this.uninstallHook?.();
     this.uninstallHook = null;
     this.editors.dispose();
@@ -359,6 +367,7 @@ export class ExtensionRuntime {
       reportUnsupported: (apiName, owner) => this.options.reportUnsupportedApi(apiName, owner),
       implemented: {
         commands: this.commandsApiFor(extensionId),
+        env: { clipboard: this.uiFor(extensionId).clipboard },
         window: this.windowApiFor(extensionId),
         workspace: this.workspaceApiFor(extensionId),
       },
@@ -403,9 +412,22 @@ export class ExtensionRuntime {
     };
   }
 
-  /** `window.show*Message`: the only `window` members implemented so far.
-   *  Everything else in the namespace keeps throwing, which is what tells
-   *  the compatibility report what real extensions actually need next. */
+  private uiFor(owner: string): HostWindowUi {
+    let ui = this.windows.get(owner);
+    if (!ui) {
+      ui = new HostWindowUi(async operation => {
+        if (!this.options.request) throw new RpcError('HOST_UNAVAILABLE', 'Forge no tiene ventana.');
+        return this.options.request('window.ui', operation, owner);
+      }, reason => this.options.log('warn', reason, owner));
+      this.windows.set(owner, ui);
+    }
+    return ui;
+  }
+
+  acceptUiEvent(owner: string, event: UiHostEvent) {
+    return this.windows.get(owner)?.accept(event);
+  }
+
   private windowApiFor(extensionId: string): Record<string, unknown> {
     const show = (severity: 'info' | 'warn' | 'error') =>
       async (message: string, ...rest: unknown[]): Promise<string | undefined> => {
@@ -436,7 +458,12 @@ export class ExtensionRuntime {
       };
 
     const editors = this.editors;
+    const ui = this.uiFor(extensionId);
     return {
+      createOutputChannel: ui.createOutputChannel,
+      showQuickPick: ui.showQuickPick,
+      showInputBox: ui.showInputBox,
+      withProgress: ui.withProgress,
       showInformationMessage: show('info'),
       showWarningMessage: show('warn'),
       showErrorMessage: show('error'),
@@ -653,7 +680,8 @@ export class ExtensionRuntime {
     this.workspaceFiles.get(owner)?.accept(event);
   }
 
-  private async disposeWorkspaceFiles(owner: string): Promise<void> {
+  private async disposeExtensionResources(owner: string): Promise<void> {
+    await this.windows.get(owner)?.dispose();
     const files = this.workspaceFiles.get(owner);
     if (!files) return;
     await files.dispose();

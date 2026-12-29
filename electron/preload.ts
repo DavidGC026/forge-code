@@ -305,6 +305,8 @@ export interface ElectronAPI {
   };
   // Extensions (VSIX / Open VSX)
   ext: {
+    ui: import('./extensions/domain/workbench-ui').ExtensionUiApi;
+    onHostMessageClosed: (fn: (id: number) => void) => { dispose: () => void };
     installVsix: () => Promise<InstalledExtensionPayload | null>;
     installFromOpenVsx: (extensionId: string) => Promise<InstalledExtensionPayload>;
     searchOpenVsx: (query: string, size?: number) => Promise<MarketplaceSearchPayload>;
@@ -711,6 +713,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   // ── Extensions (VSIX) ─────────────────────────────────────────────
   ext: {
+    ui: {
+      snapshot: () => ipcRenderer.invoke('ext:ui:snapshot'),
+      act: action => ipcRenderer.invoke('ext:ui:act', action),
+      onChange: fn => {
+        const handler = (_: Electron.IpcRendererEvent, state: import('./extensions/domain/workbench-ui').UiState) => fn(state);
+        ipcRenderer.on('ext:ui:changed', handler);
+        return { dispose: () => { ipcRenderer.removeListener('ext:ui:changed', handler); } };
+      },
+    },
+    onHostMessageClosed: fn => {
+      const handler = (_: Electron.IpcRendererEvent, id: number) => fn(id);
+      ipcRenderer.on('ext:host:message:closed', handler);
+      return { dispose: () => { ipcRenderer.removeListener('ext:host:message:closed', handler); } };
+    },
     installVsix: () => ipcRenderer.invoke('ext:installVsix'),
     installFromOpenVsx: (extensionId: string) =>
       ipcRenderer.invoke('ext:installFromOpenVsx', extensionId),

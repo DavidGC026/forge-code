@@ -346,8 +346,36 @@ Una prueba del hook real, con servicios y registries reales, verifica que
 un buffer recién abierto llega junto con su primer editor y conserva su texto
 sin guardar.
 
+## Incremento 4.5 — interacción con el editor
+
+Verificado el 29 de diciembre de 2026 en Linux con la aplicación empaquetada y
+un perfil de prueba. El VSIX de `tests/fixtures/extensions/host/workbench` se
+ejecutó en el proceso de extensiones. `fixture.pick` conservó la identidad de
+dos entradas con el mismo nombre, incluso después de filtrarlas por región y
+esperar más de cinco segundos. El validador rechazó una letra y aceptó el nombre
+completo. **Salida** mostró el resultado y se pudo limpiar. También se probaron
+Escape, cancelación al 25 %, denegación y autorización por separado de escritura
+y lectura del portapapeles y reinicio con una pregunta abierta.
+
+- El host retiene objetos, funciones y tokens. `WorkbenchUi` asigna claves
+  por recurso y comprueba propietario, tipo y tamaño. Al desactivar una
+  extensión se liberan sus controles. Cerrar la ventana cancela sus preguntas.
+- El renderer recibe texto plano, índices y progreso. El contenido del
+  portapapeles viaja entre main y la extensión. Main comprueba la confianza
+  antes de preguntar y de nuevo al aceptar. El diálogo identifica al solicitante.
+- Las preguntas vencen a los tres minutos. Una petición interactiva identifica
+  el comando o activación al que pertenece y permite esperar su respuesta.
+  Las peticiones simultáneas conservan sus plazos. El máximo agregado para
+  preguntas sucesivas es de diez minutos desde la primera interacción.
+- Se admiten 32 controles por extensión, 96 en total y una pregunta
+  pendiente por extensión. El progreso se presenta como notificación.
+  Los canales conservan los últimos 128 Ki caracteres y agrupan las escrituras.
+  Los registros tienen nivel informativo fijo.
+- Al restaurar la ventana, Forge resuelve la carpeta antes de calcular
+  las extensiones activables. Cada generación vuelve a evaluar el arranque,
+  las coincidencias de archivos y los lenguajes abiertos.
+
 ## Próximo incremento
 
-4.5 — output channels, quick pick, input box, progress y clipboard. El
-criterio de salida es que una fixture publique salida y solicite datos sin
-bloquear el workbench.
+4.6 — persistir `context.secrets` con el almacenamiento seguro del sistema
+operativo y verificarlo tras reiniciar.

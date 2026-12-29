@@ -1,0 +1,65 @@
+/** No callbacks, extension objects or Electron dependencies may cross here. */
+export type Choice = {
+  label: string;
+  description?: string;
+  detail?: string;
+  picked?: boolean;
+  separator?: boolean;
+  alwaysShow?: boolean;
+};
+export type PickRequest = {
+  type: 'pick'; title?: string; placeholder?: string; items: Choice[];
+  many: boolean; description: boolean; detail: boolean; trackFocus: boolean;
+};
+export type InputRequest = {
+  type: 'input'; title?: string; placeholder?: string; prompt?: string;
+  value: string; password: boolean; selection?: [number, number]; validate: boolean;
+};
+export type ClipboardRequest = { type: 'permission'; operation: 'read' | 'write' };
+export type UiQuestion = PickRequest | InputRequest | ClipboardRequest;
+export type UiResource = { key: number; owner: string };
+export type UiPrompt = UiResource & { question: UiQuestion };
+export type UiChannel = UiResource & { name: string; text: string; clipped: boolean };
+export type UiProgress = UiResource & {
+  title: string; message: string; percent?: number; cancellable: boolean; cancelling: boolean;
+};
+export interface UiState {
+  version: 1;
+  revision: number;
+  channels: UiChannel[];
+  prompts: UiPrompt[];
+  progress: UiProgress[];
+  reveal?: { key: number; show: boolean; preserveFocus: boolean; revision: number };
+}
+export type UiAction =
+  | { key: number; action: 'cancel' | 'clear' | 'allow' }
+  | { key: number; action: 'pick'; indices: number[] }
+  | { key: number; action: 'focus'; index: number }
+  | { key: number; action: 'validate' | 'input'; value: string };
+export type UiReply = { ok: boolean; message?: string; severity?: number };
+export type ExtensionUiApi = {
+  snapshot: () => Promise<UiState>;
+  onChange: (fn: (state: UiState) => void) => { dispose: () => void };
+  act: (action: UiAction) => Promise<UiReply>;
+};
+
+export type UiOperation =
+  | { op: 'output.create'; id: number; name: string }
+  | { op: 'output.write'; id: number; text: string; replace: boolean; clipped: boolean }
+  | { op: 'output.show'; id: number; show: boolean; preserveFocus: boolean }
+  | { op: 'progress.start'; id: number; title: string; cancellable: boolean }
+  | { op: 'progress.report'; id: number; message?: string; increment?: number }
+  | { op: 'question'; id: number; question: PickRequest | InputRequest }
+  | { op: 'clipboard'; id: number; operation: 'read' | 'write'; text?: string }
+  | { op: 'dispose'; id: number }
+  | { op: 'reset' };
+
+export type UiHostEvent =
+  | { id: number; event: 'cancel' }
+  | { id: number; event: 'focus'; index: number }
+  | { id: number; event: 'validate'; value: string };
+
+export const UI_TIMEOUT = 180_000;
+export const UI_TEXT_LIMIT = 128 * 1024;
+export const UI_INPUT_LIMIT = 16 * 1024;
+export const UI_PICK_LIMIT = 2500;

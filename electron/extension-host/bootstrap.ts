@@ -13,6 +13,8 @@
  * `attachParentPort`, so the protocol behaviour is testable in-process
  * against the real broker.
  */
+import { AsyncLocalStorage } from 'async_hooks';
+import { UI_TIMEOUT, type UiHostEvent } from '../extensions/domain/workbench-ui';
 import Module from 'module';
 import path from 'path';
 import {
@@ -168,11 +170,13 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
    * an extension awaiting a message box that main never answers would
    * otherwise keep its activation promise alive for the whole session.
    */
+  // Attribute nested interactions to the right command even when two run concurrently.
+  const parent = new AsyncLocalStorage<number>();
   const hostRequest = (
     method: string,
     payload: unknown,
     extensionId?: string,
-    timeoutMs = 60_000,
+    timeoutMs = method === 'window.ui' || method === 'window.showMessage' ? UI_TIMEOUT + 5_000 : 60_000,
   ): Promise<unknown> => new Promise((resolve, reject) => {
     if (!options.notify) {
       reject(new RpcError('HOST_UNAVAILABLE', 'El host no tiene canal hacia main.'));
@@ -195,6 +199,8 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
       gen: generation,
       id,
       kind: 'request',
+      ...((method === 'window.ui' || method === 'window.showMessage') && parent.getStore()
+        ? { parentId: parent.getStore() } : {}),
       method,
       payload,
       ...(extensionId ? { extensionId } : {}),
@@ -326,7 +332,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
           return reply(message, 'response', { ok: true, uptimeMs: options.now() - startedAt });
         }
         case 'lifecycle.activate': {
-          const result = await requireRuntime().activate(extensionIdOf(message));
+          const result = await parent.run(message.id, () => requireRuntime().activate(extensionIdOf(message)));
           return reply(message, 'response', result);
         }
         case 'documents.sync': {
@@ -368,6 +374,11 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
           }
           return reply(message, 'response', { ok: true });
         }
+        case 'window.uiEvent': {
+          if (!message.extensionId) throw new RpcError('INVALID_PAYLOAD', 'Falta la extensión del control.');
+          const result = await requireRuntime().acceptUiEvent(message.extensionId, message.payload as UiHostEvent);
+          return reply(message, 'response', result ?? null);
+        }
         case 'workspace.files.changed': {
           const body = message.payload as { id?: unknown; kind?: unknown; uri?: unknown } | null;
           if (!message.extensionId || typeof body?.id !== 'string' || typeof body.uri !== 'string'
@@ -407,7 +418,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
             throw new RpcError('INVALID_PAYLOAD', '"commands.execute" requiere { command: string }.');
           }
           const args = Array.isArray(payload?.args) ? payload.args : [];
-          const result = await requireRuntime().executeCommand(command, args);
+          const result = await parent.run(message.id, () => requireRuntime().executeCommand(command, args));
           // Only serializable results cross the wire; anything else is
           // dropped with a note rather than crashing the message pump on
           // the way out.

@@ -8,9 +8,10 @@ por SSH. El trabajo grande en curso es una plataforma de extensiones
 compatible de forma incremental con VS Code: hoy corre el motor
 declarativo y el Extension Host ya carga `main` y ejecuta
 `activate`/`deactivate` en un proceso separado. La API de VS Code sigue
-siendo parcial. El incremento 4.4 añade watchers y búsquedas cancelables;
-la integración con Electron real se verificó en Linux
-([evidencia](./docs/verification-2026-10-31.md)). Consulta la
+siendo parcial. Las extensiones ya pueden publicar texto en **Salida**,
+solicitar datos, mostrar progreso y pedir acceso al portapapeles por operación.
+La [verificación en Linux](./docs/extensions-phase4-progress.md) incluye un VSIX
+con una lista de selección y validación de texto en el editor empaquetado. Consulta la
 [matriz de compatibilidad](./docs/extensions-compatibility.md) antes de
 instalar una extensión.
 

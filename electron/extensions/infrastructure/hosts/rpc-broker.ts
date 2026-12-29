@@ -1,3 +1,4 @@
+import { UI_TIMEOUT } from '../../domain/workbench-ui';
 import {
   RPC_PROTOCOL_VERSION,
   RpcError,
@@ -122,6 +123,7 @@ interface PendingRequest {
   method: string;
   extensionId: string | null;
   timer: unknown;
+  interactionLimit?: number;
   resolve: (value: unknown) => void;
   reject: (error: RpcError) => void;
 }
@@ -331,6 +333,28 @@ export class RpcBroker {
     this.settleFailure(envelope.id, error);
   }
 
+  /** An unrelated command, a heartbeat or a stream of log lines must
+   * never buy more time. Bound sequential prompts to ten minutes total. */
+  private extendForInteraction(envelope: RpcEnvelope) {
+    const id = envelope.parentId;
+    if (!id || !envelope.extensionId) return;
+    const op = (envelope.payload as { op?: string } | null)?.op;
+    if (envelope.method !== 'window.showMessage' &&
+      (envelope.method !== 'window.ui' || !['question', 'progress.start', 'clipboard'].includes(op ?? ''))) return;
+    const entry = this.pending.get(id);
+    if (!entry || entry.extensionId !== envelope.extensionId ||
+      !['commands.execute', 'lifecycle.activate'].includes(entry.method)) return;
+    const now = this.timers.now();
+    entry.interactionLimit ??= now + 600_000;
+    const delay = Math.min(UI_TIMEOUT + 10_000, entry.interactionLimit - now);
+    if (delay <= 0) return;
+    this.timers.clearTimer(entry.timer);
+    entry.timer = this.timers.setTimer(() => {
+      this.emit({ type: 'request-timeout', method: entry.method, extensionId: entry.extensionId });
+      this.settleFailure(id, new RpcError('TIMEOUT', 'Finalizó el tiempo de interacción.'));
+    }, delay);
+  }
+
   private async serveRequest(envelope: RpcEnvelope): Promise<void> {
     const handler = this.options.onRequest;
     if (!handler) {
@@ -343,6 +367,7 @@ export class RpcBroker {
       return;
     }
     try {
+      this.extendForInteraction(envelope);
       const result = await handler(envelope);
       if (this.disposed) return;
       this.options.transport.send(

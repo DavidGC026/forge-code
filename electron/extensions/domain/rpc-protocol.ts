@@ -23,6 +23,8 @@ export interface RpcEnvelope {
   method: string;
   /** Owning extension, when the method has one. */
   extensionId?: string;
+  /** Main request that is waiting for this host-side interaction. */
+  parentId?: number;
   payload: unknown;
 }
 
@@ -113,6 +115,7 @@ export function isRpcEnvelope(value: unknown): value is RpcEnvelope {
   if (!MESSAGE_KINDS.includes(envelope.kind as RpcMessageKind)) return false;
   if (typeof envelope.method !== 'string' || !envelope.method) return false;
   if (envelope.extensionId !== undefined && typeof envelope.extensionId !== 'string') return false;
+  if (envelope.parentId !== undefined && (!Number.isSafeInteger(envelope.parentId) || envelope.parentId <= 0)) return false;
   // Requests and responses correlate by a non-zero id; notifications use 0.
   if (envelope.kind === 'event' && envelope.id !== 0) return false;
   if ((envelope.kind === 'request' || envelope.kind === 'response') && envelope.id === 0) {

@@ -19,10 +19,9 @@ Definition of Done de la arquitectura.
 La UI debe mostrar nivel, razones y evidencia; nunca reducirlo a un badge
 genérico “Active”.
 
-## Estado real al 2026-08-22
+## Estado real al 2026-12-29
 
-Actualizada tras el incremento 4.3
-([extensions-phase3-progress.md](./extensions-phase3-progress.md)).
+Actualizada tras el [incremento 4.5](./extensions-phase4-progress.md).
 El motor declarativo cerró en el Milestone 2.
 
 | Área | Estado | Observaciones |
@@ -54,6 +53,8 @@ El motor declarativo cerró en el Milestone 2.
 | Text documents | `partial` | `workspace.textDocuments`, `openTextDocument` y los eventos open/change/save/close sobre un espejo del buffer real (no del disco); `TextDocument` con `getText`/`lineAt`/`offsetAt`/`positionAt`, integrado con editores y ediciones de 4.2/4.3 |
 | `workspace.fs` | `partial` | `stat`/`read`/`write`/`readDirectory`/`createDirectory`/`delete`/`rename`/`copy` con `FileSystemError` tipado, local y SSH por la misma abstracción; restringido a workspace, directorio de la extensión (lectura) y storage — más estricto que VS Code, a propósito |
 | File watchers / `findFiles` | `partial` | `RelativePattern`, create/change/delete, ignore flags, cancelación de búsquedas y cleanup por owner/generación. Polling serializado local/SSH, sin seguir symlinks; límites 64 watchers, 20000 entradas/64 niveles. `files.exclude` sólo booleanos; no eventos breves entre polls ni aborto del SSH en vuelo. Detalle en [progreso 4.4](./extensions-phase4-progress.md) |
+| Salida, selección y entrada | `partial` | Canales normales y de registro en Salida, selección simple y múltiple, separadores, `validateInput` y cancelación. Listas de hasta 2500 opciones y canales de 128 Ki caracteres. Sin los constructores persistentes `createQuickPick` y `createInputBox` |
+| Progreso y portapapeles | `partial` | `window.withProgress` muestra una notificación cancelable independientemente de la ubicación pedida. `env.clipboard` lee o escribe texto con confianza y permiso explícito por operación |
 | VS Code API | `partial` | Facade por extensión con primitivas (`Disposable`, `EventEmitter`, `Uri`, cancelación), enums, `commands`, `window.show*Message`, `workspace.getConfiguration` (snapshot síncrono, sólo lectura) y `ExtensionContext`; el resto lanza `UnsupportedApiError` y se reporta para el análisis de compatibilidad |
 | LSP/DAP/tasks/testing | `unsupported` | Forge tiene LSP/Git/terminal nativos, aún sin bridge de extensiones |
 | Views/webviews/notebooks | `unsupported` | Sin workbench contribution hosts |

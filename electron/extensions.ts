@@ -1,18 +1,6 @@
-// ── VSIX extension manager (main process) ──────────────────────────────
-//
-// Forge installs complete VSIX packages and currently activates the safe,
-// declarative subset that doesn't require running extension code.
-//
-//   contributes.themes    -> color themes (converted to Monaco in renderer)
-//   contributes.snippets  -> completion snippets per language
-//
-// Everything else is preserved as manifest metadata so the UI can expose
-// what is installed and what needs a future extension host / VSCode API shim.
-//
-// A .vsix is just a ZIP with the extension under `extension/`. We extract
-// it into userData/extensions/<publisher.name>/ and keep a registry in the
-// same JSON config file the rest of the app uses.
-
+// Composition root for installation, contributions and isolated extension hosts.
+import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
+import { UI_TIMEOUT } from './extensions/domain/workbench-ui';
 import { app, dialog, net, BrowserWindow } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -686,26 +674,35 @@ function activatableDescriptors(): ExtensionHostDescriptor[] {
   return activatableExtensions().map(toHostDescriptor);
 }
 
-const extensionHost = new UtilityProcessExtensionHost({
+export const extensionUiBridge: WorkbenchUiBridge = new WorkbenchUiBridge(
+  () => getWorkspaceTrustStatus().state === 'trusted',
+  (owner, event) => extensionHost.request('window.uiEvent', event, { extensionId: owner }),
+);
+
+const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHost({
   launcher: createUtilityProcessLauncher({
     // Emitted by tsc next to this file's output, and copied by the packer.
     entryPoint: path.join(__dirname, 'extension-host', 'bootstrap.js'),
   }),
   // Rebuilt per generation, so a restart always reflects the current
   // workspace, trust decision and enabled set.
-  initialize: () => ({
-    apiVersion: FORGE_VSCODE_API_VERSION,
-    extensions: activatableDescriptors(),
-    workspace: workspaceProvider(),
-    trust: getWorkspaceTrustStatus().state === 'trusted',
-    configuration: effectiveConfigurationSnapshot(),
-    documents: openDocumentsSnapshot(),
-    editors: editorLayout,
-  }),
-  // Host → main requests. Only `window.showMessage` so far; everything else
-  // falls through to the broker's `UNSUPPORTED_API`, which is what feeds the
-  // compatibility report with real usage.
+  initialize: () => {
+    const extensions = activatableDescriptors();
+    extensionUiBridge.service.begin(extensions.map(d => d.id));
+    return {
+      apiVersion: FORGE_VSCODE_API_VERSION,
+      extensions,
+      workspace: workspaceProvider(),
+      trust: getWorkspaceTrustStatus().state === 'trusted',
+      configuration: effectiveConfigurationSnapshot(),
+      documents: openDocumentsSnapshot(),
+      editors: editorLayout,
+    };
+  },
   onRequest: async (envelope) => {
+    if (envelope.method === 'window.ui') {
+      return extensionUiBridge.service.handle(envelope.extensionId ?? '', envelope.payload);
+    }
     if (envelope.method.startsWith('workspace.files.')) {
       try {
         return await workspaceFilesService.handle(envelope.extensionId ?? '',
@@ -987,6 +984,8 @@ const workspaceEditService = new WorkspaceEditService({
 
 interface PendingMessage {
   resolve: (selected: string | undefined) => void;
+  timer: ReturnType<typeof setTimeout>;
+  items: string[];
 }
 
 const pendingMessages = new Map<number, PendingMessage>();
@@ -1019,7 +1018,8 @@ async function showExtensionMessage(
 
   const id = nextMessageId++;
   const selected = await new Promise<string | undefined>((resolve) => {
-    pendingMessages.set(id, { resolve });
+    const timer = setTimeout(() => resolveExtensionMessage(id, null), UI_TIMEOUT);
+    pendingMessages.set(id, { resolve, timer, items });
     for (const win of windows) {
       win.webContents.send('ext:host:message', { id, severity, message, items, extensionId });
     }
@@ -1032,7 +1032,9 @@ export function resolveExtensionMessage(id: number, selection: string | null): v
   const pending = pendingMessages.get(id);
   if (!pending) return;
   pendingMessages.delete(id);
-  pending.resolve(typeof selection === 'string' ? selection : undefined);
+  clearTimeout(pending.timer);
+  pending.resolve(typeof selection === 'string' && pending.items.includes(selection) ? selection : undefined);
+  broadcast('ext:host:message:closed', id);
 }
 
 function broadcast(channel: string, payload: unknown): void {
@@ -1066,9 +1068,21 @@ const commandDispatcher = new ExtensionCommandDispatcher({
   log: (message) => console.warn('[forge:ext-host]', message),
 });
 extensionHost.onEvent((event) => {
-  if (event.type === 'state' && event.state.status !== 'running') workspaceFilesService.dispose();
+  if (event.type === 'state' && event.state.status !== 'running') {
+    workspaceFilesService.dispose();
+    extensionUiBridge.service.reset();
+    for (const id of pendingMessages.keys()) resolveExtensionMessage(id, null);
+  }
   commandDispatcher.handleHostEvent(event);
   activationService.handleHostEvent(event);
+  if (event.type === 'state' && event.state.status === 'running') {
+    // Also applies to manual restarts and recovery from process death.
+    void activationService.fire({ kind: 'startupFinished' });
+    void fireWorkspaceContainsActivation();
+    for (const language of new Set(openDocumentsSnapshot().map(document => document.languageId))) {
+      void activationService.fire({ kind: 'language', language });
+    }
+  }
 });
 
 // Settings changed under the host's feet: push the new snapshot instead of

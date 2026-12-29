@@ -42,6 +42,7 @@ Reglas que ya se cumplen y no hay que romper:
 | IA nativa y tools | `ai-providers.ts`, `agent-tools.ts` | `src/ai/`, AIPanel | [ai-and-agents.md](./ai-and-agents.md) |
 | Claude Code IDE | `claude-ide.ts` | `App.tsx` | [ai-and-agents.md](./ai-and-agents.md) |
 | LSP (TS/JS nativo) | `lsp-manager.ts` | `src/lsp/client.ts` | [lsp.md](./lsp.md) |
+| Controles de extensiones | `WorkbenchUi`, `WorkbenchUiBridge` | `extensions/uiStore.ts`, `components/Extensions/` | [interacción](./extensions-phase4-progress.md) |
 | Extensiones | `electron/extensions/` | `src/extensions/`, `extensionSlice.ts` | [extensions-architecture.md](./extensions-architecture.md) |
 
 `electron/extensions.ts` es facade temporal del subsistema de

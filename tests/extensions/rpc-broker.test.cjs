@@ -424,3 +424,33 @@ test('dispose rejects everything in flight with HOST_UNAVAILABLE and closes the 
     'a disposed broker accepts nothing new',
   );
 });
+
+test('only an interactive request can extend its own command and the extra time is bounded', async () => {
+  const h = createBroker({ onRequest: async () => 'accepted' });
+  const command = () => h.broker.request('commands.execute', {}, { extensionId: 'a.test' });
+  const a = command();
+  const b = assert.rejects(command(), { code: 'TIMEOUT' });
+  const c = assert.rejects(command(), { code: 'TIMEOUT' });
+  const d = assert.rejects(command(), { code: 'TIMEOUT' });
+  const [out] = h.pipe.sent;
+  const interact = (id, owner, op) => h.pipe.deliver({
+    v: 1, gen: 1, id: id + 100, parentId: id, extensionId: owner, kind: 'request',
+    method: 'window.ui', payload: { op },
+  });
+  interact(1, 'a.test', 'question');
+  interact(2, 'b.test', 'question');
+  interact(3, 'a.test', 'output.write');
+  interact(4, 'a.test', 'progress.start');
+  await h.timers.advance(6_000);
+  await Promise.all([b, c]);
+  assert.equal(h.broker.pendingCount, 2);
+  h.pipe.deliver(responseTo(out, true));
+  assert.equal(await a, true);
+  for (let i = 0; i < 6; i++) {
+    interact(4, 'a.test', 'question');
+    await h.timers.advance(100_000);
+  }
+  await d;
+  assert.equal(h.broker.pendingCount, 0);
+  assert.equal(h.timers.pendingTimers(), 0);
+});

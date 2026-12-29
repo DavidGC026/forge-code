@@ -932,6 +932,8 @@ export interface ElectronAPI {
   };
   // ── Extensions (VSIX / Open VSX) ────────────────────────────────────
   ext: {
+    ui: import('../electron/extensions/domain/workbench-ui').ExtensionUiApi;
+    onHostMessageClosed: (fn: (id: number) => void) => { dispose: () => void };
     /** Opens a file picker and installs the chosen .vsix. Returns the
      *  installed extension payload, or null if the dialog was cancelled. */
     installVsix: () => Promise<InstalledExtension | null>;

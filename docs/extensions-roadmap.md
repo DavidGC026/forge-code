@@ -226,7 +226,8 @@ con `WorkspaceEdit`/`applyEdit`: verificación de versión, todo o nada, y un
 solo paso de undo por refactorización. Incremento 4.4 añadió watchers por
 extensión con cleanup demostrado en deactivate/restart/stop/crash, y
 `findFiles` cancelable con `RelativePattern`, exclusiones y límites, por el
-mismo puerto local/SSH. Diseño y
+mismo puerto local/SSH. El 4.5 incorporó canales de salida, selección, entrada
+validada, progreso y portapapeles con permiso por operación. Diseño y
 plan de incrementos 4.0–4.6:
 [extensions-phase4-design.md](./extensions-phase4-design.md) · progreso:
 [extensions-phase4-progress.md](./extensions-phase4-progress.md)
@@ -367,11 +368,10 @@ la integración con un `utilityProcess` real fue verificada en Linux el
 de fallos hostiles siguen usando el transporte simulado; el alcance exacto
 está en [la verificación](./verification-2026-10-31.md).
 
-El próximo cambio de código es el **incremento 4.5**: output channels, quick
-pick, input box, progress y clipboard. Una fixture debe publicar salida y
-pedir datos sin bloquear el workbench. El 4.4 ya demuestra la liberación de
-watchers y búsquedas al desactivar y cambiar de generación; sus límites de
-polling y SSH están en el progreso del Milestone 4.
+El siguiente paso es el **incremento 4.6**. Forge debe poder recuperar
+un secreto tras reiniciar con el almacén seguro del SO y rechazar la
+operación si solo hay almacenamiento en claro. El [progreso del Milestone 4](./extensions-phase4-progress.md)
+recoge la prueba del VSIX interactivo del 4.5 y sus límites.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).
