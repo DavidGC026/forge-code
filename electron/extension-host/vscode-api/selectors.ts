@@ -23,11 +23,30 @@ export function normalizeSelector(selector: Selector) {
   return items.map(parseFilter);
 }
 
+// A formatter may advertise hundreds of literal suffixes. Match this common
+// shape as one set, keeping the general glob expansion bound unchanged.
+function compilePattern(raw: string) {
+  const suffixes = raw.length <= 1024 && /^(.*\*)\.\{([a-zA-Z0-9_+.,-]+)\}$/.exec(raw);
+  if (!suffixes) return compileWorkspaceGlob(raw);
+  const prefix = compileWorkspaceGlob(suffixes[1]);
+  const extensions = new Set(suffixes[2].split(','));
+  return {
+    test(path: string) {
+      const start = path.lastIndexOf('/');
+      for (let i = path.lastIndexOf('.'); i > start; i = path.lastIndexOf('.', i - 1)) {
+        if (extensions.has(path.slice(i + 1)) && prefix.test(path.slice(0, i))) return true;
+        if (i === 0 || path.length - i > 1024) break;
+      }
+      return false;
+    },
+  };
+}
+
 export function compileSelector(filters: DocumentFilter[]) {
   const candidates = filters.map(({ language, scheme, pattern, notebookType }) => {
     const base = pattern?.base?.replace(/\\/g, '/').replace(/\/$/, '');
     const raw = pattern?.pattern.replace(/\\/g, '/');
-    const matcher = raw ? compileWorkspaceGlob(raw.replace(/^\//, '')) : undefined;
+    const matcher = raw ? compilePattern(raw.replace(/^\//, '')) : undefined;
     return (doc: Pick<TextDocument, 'uri' | 'languageId'>) => {
       if (notebookType) return 0;
       let score = 0;

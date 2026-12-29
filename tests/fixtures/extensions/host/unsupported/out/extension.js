@@ -4,10 +4,10 @@
 const vscode = require('vscode');
 
 function activate() {
-  if (typeof vscode.window.createStatusBarItem !== 'function') {
+  if (typeof vscode.window.createInputBox !== 'function') {
     throw new Error('la detección de características no debería fallar');
   }
-  return vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
+  return vscode.window.createInputBox();
 }
 
 module.exports = { activate };

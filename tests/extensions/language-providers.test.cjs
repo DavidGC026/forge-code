@@ -172,3 +172,12 @@ test('completion snippets escape literals, choices and nested placeholders', () 
   assert.equal(result.value.items[0].snippet, true);
   assert.equal(result.value.items[0].text, snippet.value);
 });
+
+test('formatter selectors can use long lists of literal file extensions without expanding globs', t => {
+  const { api, doc } = setup(t);
+  const extensions = Array.from({ length: 90 }, (_, n) => 'type' + n).join(',');
+  const filter = { scheme: 'file', pattern: '**/*.{' + extensions + ',txt,d.ts}' };
+  assert.equal(api.match(filter, doc), 10);
+  assert.equal(api.match({ ...filter, pattern: 'other/*.{' + extensions + ',txt}' }, doc), 0);
+  assert.equal(api.match({ ...filter, pattern: '**/*.{' + extensions + '}' }, doc), 0);
+});

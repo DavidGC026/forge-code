@@ -23,15 +23,22 @@ export type UiChannel = UiResource & { name: string; text: string; clipped: bool
 export type UiProgress = UiResource & {
   title: string; message: string; percent?: number; cancellable: boolean; cancelling: boolean;
 };
+export type StatusContent = {
+  itemId: string; priority: number; right: boolean; label: string; tooltip?: string; title?: string;
+  accessibility?: string; color?: string; background?: string; actionable: boolean; stamp: number;
+};
+export type UiStatus = UiResource & StatusContent;
 export interface UiState {
   version: 1;
   revision: number;
   channels: UiChannel[];
+  status: UiStatus[];
   prompts: UiPrompt[];
   progress: UiProgress[];
   reveal?: { key: number; show: boolean; preserveFocus: boolean; revision: number };
 }
 export type UiAction =
+  | { key: number; action: 'run'; stamp: number }
   | { key: number; action: 'cancel' | 'clear' | 'allow' }
   | { key: number; action: 'pick'; indices: number[] }
   | { key: number; action: 'focus'; index: number }
@@ -44,6 +51,7 @@ export type ExtensionUiApi = {
 };
 
 export type UiOperation =
+  | { op: 'status'; id: number; item: StatusContent }
   | { op: 'output.create'; id: number; name: string }
   | { op: 'output.write'; id: number; text: string; replace: boolean; clipped: boolean }
   | { op: 'output.show'; id: number; show: boolean; preserveFocus: boolean }
@@ -55,6 +63,7 @@ export type UiOperation =
   | { op: 'reset' };
 
 export type UiHostEvent =
+  | { id: number; event: 'run'; stamp: number }
   | { id: number; event: 'cancel' }
   | { id: number; event: 'focus'; index: number }
   | { id: number; event: 'validate'; value: string };

@@ -33,6 +33,9 @@ export class ProviderBinding {
   ) {
     this.selector = entry.filters.filter(f => !f.notebookType).map(f => ({
       language: f.language, scheme: f.scheme,
+      // Monaco loads its own formatters asynchronously. Prefer a matching
+      // extension even if a built-in worker finishes registering later.
+      exclusive: entry.kind === 'format' || entry.kind === 'rangeFormat' || entry.kind === 'typeFormat',
       pattern: f.pattern?.base ? { base: f.pattern.base, pattern: f.pattern.pattern } : f.pattern?.pattern,
     }));
   }

@@ -323,11 +323,11 @@ test('an unsupported API surfaces as a typed error and is reported for compatibi
 
   await assert.rejects(runtime.activate('forge-tests.unsupported'), (err) => {
     assert.equal(err.code, 'ACTIVATION_FAILED');
-    assert.match(err.message, /vscode\.window\.createStatusBarItem/);
+    assert.match(err.message, /vscode\.window\.createInputBox/);
     return true;
   });
   assert.deepEqual(unsupported, [
-    { api: 'window.createStatusBarItem', extensionId: 'forge-tests.unsupported' },
+    { api: 'window.createInputBox', extensionId: 'forge-tests.unsupported' },
   ]);
 });
 
@@ -845,4 +845,34 @@ test('language fixture loads in the real host and answers all primary providers'
   await runtime.deactivate(owner);
   assert.deepEqual(registrations.filter(r => r.op === 'dispose').map(r => r.id).sort(),
     registrations.filter(r => r.op === 'register').map(r => r.definition.id).sort());
+});
+
+test('status fixture executes its command with host-only arguments and follows the active language', async t => {
+  const { WorkbenchUi } = require('../../dist-electron/extensions/application/workbench-ui.js');
+  const owner = 'forge-tests.status';
+  const ui = new WorkbenchUi({
+    changed() {}, callback: async (id, event) => runtime.acceptUiEvent(id, event),
+    canInteract: () => true, trusted: () => true, clipboard: {},
+  });
+  const uri = '/w/report.txt';
+  const { runtime } = createRuntime({
+    request: (method, payload, id) => ui.handle(id, structuredClone(payload)),
+    documents: [{ uri, content: 'data', languageId: 'plaintext', version: 1, isDirty: false }],
+  });
+  ui.begin([owner]);
+  runtime.setExtensions([descriptorFor('status')]);
+  t.after(() => runtime.deactivateAll());
+  await runtime.activate(owner);
+  const [item] = ui.snapshot().status;
+  assert.equal(item.label, '$(check) Revisar');
+  assert.equal(item.owner, owner);
+  assert.equal((await ui.act({ action: 'run', key: item.key, stamp: item.stamp })).ok, true);
+  assert.equal(ui.snapshot().status[0].label, '$(check) Revisado 1');
+  runtime.editors.sync([{ uri, viewColumn: 1, selections: [] }], uri);
+  await Promise.resolve();
+  assert.equal(ui.snapshot().status.find(s => s.right).label, 'Texto simple');
+  runtime.editors.sync([], null);
+  assert.ok(!ui.snapshot().status.some(s => s.right));
+  await runtime.deactivate(owner);
+  assert.deepEqual(ui.snapshot().status, []);
 });

@@ -273,7 +273,9 @@ Criterios de salida:
 
 ## Milestone 6 — Workbench extensible
 
-Objetivo: integrar extensiones que contribuyen UI nativa.
+La [barra de estado](./extensions-phase6-progress.md) admite indicadores
+generales y por lenguaje, mensajes temporales y comandos. Se probó con
+[Prettier de Open VSX](./extensions-public-corpus.md).
 
 Trabajo:
 

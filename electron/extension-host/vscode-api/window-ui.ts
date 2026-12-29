@@ -1,4 +1,5 @@
 import { CancellationError, CancellationTokenSource, type CancellationToken } from './primitives';
+import { HostStatusBar, type StatusPorts } from './status-bar';
 import { makeOutputChannel } from './output-channel';
 import { UI_PICK_LIMIT, type Choice, type UiHostEvent, type UiOperation } from '../../extensions/domain/workbench-ui';
 
@@ -34,7 +35,27 @@ export class HostWindowUi {
   private active = true;
   private used = false;
 
-  constructor(private readonly request: Request, private readonly warn: (reason: string) => void) {}
+  readonly status: HostStatusBar;
+
+  constructor(private readonly request: Request, private readonly warn: (reason: string) => void,
+    status?: StatusPorts) {
+    this.status = new HostStatusBar(() => {
+      const id = this.allocate();
+      return {
+        id,
+        bind: (dispose, run) => {
+          this.cleanup.set(id, dispose);
+          this.callbacks.set(id, event => event.event === 'run' && run(event.stamp));
+        },
+        release: () => {
+          this.cleanup.delete(id);
+          this.callbacks.delete(id);
+        },
+      };
+    }, message => this.send(message), status ?? {
+      owner: '', execute: async () => { throw new Error('No hay comandos disponibles.'); },
+    });
+  }
 
   resume() { this.active = true; }
   private allocate() {

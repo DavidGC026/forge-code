@@ -2345,13 +2345,28 @@ app.on('window-all-closed', () => {
   // an EADDRINUSE leak could survive the next start. (window-all-closed
   // fires before quit on every platform; we await synchronously enough.)
   void stopLiveServer().catch(() => undefined);
-  // The utilityProcess dies with the app anyway; stopping it explicitly is
-  // what gives loaded extensions their deactivate() (design §5).
-  void stopExtensionHost().catch(() => undefined);
   claudeIdeServer.dispose();
-  if (process.platform !== 'darwin') {
+  if (process.platform === 'darwin') {
+    void stopExtensionHost().catch(() => undefined);
+  } else {
     app.quit();
   }
+});
+
+// Wait until all window close guards accepted, then give the host its
+// bounded shutdown RPC. Quitting immediately can kill a pending deactivate.
+let drainingHost = false;
+let hostDrained = false;
+app.on('will-quit', event => {
+  if (hostDrained || getExtensionHostState().status === 'stopped') return;
+  event.preventDefault();
+  if (drainingHost) return;
+  drainingHost = true;
+  void stopExtensionHost().catch(err => console.warn('[forge:ext-host] Error al detener el host', err))
+    .finally(() => {
+      hostDrained = true;
+      app.quit();
+    });
 });
 
 // Final safety net: if the app quits without going through window-all-closed

@@ -61,6 +61,7 @@ El motor declarativo cerró en el Milestone 2.
 | Almacenamiento | `partial` | `globalState` y `workspaceState` locales. `context.secrets` cifra con el llavero del sistema en carpetas de confianza y comunica cambios locales. Verificado en GNOME. Sin sincronización entre máquinas |
 | VS Code API | `partial` | Facade por extensión con primitivas (`Disposable`, `EventEmitter`, `Uri`, cancelación), enums, `commands`, `window.show*Message`, `workspace.getConfiguration` y `workspace.isTrusted` y `ExtensionContext`; el resto lanza `UnsupportedApiError` y se reporta para el análisis de compatibilidad |
 | LSP/DAP/tasks/testing | `unsupported` | Forge tiene LSP/Git/terminal nativos, aún sin bridge de extensiones |
+| Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |
 | Views/webviews/notebooks | `unsupported` | Sin workbench contribution hosts |
 | Remote extension host | `unsupported` | Remote SSH no ejecuta extensiones junto al workspace |
 | Workspace Trust | `compatible` | Trust por workspace y Restricted Mode con política de activación honrada por el host: una extensión bloqueada ni siquiera viaja en el handshake. Safe Mode (`--disable-extensions` o decisión persistida) vacía el conjunto activable en el origen |
@@ -139,7 +140,8 @@ Son deterministas y forman la suite obligatoria de CI.
 
 ### Extensiones públicas representativas
 
-Un corpus fijado por ID y versión desde Open VSX para themes, grammars,
+El [registro de pruebas](./extensions-public-corpus.md) detalla resultados
+por versión. El corpus utiliza ID y versión de Open VSX para themes, grammars,
 formatters, linters, language servers, tree views, tasks, debuggers, webviews y
 web extensions. No se actualizará automáticamente en CI sin revisar cambios.
 

@@ -22,6 +22,7 @@ import {
   Selection,
   Uri,
 } from './primitives';
+import { ThemeColor, ThemeIcon } from './status-bar';
 import { TextEdit, WorkspaceEdit } from './workspace-edit';
 import { FileSystemError } from './workspace-fs';
 import { RelativePattern } from './workspace-files';
@@ -85,6 +86,8 @@ export function createVscodeApi(options: VscodeFacadeOptions): Record<string, un
     DiagnosticRelatedInformation,
     Location,
     RelativePattern,
+    ThemeColor, ThemeIcon,
+    LanguageStatusSeverity: Object.freeze({ Information: 0, Warning: 1, Error: 2 }),
     CancellationTokenSource,
     CancellationError,
     ...VSCODE_ENUMS,

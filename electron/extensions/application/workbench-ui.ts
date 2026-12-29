@@ -3,7 +3,7 @@ import { decodeUiOperation } from '../domain/ui-validation';
 import {
   UI_INPUT_LIMIT, UI_TEXT_LIMIT, UI_TIMEOUT,
   type UiAction, type UiChannel, type UiHostEvent, type UiProgress,
-  type UiPrompt, type UiReply, type UiResource, type UiState,
+  type UiPrompt, type UiReply, type UiResource, type UiState, type UiStatus,
 } from '../domain/workbench-ui';
 
 interface Ports {
@@ -20,7 +20,7 @@ type Pending = {
   clipboardText?: string;
 };
 type RecordOf<T extends UiResource> = { id: number; view: T };
-type Entry = RecordOf<UiChannel | UiPrompt | UiProgress> & { pending?: Pending };
+type Entry = RecordOf<UiChannel | UiPrompt | UiProgress | UiStatus> & { pending?: Pending };
 const denied: UiReply = { ok: false };
 const ok: UiReply = { ok: true };
 
@@ -50,12 +50,14 @@ export class WorkbenchUi {
   }
 
   snapshot(): UiState {
-    const state: UiState = { version: 1, revision: this.revision, channels: [], progress: [], prompts: [], reveal: this.reveal };
+    const state: UiState = { version: 1, revision: this.revision, channels: [], status: [], progress: [], prompts: [], reveal: this.reveal };
     for (const { view } of this.resources.values()) {
       if ('question' in view) state.prompts.push(view);
       else if ('name' in view) state.channels.push(view);
+      else if ('itemId' in view) state.status.push(view);
       else state.progress.push(view);
     }
+    state.status.sort((a, b) => b.priority - a.priority || a.key - b.key);
     return state;
   }
 
@@ -97,6 +99,14 @@ export class WorkbenchUi {
       this.update();
       return;
     }
+    if (body.op === 'status' && entry) {
+      if (!view || !('itemId' in view) || view.itemId !== body.item.itemId || view.stamp >= body.item.stamp) {
+        throw new RpcError('INVALID_PAYLOAD', 'Elemento de estado inválido.');
+      }
+      entry.view = { ...body.item, owner, key: view.key };
+      this.update();
+      return;
+    }
     if (body.op === 'progress.report') {
       if (!view || !('cancellable' in view)) throw new RpcError('INVALID_PAYLOAD', 'Progreso desconocido.');
       if (body.message !== undefined) view.message = body.message;
@@ -108,7 +118,9 @@ export class WorkbenchUi {
       throw new RpcError('INVALID_PAYLOAD', 'Control duplicado o límite de recursos alcanzado.');
     }
     const key = this.next++;
-    if (body.op === 'output.create') {
+    if (body.op === 'status') {
+      this.resources.set(key, { id, view: { ...body.item, owner, key } });
+    } else if (body.op === 'output.create') {
       this.resources.set(key, { id, view: { owner, key, name: body.name, text: '', clipped: false } });
     } else if (body.op === 'progress.start') {
       this.resources.set(key, { id, view: { owner, key, title: body.title, message: '', cancellable: body.cancellable, cancelling: false } });
@@ -133,6 +145,12 @@ export class WorkbenchUi {
     const { id, view } = entry;
     const { owner, key } = view;
     if (!this.owners.has(owner)) return denied;
+    if ('itemId' in view) {
+      if (action.action !== 'run' || !view.actionable || action.stamp !== view.stamp) return denied;
+      try {
+        return await this.ports.callback(owner, { event: 'run', id, stamp: view.stamp }) === true ? ok : denied;
+      } catch { return denied; }
+    }
     if ('name' in view) {
       if (action.action !== 'clear') return denied;
       view.text = '';

@@ -186,3 +186,75 @@ test('timeouts and absent windows release questions', async t => {
   const { b } = wire(t, { canInteract: () => false });
   assert.equal(await b.showQuickPick(['no window']), undefined);
 });
+
+test('status items sort by priority, stay private until shown and clean up per extension', async t => {
+  const { ui, a, b } = wire(t);
+  const one = a.status.createStatusBarItem('build', 1, 20);
+  const two = b.status.createStatusBarItem(2, 70);
+  one.text = 'old';
+  two.text = 'Second';
+  await tick();
+  assert.equal(ui.snapshot().status.length, 0);
+  one.show();
+  one.text = 'First';
+  one.tooltip = { value: 'Build', isTrusted: true };
+  one.color = { id: 'errorForeground' };
+  two.show();
+  await tick();
+  const items = ui.snapshot().status;
+  assert.deepEqual(items.map(i => [i.owner, i.label, i.right]), [['b.test', 'Second', true], ['a.test', 'First', false]]);
+  assert.equal(items[1].tooltip, 'Build');
+  assert.equal(items[1].color, 'errorForeground');
+  const key = items[1].key;
+  one.hide();
+  one.show();
+  await tick();
+  assert.notEqual(ui.snapshot().status[1].key, key);
+  await a.dispose();
+  one.show();
+  await tick();
+  assert.deepEqual(ui.snapshot().status.map(item => item.label), ['Second']);
+  two.dispose();
+  two.dispose();
+  assert.equal(ui.snapshot().status.length, 0);
+});
+
+test('status messages stack, restore the previous message and clean timers on shutdown', async t => {
+  const { ui, a } = wire(t);
+  const old = a.status.setStatusBarMessage('first');
+  let done;
+  const waiting = new Promise(resolve => { done = resolve; });
+  a.status.setStatusBarMessage('second', waiting);
+  await tick();
+  assert.equal(ui.snapshot().status[0].label, 'second');
+  done();
+  await tick();
+  assert.equal(ui.snapshot().status[0].label, 'first');
+  old.dispose();
+  assert.equal(ui.snapshot().status.length, 0);
+  a.status.setStatusBarMessage('timed', 60000);
+  await a.dispose();
+  assert.equal(ui.snapshot().status.length, 0);
+});
+
+test('status actions reject stale clicks, hidden items and spoofed fields', async t => {
+  const { ui, a } = wire(t);
+  const item = a.status.createStatusBarItem('item', 2, -10);
+  item.command = { command: 'sample', arguments: [{ neverLeavesHost() {} }] };
+  item.text = 'Run';
+  item.show();
+  await tick();
+  const first = ui.snapshot().status[0];
+  assert.equal(first.actionable, true);
+  assert.equal('command' in first, false);
+  item.command = 'next';
+  await tick();
+  const invalid = { key: first.key, action: 'run', stamp: first.stamp };
+  assert.equal((await ui.act(invalid)).ok, false);
+  const next = ui.snapshot().status[0];
+  assert.equal(next.key, first.key);
+  await assert.rejects(ui.handle('a.test', { op: 'status', id: 1, item: { ...next, priority: NaN } }));
+  await assert.rejects(ui.handle('a.test', { op: 'status', id: 1, item: { ...next, stamp: 0 } }));
+  item.hide();
+  assert.equal((await ui.act({ ...invalid, stamp: next.stamp })).ok, false);
+});

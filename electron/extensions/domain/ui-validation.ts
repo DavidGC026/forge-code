@@ -48,6 +48,16 @@ export function decodeUiOperation(value: unknown): UiOperation {
   const { id, op } = v;
   if (!Number.isSafeInteger(id) || id < 1) fail();
   switch (op) {
+    case 'status': {
+      const s = v.item;
+      if (!s || !Number.isFinite(s.priority) || !Number.isSafeInteger(s.stamp) || s.stamp < 1) fail();
+      return { op, id, item: {
+        itemId: text(s.itemId, 256), label: text(s.label, 512), title: optional(s.title),
+        tooltip: optional(s.tooltip), accessibility: optional(s.accessibility), right: yes(s.right),
+        color: optional(s.color), background: optional(s.background), actionable: yes(s.actionable),
+        priority: s.priority, stamp: s.stamp,
+      } };
+    }
     case 'output.create': return { op, id, name: text(v.name, 200).trim() || fail() };
     case 'output.write': return { op, id, text: text(v.text, UI_TEXT_LIMIT), replace: yes(v.replace), clipped: yes(v.clipped) };
     case 'output.show': return { op, id, show: yes(v.show), preserveFocus: yes(v.preserveFocus) };

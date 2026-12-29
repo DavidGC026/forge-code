@@ -56,6 +56,8 @@ El trabajo grande del proyecto. Se lee en este orden:
 | [extensions-phase3-progress.md](./extensions-phase3-progress.md) | 3.1+ — utilityProcess, envelope RPC, heartbeat, reinicio. |
 | [extensions-phase4-progress.md](./extensions-phase4-progress.md) | 4 — archivos, editores, guardado, controles y llavero. |
 | [extensions-phase5-progress.md](./extensions-phase5-progress.md) | 5 — diagnósticos y proveedores de lenguaje. |
+| [extensions-phase6-progress.md](./extensions-phase6-progress.md) | 6 — integración de las extensiones con la interfaz. |
+| [extensions-public-corpus.md](./extensions-public-corpus.md) | Versiones, hashes y resultados con VSIX externos. |
 
 ### Notas históricas
 

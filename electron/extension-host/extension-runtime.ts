@@ -397,7 +397,10 @@ export class ExtensionRuntime {
       reportUnsupported: (apiName, owner) => this.options.reportUnsupportedApi(apiName, owner),
       implemented: {
         commands: this.commandsApiFor(extensionId),
-        languages: { ...this.diagnostics.api(extensionId), ...this.providers.api(extensionId) },
+        languages: {
+          ...this.diagnostics.api(extensionId), ...this.providers.api(extensionId),
+          createLanguageStatusItem: this.uiFor(extensionId).status.createLanguageStatusItem,
+        },
         env: { clipboard: this.uiFor(extensionId).clipboard },
         window: this.windowApiFor(extensionId),
         workspace: this.workspaceApiFor(extensionId),
@@ -449,7 +452,10 @@ export class ExtensionRuntime {
       ui = new HostWindowUi(async operation => {
         if (!this.options.request) throw new RpcError('HOST_UNAVAILABLE', 'Forge no tiene ventana.');
         return this.options.request('window.ui', operation, owner);
-      }, reason => this.options.log('warn', reason, owner));
+      }, reason => this.options.log('warn', reason, owner), {
+        owner, editors: this.editors,
+        execute: (id, ...args) => this.commands.execute(id, args),
+      });
       this.windows.set(owner, ui);
     }
     return ui;
@@ -491,6 +497,8 @@ export class ExtensionRuntime {
     const editors = this.editors;
     const ui = this.uiFor(extensionId);
     return {
+      createStatusBarItem: ui.status.createStatusBarItem,
+      setStatusBarMessage: ui.status.setStatusBarMessage,
       createOutputChannel: ui.createOutputChannel,
       showQuickPick: ui.showQuickPick,
       showInputBox: ui.showInputBox,

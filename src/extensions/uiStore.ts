@@ -9,7 +9,7 @@ type ExtensionUiStore = UiState & {
 };
 
 export const useExtensionUi = create<ExtensionUiStore>(set => ({
-  version: 1, revision: -1, channels: [], prompts: [], progress: [], lastReveal: -1,
+  version: 1, revision: -1, channels: [], status: [], prompts: [], progress: [], lastReveal: -1,
   select: selected => set({ selected }),
 }));
 

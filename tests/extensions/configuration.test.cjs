@@ -278,3 +278,15 @@ test('unknown keys store as-is and re-declaring a key keeps the first owner', ()
   service.setUserValue('future.setting', 42);
   assert.deepEqual(stored(), { 'future.setting': 42 });
 });
+
+test('schemas without defaults get typed values, including fresh empty selector arrays', () => {
+  const types = ['array', 'object', 'string', 'integer', 'number', 'boolean'];
+  const settings = types.map(type => ({ key: 'fmt.' + type, type, description: '', enum: null }));
+  const { service } = createService([record('fmt.owner', [...settings,
+    { key: 'fmt.null', type: 'string', default: null, description: '', enum: null },
+  ])]);
+  assert.deepEqual(types.map(type => service.get('fmt.' + type)), [[], {}, '', 0, 0, false]);
+  service.get('fmt.array').push('changed');
+  assert.deepEqual(service.get('fmt.array'), []);
+  assert.equal(service.get('fmt.null'), null);
+});

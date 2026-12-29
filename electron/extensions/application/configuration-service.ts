@@ -51,6 +51,21 @@ export class ConfigurationValueError extends Error {
   }
 }
 
+/** Match VS Code's fallbacks when a schema declares a type but omits
+ * default. Explicit null, false and zero must survive unchanged. */
+function initialValue(setting: ExtensionSettingManifest) {
+  if (setting.default !== undefined) return setting.default;
+  switch (setting.type) {
+    case 'boolean': return false;
+    case 'integer':
+    case 'number': return 0;
+    case 'string': return '';
+    case 'array': return [];
+    case 'object': return {};
+    default: return undefined;
+  }
+}
+
 function matchesType(value: unknown, type: ExtensionSettingManifest['type']): boolean {
   switch (type) {
     case 'string': return typeof value === 'string';
@@ -116,6 +131,7 @@ export class ConfigurationService {
     return [...owners.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, { ownerId, schema }]) => {
+        const defaultValue = initialValue(schema);
         const overrideValue = overrides.has(key) ? overrides.get(key) : undefined;
         const userValue = Object.prototype.hasOwnProperty.call(userValues, key) ? userValues[key] : undefined;
         const workspaceValue = Object.prototype.hasOwnProperty.call(workspaceValues, key) ? workspaceValues[key] : undefined;
@@ -126,14 +142,14 @@ export class ConfigurationService {
               ? [userValue, 'user']
               : overrideValue !== undefined
                 ? [overrideValue, 'extension-override']
-                : [schema.default, 'default'];
+                : [defaultValue, 'default'];
         return {
           key,
           ownerId,
           type: schema.type,
           description: schema.description,
           enum: schema.enum,
-          defaultValue: schema.default,
+          defaultValue,
           overrideValue,
           userValue,
           workspaceValue,

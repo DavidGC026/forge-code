@@ -21,6 +21,7 @@ resultados que el modelo de fallos del diseño §6 distingue:
 | `language` | Diagnósticos, formato de documento y selección, formato al escribir, sugerencias, hover cancelable y firmas |
 | `save` | Apertura de una pestaña secundaria, edición y guardado |
 | `secrets` | Persistencia y eventos de secretos con datos sintéticos (4.6) |
+| `status` | Contador con argumentos privados del host, mensaje temporal y estado por lenguaje |
 | `workbench` | Selección, validación, salida, progreso y permisos de portapapeles (4.5) |
 | `editing` | `WorkspaceEdit` multiarchivo y ediciones solapadas rechazadas (4.3) |
 

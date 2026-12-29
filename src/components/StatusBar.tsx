@@ -1,3 +1,4 @@
+import ExtensionStatus from './Extensions/ExtensionStatus';
 import { useStore } from '../store';
 import { AlertCircle, AlertTriangle, GitBranch, Globe, Save, TerminalSquare } from 'lucide-react';
 
@@ -32,8 +33,10 @@ export default function StatusBar() {
         {workspacePath && gitIsRepo && <button onClick={() => setSidebarPanel('git')} title={`${gitChanges.length} cambios en Git`} className={`${buttonClass} max-w-[180px]`}><GitBranch size={11} /><span className="truncate">{gitBranch || 'HEAD'}</span>{gitChanges.length > 0 && <span className="text-forge-gold">*{gitChanges.length}</span>}</button>}
         <button onClick={() => setBottomTab('problems')} title={`${errorCount} errores, ${warningCount} advertencias`} aria-label={`Ver problemas: ${errorCount} errores y ${warningCount} advertencias`} className={buttonClass}><AlertCircle size={11} /><span>{errorCount}</span><AlertTriangle size={11} className="ml-1" /><span>{warningCount}</span></button>
         <button onClick={() => void toggleLiveServer()} title={liveServerActive ? `Detener Live Server · ${liveServerUrl || `http://localhost:${liveServerPort}`}` : 'Iniciar Live Server con un archivo HTML'} className={`${buttonClass} ${liveServerActive ? 'text-forge-gold' : ''}`}><Globe size={11} /><span className="hidden sm:inline">{liveServerActive ? `Puerto ${liveServerPort}` : 'Live Server'}</span></button>
+        <ExtensionStatus />
       </div>
       <div className="flex items-center h-full min-w-0">
+        <ExtensionStatus right />
         <button onClick={() => setAutoSave(!autoSave)} title={autoSave ? 'Desactivar guardado automático' : 'Activar guardado automático'} aria-pressed={autoSave} className={`${buttonClass} ${autoSave ? 'text-forge-gold' : ''}`}><Save size={11} /><span className="hidden md:inline">{autoSave ? 'Autoguardado' : 'Guardado manual'}</span></button>
         {isTextFile && <><span className="shrink-0 px-2">Ln {cursorPosition.line}, Col {cursorPosition.column}</span><span className="hidden lg:inline px-2">Espacios: {tabSize}</span><span className="hidden lg:inline px-2">UTF-8</span><span className="hidden xl:inline px-2">LF</span><span className="hidden sm:inline px-2 truncate max-w-[110px]">{activeTab.language}</span></>}
       </div>
