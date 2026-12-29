@@ -64,10 +64,11 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
     return !!current && !current.isUnsaved;
   }
 
-  async function write(id: string, automatic: boolean) {
+  async function write(id: string, automatic: boolean, expected?: string) {
     const state = get();
     const before = find(id);
     if (!before || !editable(before) || state.agentStreamingPaths.has(before.path)) return false;
+    if (expected !== undefined && before.content !== expected) return false;
     if (automatic && (!state.autoSave || !before.isUnsaved)) return !before.isUnsaved;
     if (state.formatOnSave && id === state.activeTabId) {
       try { await state.formatActiveDocument?.(); } catch { /* best-effort formatting */ }
@@ -77,7 +78,7 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
     try {
       const result = await window.electronAPI.saveDocument(tab.path, tab.content, tab.savedContent);
       if (result.saved) return complete(tab, tab.content);
-      if (automatic || get().savePrompt) {
+      if (automatic || expected !== undefined || get().savePrompt) {
         set({ saveError: 'Cambió fuera de Forge Code. Revisa ' + tab.name + ' con Guardar.' });
         return false;
       }
@@ -98,11 +99,11 @@ export const createSaveSlice: Slice<SaveSlice> = (set, get) => {
     }
   }
 
-  function saveFile(id = get().activeTabId ?? '', automatic = false): Promise<boolean> {
+  function saveFile(id = get().activeTabId ?? '', automatic = false, expected?: string): Promise<boolean> {
     if (!id || get().savePrompt) return Promise.resolve(false);
     cancelAutoSave(id);
     const previous = writes.get(id);
-    const operation = (previous ?? Promise.resolve()).then(() => write(id, automatic));
+    const operation = (previous ?? Promise.resolve()).then(() => write(id, automatic, expected));
     writes.set(id, operation);
     return operation.finally(() => {
       if (writes.get(id) === operation) writes.delete(id);

@@ -11,6 +11,7 @@
  * Ownership is tracked per extension so `deactivate()` can drop everything
  * an extension registered without asking it to cooperate.
  */
+import { asExtension } from './owner';
 import { RpcError } from '../extensions/domain/rpc-protocol';
 import { Disposable } from './vscode-api/primitives';
 
@@ -100,7 +101,7 @@ export class HostCommandRegistry {
         `El comando "${commandId}" no está registrado en el Extension Host.`,
       );
     }
-    return await command.handler.apply(command.thisArg, args);
+    return await asExtension(command.extensionId, () => command.handler.apply(command.thisArg, args));
   }
 
   /** Drops everything an extension registered. Used on `deactivate()`, where

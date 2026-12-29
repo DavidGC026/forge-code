@@ -1,3 +1,4 @@
+import { resourcePath, resourceUri } from './resource-uri';
 /**
  * `vscode.WorkspaceEdit`, `vscode.TextEdit` and the `TextEditorEdit` builder.
  *
@@ -57,7 +58,7 @@ export function serializeEdit(edit: TextEdit): SerializedTextEdit {
   };
 }
 
-const pathOf = (uri: Uri | string): string => (typeof uri === 'string' ? uri : uri.fsPath);
+const pathOf = (uri: Uri | string): string => (typeof uri === 'string' ? uri : resourcePath(uri));
 
 export class WorkspaceEdit {
   /** Insertion order is preserved: two edits at the same position apply in
@@ -95,7 +96,7 @@ export class WorkspaceEdit {
   }
 
   entries(): [Uri, TextEdit[]][] {
-    return [...this.byUri].map(([uri, edits]) => [Uri.file(uri), [...edits]]);
+    return [...this.byUri].map(([uri, edits]) => [resourceUri(uri), [...edits]]);
   }
 
   createFile(): void {

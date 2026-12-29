@@ -31,6 +31,7 @@ import { createExtensionContext, disposeSubscriptions } from './extension-contex
 import type { ExtensionContext, MementoStore } from './extension-context';
 import { createVscodeApi } from './vscode-api/facade';
 import { createFileSystemApi } from './vscode-api/workspace-fs';
+import { asExtension, currentExtension } from './owner';
 import { HostWindowUi } from './vscode-api/window-ui';
 import type { UiHostEvent } from '../extensions/domain/workbench-ui';
 import { HostWorkspaceFiles } from './vscode-api/workspace-files';
@@ -118,9 +119,10 @@ export class ExtensionRuntime {
       register: () => undefined,
       unregister: () => undefined,
     });
-    this.documents = new DocumentRegistry(async (uri) => {
-      if (!options.request) return false;
-      const answer = await options.request('documents.save', { uri }, '') as
+    this.documents = new DocumentRegistry(async (uri, version) => {
+      const owner = currentExtension();
+      if (!options.request || !owner || !this.loaded.get(owner)?.context) return false;
+      const answer = await options.request('documents.save', { uri, version }, owner) as
         { saved?: unknown } | null;
       return answer?.saved === true;
     });
@@ -129,9 +131,10 @@ export class ExtensionRuntime {
       // `editor.edit()` and `workspace.applyEdit` share one path, so the
       // version check cannot be skipped through the shorter one.
       applyEdit: async (edit) => {
-        if (!options.request) return false;
+        const owner = currentExtension();
+        if (!options.request || !owner || !this.loaded.get(owner)?.context) return false;
         const payload = edit.serialize((uri) => this.documents.get(uri)?.version ?? null);
-        const answer = await options.request('workspace.applyEdit', payload, '') as
+        const answer = await options.request('workspace.applyEdit', payload, owner) as
           { applied?: unknown } | null;
         return answer?.applied === true;
       },
@@ -219,7 +222,7 @@ export class ExtensionRuntime {
 
     entry.status = 'activating';
     const started = this.options.now();
-    const pending = this.runActivation(entry, started)
+    const pending = asExtension(id, () => this.runActivation(entry, started))
       .finally(() => {
         entry.pending = null;
       });
@@ -487,9 +490,9 @@ export class ExtensionRuntime {
         target: { fsPath?: string; uri?: { fsPath?: string } } | string,
         options?: { preserveFocus?: boolean; viewColumn?: number; selection?: unknown },
       ) => {
-        const uri = typeof target === 'string'
-          ? target
-          : target?.uri?.fsPath ?? target?.fsPath ?? '';
+        const resource = typeof target === 'string' ? target : target?.uri ?? target;
+        const uri = typeof resource === 'string' ? resource
+          : resource instanceof Uri ? resourcePath(resource) : resource?.fsPath ?? '';
         if (!uri) {
           throw new RpcError('INVALID_PAYLOAD', 'showTextDocument requiere un documento.');
         }
@@ -500,7 +503,7 @@ export class ExtensionRuntime {
             'El host no puede mostrar documentos sin conexión con Forge.',
           );
         }
-        await this.options.request('editors.show', {
+        const result = await this.options.request('editors.show', {
           uri,
           // Honoured by the renderer: an extension showing a document in the
           // background must not steal the user's caret.
@@ -510,8 +513,11 @@ export class ExtensionRuntime {
         // The editor exists once the renderer answered and its sync arrived;
         // returning the known one keeps `showTextDocument` usable as the
         // `TextEditor` factory extensions treat it as.
-        return editors.visibleTextEditors.find((editor) => editor.document.fileName === uri)
-          ?? editors.activeTextEditor;
+        const editor = editors.visibleTextEditors.find((editor) => editor.document.fileName === uri);
+        if (!editor || !(result as { shown?: boolean })?.shown) {
+          throw new RpcError('HOST_UNAVAILABLE', 'No se pudo mostrar el documento solicitado.');
+        }
+        return editor;
       },
     };
   }
@@ -552,9 +558,17 @@ export class ExtensionRuntime {
       onDidChangeTextDocument: registry.onDidChangeTextDocument,
       onDidSaveTextDocument: registry.onDidSaveTextDocument,
       onDidCloseTextDocument: registry.onDidCloseTextDocument,
+      saveAll: async (includeUntitled = false) => {
+        for (const document of registry.textDocuments) {
+          if (!document.isDirty || (document.isUntitled && !includeUntitled)) continue;
+          if (!await asExtension(extensionId, () => document.save())) return false;
+        }
+        return true;
+      },
 
       openTextDocument: async (target: { fsPath?: string } | string) => {
-        const uri = typeof target === 'string' ? target : target?.fsPath ?? '';
+        const uri = typeof target === 'string' ? target
+          : target instanceof Uri ? resourcePath(target) : target?.fsPath ?? '';
         if (!uri) {
           throw new RpcError('INVALID_PAYLOAD', 'openTextDocument requiere una ruta.');
         }

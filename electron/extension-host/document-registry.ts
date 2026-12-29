@@ -13,17 +13,14 @@
  *   to the extension that made it, so `deactivate` takes its listeners with
  *   it (the ownership pattern of `HostCommandRegistry`).
  */
-import { EventEmitter } from './vscode-api/primitives';
+import { EventEmitter, Range } from './vscode-api/primitives';
 import type { Event } from './vscode-api/primitives';
 import { TextDocument } from './vscode-api/text-document';
 import type { TextDocumentState } from './vscode-api/text-document';
 
 export interface TextDocumentChangeEvent {
   document: TextDocument;
-  /** Forge syncs whole content (design §4), so the granular list is empty
-   *  rather than fabricated: an extension that inspects it must see "no
-   *  detail available", not invented ranges. */
-  contentChanges: readonly never[];
+  contentChanges: readonly { range: Range; rangeOffset: number; rangeLength: number; text: string }[];
   reason: undefined;
 }
 
@@ -33,9 +30,9 @@ export class DocumentRegistry {
   private readonly onChange = new EventEmitter<TextDocumentChangeEvent>();
   private readonly onSave = new EventEmitter<TextDocument>();
   private readonly onClose = new EventEmitter<TextDocument>();
-  private readonly requestSave: ((uri: string) => Promise<boolean>) | null;
+  private readonly requestSave: ((uri: string, version: number) => Promise<boolean>) | null;
 
-  constructor(requestSave?: (uri: string) => Promise<boolean>) {
+  constructor(requestSave?: (uri: string, version: number) => Promise<boolean>) {
     this.requestSave = requestSave ?? null;
   }
 
@@ -77,8 +74,7 @@ export class DocumentRegistry {
     if (existing) {
       // A re-open of something already tracked is a change, not a second
       // open: firing `onDidOpen` twice makes extensions register duplicates.
-      existing.update(state);
-      this.onChange.fire({ document: existing, contentChanges: [], reason: undefined });
+      this.change(state.uri, state);
       return existing;
     }
     const document = this.create(state);
@@ -92,14 +88,16 @@ export class DocumentRegistry {
     // A change for something never opened is dropped: inventing the document
     // here would give extensions a file with no `onDidOpen` behind it.
     if (!document) return null;
+    const contentChanges = diffText(document, state.content);
     document.update(state);
-    this.onChange.fire({ document, contentChanges: [], reason: undefined });
+    this.onChange.fire({ document, contentChanges, reason: undefined });
     return document;
   }
 
   save(uri: string, state?: Partial<TextDocumentState>): TextDocument | null {
     const document = this.documents.get(uri);
     if (!document) return null;
+    if (state?.content !== undefined && state.content !== document.getText()) this.change(uri, state);
     document.update({ ...state, isDirty: false });
     this.onSave.fire(document);
     return document;
@@ -135,7 +133,29 @@ export class DocumentRegistry {
 
   private create(state: TextDocumentState): TextDocument {
     return new TextDocument(state, (document) => (
-      this.requestSave ? this.requestSave(document.fileName) : Promise.resolve(false)
+      this.requestSave ? this.requestSave(document.fileName, document.version) : Promise.resolve(false)
     ));
   }
+}
+
+/** Produce one contiguous replacement per synchronized revision. Offsets
+ * refer to the old UTF-16 text. Never split a surrogate pair or a CRLF. */
+function diffText(document: TextDocument, next?: string): TextDocumentChangeEvent['contentChanges'] {
+  const before = document.getText();
+  if (next === undefined || next === before) return [];
+  const split = (text: string, offset: number) => offset > 0 && offset < text.length && (
+    (text[offset - 1] === '\r' && text[offset] === '\n') ||
+    (/[\uD800-\uDBFF]/.test(text[offset - 1]) && /[\uDC00-\uDFFF]/.test(text[offset]))
+  );
+  let start = 0;
+  while (start < before.length && before[start] === next[start]) start++;
+  if (split(before, start) || split(next, start)) start--;
+  let end = before.length;
+  let newEnd = next.length;
+  while (end > start && newEnd > start && before[end - 1] === next[newEnd - 1]) { end--; newEnd--; }
+  if (split(before, end) || split(next, newEnd)) { end++; newEnd++; }
+  return [{
+    range: new Range(document.positionAt(start), document.positionAt(end)),
+    rangeOffset: start, rangeLength: end - start, text: next.slice(start, newEnd),
+  }];
 }

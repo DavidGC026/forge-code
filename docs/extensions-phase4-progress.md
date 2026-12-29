@@ -429,6 +429,23 @@ El host Node conserva las facultades del usuario del sistema. El cifrado en
 reposo y la validación de este canal no aíslan código Node malicioso dentro
 de un proceso compartido. Instala únicamente extensiones de confianza.
 
+### Guardado y sincronización con el editor
+
+El VSIX `save` se probó en dos archivos de un perfil temporal. La edición
+de la pestaña visible y la de segundo plano llegaron al disco. La segunda
+conservó el foco en la primera. Se rechazó una ruta fuera de la carpeta.
+Al cambiar un archivo en disco antes de llamar a `workspace.saveAll()`,
+la operación devolvió `false`, preservó el cambio externo y dejó el buffer
+pendiente para resolver el conflicto mediante Guardar.
+
+Cada edición y guardado conserva el propietario de la llamada asíncrona.
+Forge vuelve a comprobar el texto recibido por la ventana que mantiene
+el buffer. Los archivos cerrados pasan por la misma escritura condicional
+que el editor. Un fallo de E/S entre dos escrituras puede dejar cambios
+parciales y se informa de las rutas ya aplicadas. Los eventos de documento
+incluyen un reemplazo por revisión sincronizada, preservando CRLF y pares
+sustitutos UTF-16. La ruta SSH mantiene su autoridad en documentos y ediciones.
+
 ## Continuación
 
 El siguiente bloque incorpora diagnósticos y proveedores de lenguaje en Monaco.

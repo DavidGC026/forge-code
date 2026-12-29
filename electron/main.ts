@@ -68,10 +68,10 @@ import {
   configureExtensionRemoteFileSystem,
   syncExtensionDocument,
   syncExtensionEditors,
-  configureExtensionDocumentReveal,
-  configureExtensionEditApplier,
+  configureExtensionEditors,
   extensionUiBridge,
 } from './extensions';
+import { EditorRequests } from './extensions/ipc/editor-requests';
 import { RpcError } from './extensions/domain/rpc-protocol';
 import {
   gitStatus,
@@ -793,13 +793,16 @@ ipcMain.handle('fs:readImageDataUrl', async (_event, filePath: string) => {
   }
 });
 
-ipcMain.handle('fs:saveDocument', (_event, file: string, text: string, expected: string | null) => {
+async function saveWorkspaceFile(file: string, text: string, expected: string | null) {
   if (typeof file !== 'string' || !file || typeof text !== 'string' ||
       (expected !== null && typeof expected !== 'string')) throw new Error('Documento inválido.');
   return isRemoteWorkspacePath(file)
     ? saveRemoteDocument(parseRemoteWorkspaceUri(file), text, expected, runSshCommand, shellQuote)
     : saveDocument(file, text, expected);
-});
+}
+
+ipcMain.handle('fs:saveDocument', (_event, file: string, text: string, expected: string | null) =>
+  saveWorkspaceFile(file, text, expected));
 
 ipcMain.handle('fs:writeFile', async (_event, filePath: string, content: string) => {
   try {
@@ -2117,65 +2120,16 @@ ipcMain.on('ext:host:message:respond', (_event, id: number, selection: string | 
 // forget: opening a file must not wait on an extension, nor fail with it.
 // The renderer's buffers, mirrored for extensions. `send`, not `invoke`:
 // typing must never wait on the extension subsystem.
-ipcMain.on('ext:documents:sync', (_event, payload: unknown) => {
-  syncExtensionDocument(payload);
+const editorRequests = new EditorRequests(() => mainWindow?.webContents);
+editorRequests.register();
+configureExtensionEditors(editorRequests, saveWorkspaceFile);
+
+ipcMain.on('ext:documents:sync', (event, payload: unknown) => {
+  if (editorRequests.track(event.sender, payload)) syncExtensionDocument(payload);
 });
 
 ipcMain.on('ext:editors:sync', (_event, payload: unknown) => {
   syncExtensionEditors(payload);
-});
-
-// `window.showTextDocument`: main asks the renderer to reveal the file and
-// waits for it, so the extension's promise resolves when the editor really
-// exists. Pending reveals are keyed like the message boxes.
-const pendingReveals = new Map<number, (shown: boolean) => void>();
-let nextRevealId = 1;
-
-configureExtensionDocumentReveal((uri, options) => {
-  const [win] = BrowserWindow.getAllWindows();
-  if (!win) return Promise.resolve(false);
-  const id = nextRevealId++;
-  return new Promise<boolean>((resolve) => {
-    pendingReveals.set(id, resolve);
-    win.webContents.send('ext:editor:show', { id, uri, preserveFocus: options.preserveFocus });
-    // A renderer that never answers must not keep the extension waiting for
-    // the rest of the session.
-    setTimeout(() => {
-      if (pendingReveals.delete(id)) resolve(false);
-    }, 10_000).unref?.();
-  });
-});
-
-// `workspace.applyEdit` on an open buffer: the renderer owns the text, so it
-// applies the edits (as one undo step) and answers whether it could.
-const pendingEdits = new Map<number, (applied: boolean) => void>();
-let nextEditId = 1;
-
-configureExtensionEditApplier((uri, edits) => {
-  const [win] = BrowserWindow.getAllWindows();
-  if (!win) return Promise.resolve(false);
-  const id = nextEditId++;
-  return new Promise<boolean>((resolve) => {
-    pendingEdits.set(id, resolve);
-    win.webContents.send('ext:editor:applyEdits', { id, uri, edits });
-    setTimeout(() => {
-      if (pendingEdits.delete(id)) resolve(false);
-    }, 10_000).unref?.();
-  });
-});
-
-ipcMain.on('ext:editor:editsApplied', (_event, id: number, applied: boolean) => {
-  const resolve = pendingEdits.get(id);
-  if (!resolve) return;
-  pendingEdits.delete(id);
-  resolve(applied === true);
-});
-
-ipcMain.on('ext:editor:shown', (_event, id: number, shown: boolean) => {
-  const resolve = pendingReveals.get(id);
-  if (!resolve) return;
-  pendingReveals.delete(id);
-  resolve(shown === true);
 });
 
 ipcMain.on('ext:activate:language', (_event, language: string) => {

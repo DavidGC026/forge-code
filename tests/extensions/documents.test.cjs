@@ -95,7 +95,9 @@ test('lineAt reports the text, its ranges and its indentation', () => {
 
   assert.equal(line.lineNumber, 1);
   assert.equal(line.text, '    indented', 'the line break is not part of the text');
-  assert.equal(line.rangeIncludingLineBreak.end.character, 13);
+  assert.equal(line.rangeIncludingLineBreak.end.line, 2);
+  assert.equal(line.rangeIncludingLineBreak.end.character, 0);
+  assert.equal(doc('a\r\nb').getText(doc('a\r\nb').lineAt(0).rangeIncludingLineBreak), 'a\r\n');
   assert.equal(line.firstNonWhitespaceCharacterIndex, 4);
   assert.equal(line.isEmptyOrWhitespace, false);
   assert.equal(doc('\n   \n').lineAt(1).isEmptyOrWhitespace, true);
@@ -534,4 +536,44 @@ test('the sync service only sends what changed', () => {
 
   assert.equal(sent.length, 2, 'an identical layout is not republished');
   assert.equal(sent[1].editors[0].selections[0].activeLine, 9);
+});
+
+test('change events can reconstruct UTF-16 replacements including emoji and CRLF', () => {
+  const registry = new DocumentRegistry();
+  const uri = '/w/edit.ts';
+  let previous = 'A😀b\r\n2';
+  registry.open({ uri, languageId: 'typescript', content: previous, version: 1, isDirty: false });
+  let calls = 0;
+  let failure;
+  registry.onDidChangeTextDocument(event => {
+    try {
+      const [change] = event.contentChanges;
+      assert.ok(change);
+      const { range, rangeOffset, rangeLength, text } = change;
+      assert.equal(doc(previous).offsetAt(range.start), rangeOffset);
+      assert.equal(doc(previous).offsetAt(range.end), rangeOffset + rangeLength);
+      assert.equal(previous.slice(0, rangeOffset) + text + previous.slice(rangeOffset + rangeLength), event.document.getText());
+      assert.equal(text.isWellFormed(), true);
+      previous = event.document.getText();
+      calls++;
+    } catch (error) { failure = error; }
+  });
+  for (const content of ['A😃b\r\n2', 'A😃b\n2', 'a\nb', 'a\r\nb', '', 'new\n']) {
+    registry.change(uri, { content, version: calls + 2, isDirty: true });
+  }
+  if (failure) throw failure;
+  assert.equal(calls, 6);
+});
+
+test('shared text documents and edits preserve SSH authority', () => {
+  const registry = new DocumentRegistry();
+  const uri = 'ssh://test-workspace/tmp/example.ts';
+  const item = registry.open({ uri, languageId: 'typescript', content: '', version: 1, isDirty: false });
+  assert.equal(item.uri.scheme, 'ssh');
+  assert.equal(item.uri.authority, 'test-workspace');
+  const { WorkspaceEdit } = require('../../dist-electron/extension-host/vscode-api/workspace-edit.js');
+  const edit = new WorkspaceEdit();
+  edit.insert(item.uri, new Position(0, 0), 'hello');
+  assert.equal(edit.serialize(() => 1).files[0].uri, uri);
+  assert.equal(edit.entries()[0][0].authority, 'test-workspace');
 });

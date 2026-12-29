@@ -34,6 +34,7 @@ interface TrackedDocument {
   /** Last content actually sent, to skip no-op changes. */
   sentContent: string;
   pendingContent: string | null;
+  pendingDirty: boolean;
   timer: unknown;
 }
 
@@ -73,6 +74,7 @@ export class DocumentSyncService {
       version: 1,
       sentContent: content,
       pendingContent: null,
+      pendingDirty: isDirty,
       timer: null,
     });
     this.options.send({
@@ -89,6 +91,7 @@ export class DocumentSyncService {
     if (content === document.sentContent && document.pendingContent === null) return;
 
     document.pendingContent = content;
+    document.pendingDirty = isDirty;
     if (document.timer !== null) this.options.clearTimer(document.timer);
     document.timer = this.options.setTimer(() => {
       document.timer = null;
@@ -124,7 +127,7 @@ export class DocumentSyncService {
       uri,
       version: document.version,
       content: pending,
-      isDirty: true,
+      isDirty: document.pendingDirty,
     });
   }
 

@@ -53,6 +53,7 @@ export interface EditorSyncPayload {
 
 /** A request from an extension to edit an open buffer. */
 export interface EditorApplyEditsRequest {
+  expected: string;
   id: number;
   uri: string;
   edits: {
@@ -377,6 +378,8 @@ export interface ElectronAPI {
     ) => { dispose: () => void };
     /** Answers one, with whether the edits were applied. */
     respondApplyEdits: (id: number, applied: boolean) => void;
+    onSaveDocument: (fn: (request: { id: number; uri: string; expected: string }) => void) => { dispose: () => void };
+    respondSaveDocument: (id: number, saved: boolean) => void;
     /** Messages extensions ask Forge to show (`window.show*Message`). */
     onHostMessage: (
       callback: (message: ExtensionHostMessage) => void,
@@ -832,6 +835,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
         dispose: () => ipcRenderer.removeListener('ext:editor:applyEdits', handler),
       };
     },
+    onSaveDocument: fn => {
+      const handler = (_event: unknown, request: { id: number; uri: string; expected: string }) => fn(request);
+      ipcRenderer.on('ext:editor:save', handler);
+      return { dispose: () => { ipcRenderer.removeListener('ext:editor:save', handler); } };
+    },
+    respondSaveDocument: (id, saved) => ipcRenderer.send('ext:editor:saved', id, saved),
     respondApplyEdits: (id: number, applied: boolean) =>
       ipcRenderer.send('ext:editor:editsApplied', id, applied),
     onHostMessage: (callback: (message: ExtensionHostMessage) => void) => {

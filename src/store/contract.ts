@@ -134,7 +134,7 @@ export interface SaveSlice {
   /** Debounced auto-save scheduler (no-op when autoSave is off). */
   scheduleAutoSave: (tabId: string) => void;
 
-  saveFile: (tabId?: string, automatic?: boolean) => Promise<boolean>;
+  saveFile: (tabId?: string, automatic?: boolean, expected?: string) => Promise<boolean>;
   saveAll: () => Promise<boolean>;
   canClose: (ids?: readonly string[]) => Promise<boolean>;
   cancelAutoSave: (id?: string) => void;

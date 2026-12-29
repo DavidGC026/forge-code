@@ -95,3 +95,15 @@ test('autosave never approves a conflict, manual overwrite rechecks that revisio
   assert.ok(await manual);
   assert.deepEqual(calls.at(-1),['a','a','different']);
 });
+
+test('extension saves skip stale buffers and never approve conflicts implicitly', async () => {
+  const { state, update, calls } = setup(async () => ({ saved: false, disk: 'external' }));
+  update('b','user changed it');
+  assert.equal(await state().saveFile('b',false,'b'),false);
+  assert.equal(calls.length,0);
+  assert.equal(await state().saveFile('b',false,'user changed it'),false);
+  assert.equal(calls.length,1);
+  assert.equal(state().savePrompt,null);
+  assert.equal(state().openTabs[1].content,'user changed it');
+  assert.equal(state().openTabs[1].isUnsaved,true);
+});

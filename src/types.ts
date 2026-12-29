@@ -512,6 +512,7 @@ export interface EditorSyncPayload {
 
 /** A request from an extension to edit an open buffer. */
 export interface EditorApplyEditsRequest {
+  expected: string;
   id: number;
   uri: string;
   edits: {
@@ -1013,6 +1014,8 @@ export interface ElectronAPI {
     ) => { dispose: () => void };
     /** Answers one, with whether the edits were applied. */
     respondApplyEdits: (id: number, applied: boolean) => void;
+    onSaveDocument: (fn: (request: { id: number; uri: string; expected: string }) => void) => { dispose: () => void };
+    respondSaveDocument: (id: number, saved: boolean) => void;
     /** Messages extensions ask Forge to show (`window.show*Message`). */
     onHostMessage: (
       callback: (message: ExtensionHostMessage) => void,

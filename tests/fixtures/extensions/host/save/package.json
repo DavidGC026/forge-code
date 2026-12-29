@@ -1,0 +1,13 @@
+{
+  "name": "save",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "fixture.editFile", "title": "Editar y guardar archivo de prueba" },
+      { "command": "fixture.saveDirty", "title": "Guardar cambios pendientes" }
+    ]
+  }
+}

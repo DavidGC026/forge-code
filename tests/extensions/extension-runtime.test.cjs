@@ -734,3 +734,52 @@ test('context.secrets uses the owner recorded by the runtime and never logs a su
   assert.deepEqual(await run('delete'), { matches: false, missing: true, changes: 1 });
   assert.doesNotMatch(JSON.stringify(logs), /test-name|sample-only/);
 });
+
+test('a background edit and immediate save keep the command owner and synchronized version', async t => {
+  const owner = 'forge-tests.save';
+  const uri = '/work/background.txt';
+  const requests = [];
+  const { runtime } = createRuntime({
+    request: async (method, params, extensionId) => {
+      assert.equal(extensionId, owner);
+      requests.push(method);
+      await new Promise(resolve => setImmediate(resolve));
+      if (method === 'editors.show') {
+        runtime.documents.open({ uri, languageId: 'plaintext', content: 'original', version: 1, isDirty: false });
+        runtime.editors.sync([{ uri, viewColumn: 1, selections: [] }], null);
+        return { shown: true };
+      }
+      if (method === 'workspace.applyEdit') {
+        assert.equal(params.files[0].version, 1);
+        runtime.documents.change(uri, { content: 'edited original', version: 2, isDirty: true });
+        return { applied: true };
+      }
+      assert.equal(method, 'documents.save');
+      assert.deepEqual(params, { uri, version: 2 });
+      runtime.documents.save(uri);
+      return { saved: true };
+    },
+  });
+  runtime.setExtensions([descriptorFor('save')]);
+  t.after(() => runtime.deactivateAll());
+  await runtime.activate(owner);
+  assert.deepEqual(await runtime.executeCommand('fixture.editFile', [uri, true]), {
+    edited: true, saved: true, dirty: false, version: 2, active: false,
+  });
+  assert.deepEqual(requests, ['editors.show', 'workspace.applyEdit', 'documents.save']);
+});
+
+test('events restore the subscribing extension across await even if fired by a different extension', async () => {
+  const { asExtension, currentExtension } = require('../../dist-electron/extension-host/owner.js');
+  const { EventEmitter } = require('../../dist-electron/extension-host/vscode-api/primitives.js');
+  const event = new EventEmitter();
+  const subjects = [];
+  for (const owner of ['a', 'b']) asExtension(owner, () => event.event(async () => {
+    await Promise.resolve();
+    subjects.push(currentExtension());
+  }));
+  asExtension('c', () => event.fire(true));
+  await Promise.resolve();
+  assert.deepEqual(subjects, ['a', 'b']);
+  assert.equal(currentExtension(), undefined);
+});

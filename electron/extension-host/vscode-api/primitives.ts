@@ -1,3 +1,4 @@
+import { bindExtension } from '../owner';
 /**
  * Value types of the `vscode` API that carry no workbench behaviour:
  * `Disposable`, `EventEmitter`, `Uri` and cancellation. They are pure data
@@ -71,7 +72,7 @@ export class EventEmitter<T> {
   get event(): Event<T> {
     return (listener, thisArgs, disposables) => {
       if (this.disposed) return Disposable.None;
-      const entry = { callback: listener, thisArgs };
+      const entry = { callback: bindExtension(listener), thisArgs };
       this.listeners.push(entry);
       const subscription = new Disposable(() => {
         const index = this.listeners.indexOf(entry);

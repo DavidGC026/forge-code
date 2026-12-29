@@ -10,6 +10,7 @@
  * The line index is computed once per content change and cached. That is
  * the whole reason this class exists instead of a plain object.
  */
+import { resourceUri } from './resource-uri';
 import { Position, Range, Uri } from './primitives';
 
 export interface TextLine {
@@ -58,7 +59,7 @@ export class TextDocument {
   }
 
   get uri(): Uri {
-    return Uri.file(this.state.uri);
+    return resourceUri(this.state.uri);
   }
 
   get fileName(): string {
@@ -121,7 +122,8 @@ export class TextDocument {
       lineNumber: clamped,
       text,
       range: new Range(clamped, 0, clamped, text.length),
-      rangeIncludingLineBreak: new Range(clamped, 0, clamped, raw.length),
+      rangeIncludingLineBreak: clamped + 1 < this.lineCount
+        ? new Range(clamped, 0, clamped + 1, 0) : new Range(clamped, 0, clamped, text.length),
       firstNonWhitespaceCharacterIndex: firstNonWhitespace === -1 ? text.length : firstNonWhitespace,
       isEmptyOrWhitespace: firstNonWhitespace === -1,
     };
@@ -179,6 +181,8 @@ export class TextDocument {
   }
 
   save(): Promise<boolean> {
+    if (this.isClosed || this.isUntitled) return Promise.resolve(false);
+    if (!this.isDirty) return Promise.resolve(true);
     return this.onSave ? this.onSave(this) : Promise.resolve(false);
   }
 }

@@ -40,15 +40,16 @@ export interface WorkspaceEditResult {
 
 export interface WorkspaceEditServiceOptions {
   mirror: DocumentMirror;
+  generation?: () => number | null;
   /** Authorises a path under the `workspace.fs` policy. Throws when refused. */
   authorise: (uri: string, extensionId: string) => Promise<void>;
   /** Reads a closed file, under the calling extension's own policy. */
   readFile: (uri: string, extensionId: string) => Promise<string>;
   /** Writes a closed file, likewise. */
-  writeFile: (uri: string, content: string, extensionId: string) => Promise<void>;
+  writeFile: (uri: string, content: string, extensionId: string, expected: string) => Promise<void>;
   /** Applies edits to an open buffer, in one undo step. Resolves false when
    *  the renderer could not do it. */
-  applyInRenderer: (uri: string, edits: TextEditPayload[]) => Promise<boolean>;
+  applyInRenderer: (uri: string, edits: TextEditPayload[], expected: string) => Promise<boolean>;
   log?: (message: string) => void;
 }
 
@@ -56,6 +57,8 @@ export class WorkspaceEditService {
   constructor(private readonly options: WorkspaceEditServiceOptions) {}
 
   async apply(payload: unknown, extensionId: string): Promise<WorkspaceEditResult> {
+    const generation = this.options.generation?.();
+    const valid = () => generation !== null && generation === this.options.generation?.();
     const files = parseWorkspaceEdit(payload);
     if (files === null) {
       throw new RpcError('INVALID_PAYLOAD', 'La edición no tiene una forma válida.');
@@ -63,10 +66,13 @@ export class WorkspaceEditService {
     if (files.length === 0) return { applied: true, files: [] };
 
     // ── Phase 1: check everything ────────────────────────────────────────
-    const plans: { uri: string; content: string; isOpen: boolean; edits: TextEditPayload[] }[] = [];
+    const plans: {
+      uri: string; content: string; version?: number; expected: string; edits: TextEditPayload[];
+    }[] = [];
 
     for (const file of files) {
       await this.options.authorise(file.uri, extensionId);
+      if (!valid()) return { applied: false, files: [], reason: 'La generación finalizó.' };
 
       const mirrored = this.options.mirror.get(file.uri);
       if (mirrored && file.version !== null && file.version !== mirrored.version) {
@@ -93,9 +99,17 @@ export class WorkspaceEditService {
       plans.push({
         uri: file.uri,
         content: result.content,
-        isOpen: mirrored !== null,
+        version: mirrored?.version,
+        expected: content,
         edits: file.edits,
       });
+    }
+
+    for (const plan of plans) {
+      const latest = this.options.mirror.get(plan.uri);
+      if (latest?.version !== plan.version || (latest && latest.content !== plan.expected)) {
+        return { applied: false, files: [], reason: 'El documento cambió durante la validación.' };
+      }
     }
 
     // ── Phase 2: apply ───────────────────────────────────────────────────
@@ -105,9 +119,10 @@ export class WorkspaceEditService {
     // one would be the actual lie.
     const applied: string[] = [];
     for (const plan of plans) {
+      if (!valid()) return { applied: false, files: applied, reason: 'La generación finalizó.' };
       try {
-        if (plan.isOpen) {
-          const ok = await this.options.applyInRenderer(plan.uri, plan.edits);
+        if (plan.version !== undefined) {
+          const ok = await this.options.applyInRenderer(plan.uri, plan.edits, plan.expected);
           if (!ok) {
             return {
               applied: false,
@@ -116,7 +131,7 @@ export class WorkspaceEditService {
             };
           }
         } else {
-          await this.options.writeFile(plan.uri, plan.content, extensionId);
+          await this.options.writeFile(plan.uri, plan.content, extensionId, plan.expected);
         }
         applied.push(plan.uri);
       } catch (err) {

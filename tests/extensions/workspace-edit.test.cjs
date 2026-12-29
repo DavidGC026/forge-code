@@ -359,3 +359,21 @@ test('the builder accepts a position where a range is expected, as VS Code does'
   assert.equal(collected.range.isEmpty, true);
   assert.equal(collected.range.start.line, 3);
 });
+
+test('a change while validating a second file cancels the whole plan before any writes', async () => {
+  const { mirror } = createService({ open: { '/w/open.txt': { content: 'before', version: 1 } } });
+  const service = new WorkspaceEditService({
+    mirror, authorise: async () => {},
+    readFile: async () => {
+      mirror.apply({ kind: 'change', uri: '/w/open.txt', version: 2, content: 'during validation' });
+      return 'closed';
+    },
+    writeFile: assert.fail, applyInRenderer: assert.fail,
+  });
+  const result = await service.apply({ files: [
+    { uri: '/w/open.txt', version: 1, edits: [edit(0, 0, 0, 1, 'x')] },
+    { uri: '/w/closed.txt', version: null, edits: [edit(0, 0, 0, 1, 'x')] },
+  ] }, 'acme.demo');
+  assert.equal(result.applied, false);
+  assert.deepEqual(result.files, []);
+});

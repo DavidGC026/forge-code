@@ -1,6 +1,7 @@
 // Composition root for installation, contributions and isolated extension hosts.
 import { HostSession } from './extensions/application/host-session';
 import { effectiveActivationEvents } from './extensions/domain/activation-events';
+import type { EditorRequests } from './extensions/ipc/editor-requests';
 import { WorkbenchUiBridge } from './extensions/ipc/workbench-ui';
 import { UI_TIMEOUT } from './extensions/domain/workbench-ui';
 import { app, dialog, net, BrowserWindow, safeStorage } from 'electron';
@@ -742,13 +743,13 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
       if (!uri) {
         throw new RpcError('INVALID_PAYLOAD', '"editors.show" requiere una uri.');
       }
-      if (!showDocumentInRenderer) {
+      if (!editorRequests) {
         throw new RpcError('HOST_UNAVAILABLE', 'No hay ventana donde mostrar el documento.');
       }
       // The path policy applies here too: revealing a file must not become
       // the way around what `workspace.fs` refuses.
       await extensionFileSystem.handle(envelope.extensionId ?? '', 'stat', { uri });
-      const shown = await showDocumentInRenderer(uri, {
+      const shown = await editorRequests.show(uri, {
         preserveFocus: body?.preserveFocus === true,
       });
       return { shown };
@@ -757,12 +758,18 @@ const extensionHost: UtilityProcessExtensionHost = new UtilityProcessExtensionHo
       return openDocumentForExtension(envelope.payload, envelope.extensionId ?? '');
     }
     if (envelope.method === 'documents.save') {
-      // Saving belongs to the renderer, which owns the buffer. Until the
-      // editor exposes it (4.2), saying no is better than pretending.
-      throw new RpcError(
-        'UNSUPPORTED_API',
-        'Guardar un documento desde una extensión todavía no está soportado.',
-      );
+      const owner = envelope.extensionId;
+      const body = envelope.payload as { uri?: string; version?: number };
+      if (!owner || typeof body?.uri !== 'string' || !Number.isSafeInteger(body.version)) {
+        throw new RpcError('INVALID_PAYLOAD', 'Guardado sin documento, versión o extensión.');
+      }
+      if (getWorkspaceTrustStatus().state !== 'trusted') return { saved: false };
+      const generation = extensionHost.state.generation;
+      await extensionFileSystem.authorise(owner, body.uri, 'write');
+      const document = documentMirror.get(body.uri);
+      if (!hostSession.current || generation !== extensionHost.state.generation ||
+        !document || document.version !== body.version || !editorRequests) return { saved: false };
+      return { saved: await editorRequests.save(body.uri, document.content) };
     }
     if (ExtensionFileSystem.owns(envelope.method)) {
       if (!envelope.extensionId) {
@@ -851,26 +858,13 @@ export function syncExtensionEditors(raw: unknown): void {
   });
 }
 
-/** Wires how main asks the renderer to apply edits to an open buffer. */
-let applyEditsInRenderer:
-  | ((uri: string, edits: unknown[]) => Promise<boolean>)
-  | null = null;
+let editorRequests: Pick<EditorRequests, 'show' | 'save' | 'apply' | 'cancel'> | undefined;
+type SaveWorkspaceFile = (file: string, text: string, expected: string) => Promise<{ saved: boolean }>;
+let saveWorkspaceFile: SaveWorkspaceFile | undefined;
 
-export function configureExtensionEditApplier(
-  applier: ((uri: string, edits: unknown[]) => Promise<boolean>) | null,
-): void {
-  applyEditsInRenderer = applier;
-}
-
-/** Wires how main asks the renderer to reveal a document. */
-let showDocumentInRenderer:
-  | ((uri: string, options: { preserveFocus: boolean }) => Promise<boolean>)
-  | null = null;
-
-export function configureExtensionDocumentReveal(
-  reveal: ((uri: string, options: { preserveFocus: boolean }) => Promise<boolean>) | null,
-): void {
-  showDocumentInRenderer = reveal;
+export function configureExtensionEditors(requests: typeof editorRequests, saveFile: SaveWorkspaceFile) {
+  editorRequests = requests;
+  saveWorkspaceFile = saveFile;
 }
 
 /** Applies one document event from the renderer. Invalid payloads are
@@ -982,20 +976,24 @@ async function readFileForExtension(uri: string, extensionId: string): Promise<s
 // versions, overlaps— before a single character is written.
 const workspaceEditService = new WorkspaceEditService({
   mirror: documentMirror,
+  generation: () => hostSession.current ? extensionHost.state.generation : null,
   authorise: async (uri, extensionId) => {
     // The same policy as `workspace.fs`, and for the same reason: editing
     // must not be the way around what the filesystem refuses.
-    await extensionFileSystem.handle(extensionId, 'stat', { uri });
+    if (!extensionId || !hostSession.current) throw new RpcError('CANCELLED', 'Generación inactiva.');
+    await extensionFileSystem.authorise(extensionId, uri, 'write');
   },
   readFile: (uri, extensionId) => readFileForExtension(uri, extensionId),
-  writeFile: async (uri, content, extensionId) => {
-    await extensionFileSystem.handle(extensionId, 'writeFile', {
-      uri,
-      content: Buffer.from(content, 'utf8').toString('base64'),
-    });
+  writeFile: async (uri, content, extensionId, expected) => {
+    const generation = extensionHost.state.generation;
+    const real = await extensionFileSystem.authorise(extensionId, uri, 'write');
+    if (!hostSession.current || generation !== extensionHost.state.generation || !saveWorkspaceFile || documentMirror.get(uri) ||
+        !(await saveWorkspaceFile(real, content, expected)).saved) {
+      throw new Error('El archivo cambió antes de guardar.');
+    }
   },
-  applyInRenderer: async (uri, edits) => (
-    applyEditsInRenderer ? applyEditsInRenderer(uri, edits) : false
+  applyInRenderer: async (uri, edits, expected) => (
+    hostSession.current && editorRequests ? editorRequests.apply(uri, edits, expected) : false
   ),
   log: (message) => console.warn('[forge:ext-host]', message),
 });
@@ -1105,6 +1103,7 @@ function reconcileStartupBuffers() {
 }
 
 function releaseHostResources() {
+  editorRequests?.cancel();
   changedDuringStartup.clear();
   workspaceFilesService.dispose();
   extensionUiBridge.service.reset();

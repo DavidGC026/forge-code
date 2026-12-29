@@ -1260,6 +1260,13 @@ test('showTextDocument reaches main with preserveFocus, without opening a tab it
   assert.equal(outbound.method, 'editors.show');
   assert.deepEqual(outbound.payload, { uri: '/w/b.txt', preserveFocus: true });
 
+  // The renderer synchronizes the requested tab before acknowledging it.
+  await host.request('documents.sync', { kind: 'open', document: {
+    uri: '/w/b.txt', version: 1, content: 'background', languageId: 'plaintext', isDirty: false,
+  } });
+  await host.request('editors.sync', {
+    editors: [{ uri: '/w/b.txt', selections: [], viewColumn: 1 }], activeUri: null,
+  });
   host.send({
     v: 1,
     gen: 7,
@@ -1268,7 +1275,9 @@ test('showTextDocument reaches main with preserveFocus, without opening a tab it
     method: 'editors.show',
     payload: { shown: true },
   });
-  await shown;
+  const editor = await shown;
+  assert.equal(editor.document.fileName, '/w/b.txt');
+  assert.equal(api.window.activeTextEditor, undefined);
 });
 
 // ── Edición multiarchivo de punta a punta (incremento 4.3) ──────────────

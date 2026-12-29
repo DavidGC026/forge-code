@@ -106,9 +106,18 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
       try {
         const editorInstance = editorRef.current;
         const model = editorInstance?.getModel();
-        const tab = openTabsRef.current.find((entry) => entry.path === request.uri);
+        const state = useStore.getState();
+        const tab = state.openTabs.find((entry) => entry.path === request.uri);
+        if (!tab || tab.content !== request.expected || state.agentStreamingPaths.has(tab.path)) {
+          api.respondApplyEdits(request.id, false);
+          return;
+        }
 
-        if (model && tab && tab.id === activeTabIdRef.current) {
+        if (model && tab.id === state.activeTabId) {
+          if (activeTabIdRef.current !== tab.id || model.getValue() !== request.expected) {
+            api.respondApplyEdits(request.id, false);
+            return;
+          }
           // The visible buffer: edit through Monaco so undo, decorations and
           // the caret all behave as if the user had typed it.
           model.pushStackElement();
@@ -138,6 +147,15 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
             applied = true;
           }
         }
+        if (applied) {
+          // A command can call document.save() immediately after awaiting
+          // editor.edit(). Publish this revision before acknowledging it.
+          const next = useStore.getState().openTabs.find(item => item.id === tab.id);
+          if (next) {
+            documentSyncService.change(next.path, next.content, next.isUnsaved);
+            documentSyncService.flush(next.path);
+          }
+        }
       } catch (err) {
         console.error('[forge:ext] no se pudieron aplicar las ediciones:', err);
         applied = false;
@@ -146,6 +164,24 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     });
     return () => subscription.dispose();
   }, [updateTabContent]);
+
+  useEffect(() => {
+    const api = window.electronAPI?.ext;
+    if (!api?.onSaveDocument) return;
+    const subscription = api.onSaveDocument(({ id, uri, expected }) => {
+      const state = useStore.getState();
+      const tab = state.openTabs.find(item => item.path === uri);
+      if (!tab || tab.content !== expected || state.agentStreamingPaths.has(uri)) {
+        api.respondSaveDocument(id, false);
+        return;
+      }
+      void state.saveFile(tab.id, false, expected).then(
+        saved => api.respondSaveDocument(id, saved),
+        () => api.respondSaveDocument(id, false),
+      );
+    });
+    return () => subscription.dispose();
+  }, []);
 
   // `window.showTextDocument`: main relays the request and waits for the
   // answer, so the extension's promise resolves when the tab really exists.
@@ -162,7 +198,15 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
           const result = await openFilePath(request.uri, {
             makeFrontmost: !request.preserveFocus,
           });
-          shown = result.success;
+          if (result.success) {
+            // React publishes the new document and layout after rendering
+            // the tab. The host must receive both before the response.
+            for (let frame = 0; frame < 30 && !documentSyncService.tracked.includes(request.uri); frame++) {
+              await new Promise(resolve => setTimeout(resolve, 16));
+            }
+            shown = documentSyncService.tracked.includes(request.uri);
+            if (shown) publishEditorLayout();
+          }
         } catch {
           shown = false;
         }
@@ -170,7 +214,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
       })();
     });
     return () => subscription.dispose();
-  }, [openFilePath]);
+  }, [openFilePath, publishEditorLayout]);
 
   return { selectionsRef, publishEditorLayout };
 }

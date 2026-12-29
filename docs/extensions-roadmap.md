@@ -214,7 +214,7 @@ Criterios de salida:
 
 Objetivo: soportar extensiones de productividad y edición.
 
-Estado: **en progreso**. Incremento 4.0 completó `Uri`, workspace folders y
+Los incrementos 4.0–4.6 se verificaron en Linux. El 4.0 completó `Uri`, workspace folders y
 `workspace.fs` con política de rutas propia (workspace, directorio de la
 extensión en sólo lectura y storage), autorizada sobre el realpath y con el
 filesystem como puerto: local por Node y remoto por un puente SSH. Incremento
