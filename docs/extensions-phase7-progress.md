@@ -46,3 +46,30 @@ texto enviado y la pseudoterminal recibió el tamaño y el teclado, cambió
 de nombre y terminó con código 4. Al revocar la confianza se retiraron las
 tres pestañas. El VSIX admite activarse en modo restringido y aun así se
 rechazaron sus dos comandos de creación al invocarlos por identificador.
+
+## 7.2 — Tareas de extensiones
+
+El panel **Ejecutar** activa los proveedores declarados en `taskDefinitions`
+o con `onTaskType`. Cada fila muestra la fuente y el grupo. Se puede
+actualizar la lista, iniciar o detener una tarea y consultar hasta 24
+resultados recientes y 24 ejecuciones en curso. Las claves de la lista
+caducan al actualizarla. Al reiniciar el host se descartan las ejecuciones
+y su historial.
+
+La extensión puede registrar un proveedor, consultar sus propias tareas
+con `fetchTasks`, resolver las que aún no tienen ejecución e iniciar tareas
+directamente. `taskExecutions` y los eventos de inicio y fin también se
+limitan a la extensión propietaria. El ejecutable, sus argumentos y el
+entorno permanecen en el host y en el proceso principal. En modo restringido
+se bloquea la ejecución por identificador y desde la interfaz.
+
+Se admiten `ProcessExecution`, `ShellExecution` y `CustomExecution` con
+pseudoterminal. Se sustituyen las variables de carpeta y nombre de carpeta.
+Cada ejecución dispone de su propia terminal. Quedan fuera la importación
+de `tasks.json`, las dependencias entre tareas, las reglas de comillas
+personalizadas y la reutilización de paneles.
+
+En Linux, el VSIX `tasks` verificó una lista cargada bajo demanda, argumentos
+literales y con espacios, un intérprete con entorno propio, código 4 en una
+tarea virtual, detención de un proceso largo y bloqueo tras revocar la
+confianza. Al concederla de nuevo la tarea volvió a ejecutarse.

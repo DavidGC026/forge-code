@@ -1,4 +1,5 @@
 import { CONTRIBUTION_SCHEMA, type InstalledContributions } from './installed-contributions';
+import { readTaskDefinitions } from '../domain/tasks';
 import { readAuthProviders } from '../domain/authentication';
 import { iconDefaults } from '../domain/product-icons';
 import { readViews, readContainers } from '../domain/view-manifest';
@@ -247,6 +248,7 @@ export function decodeInstalledExtensionRecord(
     commands: commands(raw.commands),
     keybindings: keybindings(raw.keybindings),
     grammars: grammars(raw.grammars),
+    ...(Array.isArray(raw.taskDefinitions) && { taskDefinitions: readTaskDefinitions(raw.taskDefinitions) }),
     ...(Array.isArray(raw.authentication) && { authentication: readAuthProviders(raw.authentication) }),
     ...(Array.isArray(raw.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(raw.semanticTokenScopes) }),
     menus: menus(raw.menus),

@@ -64,7 +64,7 @@ class WindowTerminals {
     };
   }
 
-  private create(options: TerminalOptions): Terminal {
+  create(options: TerminalOptions, taskRun?: number): Terminal {
     if (!this.trusted || this.closed) throw new Error('La terminal requiere una carpeta de confianza.');
     if (this.sessions.size >= terminalLimits.perOwner) throw new Error('Demasiadas terminales de esta extensión.');
     const launch = normalize(options);
@@ -103,7 +103,7 @@ class WindowTerminals {
     const ready = Promise.resolve().then(async () => {
       if (closing || this.closed) { finish(undefined, TerminalExitReason.Extension); return; }
       launching = true;
-      const result = await send({ action: 'create', options: { ...launch, initialShow: initialFocus } }) as TerminalStarted | null;
+      const result = await send({ action: 'create', ...(taskRun && { taskRun }), options: { ...launch, initialShow: initialFocus } }) as TerminalStarted | null;
       if (!result?.id) throw new Error('Terminal rechazada.');
       if (status || closing || this.closed) {
         await send({ action: 'dispose' });
@@ -199,13 +199,17 @@ export class HostTerminals {
   private next = 1;
   private groups = new Map<string, WindowTerminals>();
   constructor(private ports: FeaturePorts, private trusted: boolean) {}
-  api(owner: string) {
+  private group(owner: string) {
     let group = this.groups.get(owner);
     if (!group) {
       group = new WindowTerminals(owner, this.ports, () => this.next++, this.trusted);
       this.groups.set(owner, group);
     }
-    return group.api();
+    return group;
+  }
+  api(owner: string) { return this.group(owner).api(); }
+  createTaskTerminal(owner: string, options: TerminalOptions, run: number) {
+    return this.group(owner).create(options, run);
   }
   accept(owner: string, event: TerminalEvent) { return this.groups.get(owner)?.accept(event) ?? false; }
   release(owner?: string) {

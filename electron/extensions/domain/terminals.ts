@@ -6,7 +6,7 @@ export type TerminalLaunch = {
   env?: Record<string, string | null>; strictEnv?: boolean; message?: string;
 };
 export type TerminalAction = { handle: number } & (
-  | { action: 'create'; options: TerminalLaunch }
+  | { action: 'create'; options: TerminalLaunch; taskRun?: number }
   | { action: 'send' | 'write'; text: string }
   | { action: 'rename'; name: string }
   | { action: 'show'; preserveFocus: boolean }

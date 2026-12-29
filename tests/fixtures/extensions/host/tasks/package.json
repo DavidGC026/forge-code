@@ -1,0 +1,16 @@
+{
+  "name": "tasks",
+  "displayName": "Forge · Tareas de ensayo",
+  "publisher": "forge-tests",
+  "engines": { "vscode": "^1.85.0" },
+  "version": "1.0.0",
+  "main": "./extension.js",
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "contributes": {
+    "taskDefinitions": [{ "type": "ensayo", "required": ["id"], "properties": { "id": { "type": "string" } } }],
+    "commands": [
+      { "command": "fixture.tasks.stats", "title": "Estado de las tareas" },
+      { "command": "fixture.tasks.direct", "title": "Iniciar una tarea de ensayo" }
+    ]
+  }
+}

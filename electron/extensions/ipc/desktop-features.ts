@@ -1,6 +1,8 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
 import { AuthenticationService, type AuthOwner } from '../application/authentication-service';
 import type { AuthChoice, AuthRegistration, ManageAuth } from '../domain/authentication';
+import { TaskService, type TaskOwner } from '../application/task-service';
+import type { TaskRequest, TaskUpdate } from '../domain/tasks';
 import { ExtensionTerminals } from '../application/extension-terminals';
 import type { TerminalBridge } from '../../terminal/ipc';
 import { startProcess } from '../../terminal/process';
@@ -27,6 +29,8 @@ type Options = {
 export class DesktopFeatures {
   private readonly consent = new Consent();
   readonly links: UriService;
+  private tasks: TaskService;
+  private taskFeed = publishSnapshot('ext:tasks', () => this.tasks.snapshot(), 16);
   private auth: AuthenticationService;
   private authFeed = publishSnapshot('ext:auth', () => this.auth.snapshot(), 20);
   private scm: ScmService;
@@ -34,6 +38,12 @@ export class DesktopFeatures {
 
   private terminals?: ExtensionTerminals;
   constructor(private options: Options) {
+    this.tasks = new TaskService({
+      trusted: options.trusted, workspace: options.workspace, activate: options.activate,
+      changed: () => this.taskFeed.changed(),
+      send: (owner, payload) => options.host.request('features.event', { name: 'tasks', payload },
+        { extensionId: owner, timeoutMs: 25_000 }),
+    });
     this.auth = new AuthenticationService({
       trusted: options.trusted, activate: options.activate, changed: () => this.authFeed.changed(),
       choose: (message, detail, choices) => this.consent.choose(message, detail, choices),
@@ -69,14 +79,16 @@ export class DesktopFeatures {
     });
   }
 
-  begin(records: (ScmContribution & UriOwner & AuthOwner)[]) {
+  begin(records: (ScmContribution & UriOwner & AuthOwner & TaskOwner)[]) {
     this.consent.reset();
     this.terminals?.begin(records.map(record => record.id));
+    this.tasks.begin(records);
     this.auth.begin(records);
     this.links.begin(records);
     this.scm.begin(records);
   }
   handle(owner: string, method: string, data: unknown) {
+    if (method === 'features.tasks') return this.tasks.update(owner, data as TaskUpdate);
     if (method === 'features.terminal') return this.terminals?.handle(owner, data as TerminalAction) ?? false;
     if (method === 'features.auth.register') return this.auth.register(owner, data as AuthRegistration);
     if (method === 'features.auth.resolve') return this.auth.resolve(owner, (data as { id: string })?.id);
@@ -88,6 +100,11 @@ export class DesktopFeatures {
   }
 
   register() {
+    this.taskFeed.register();
+    ipcMain.handle('ext:tasks:request', ({ sender, senderFrame }, query: TaskRequest) => {
+      if (!BrowserWindow.fromWebContents(sender) || sender.mainFrame !== senderFrame) return false;
+      return this.tasks.request(query);
+    });
     this.authFeed.register();
     ipcMain.handle('ext:auth:request', ({ sender, senderFrame }, query: ManageAuth) => {
       if (!BrowserWindow.fromWebContents(sender) || sender.mainFrame !== senderFrame) return false;

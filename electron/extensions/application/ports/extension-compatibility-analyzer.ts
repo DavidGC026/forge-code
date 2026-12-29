@@ -21,6 +21,7 @@ export interface LoadedContributionCounts {
   semanticTokenScopes: number;
   /** Menu items surfaced in workbench context menus (declared inline). */
   menus: number;
+  taskDefinitions: number;
   authentication: number;
   views: number;
   viewsContainers: number;

@@ -1,0 +1,166 @@
+import {
+  taskLabel, taskLimit, taskType, type TaskCard, type TaskDeclaration, type TaskRequest, type TaskRun,
+  type TaskOffer, type TaskSnapshot, type TaskUpdate, type HostTaskRequest,
+} from '../domain/tasks';
+
+export type TaskOwner = { id: string; taskDefinitions?: readonly TaskDeclaration[]; activationEvents?: readonly string[] };
+type Options = {
+  trusted(): boolean;
+  workspace(): string | null;
+  changed(): void;
+  activate(owner: string, reason: string): Promise<void>;
+  send(owner: string, request: HostTaskRequest): Promise<unknown>;
+};
+type Registration = { owner: string; type: string; registration: number };
+type Entry = { card: TaskCard; source: Registration; ticket: number };
+type Run = { card: TaskRun; id: number };
+const positive = (id: number) => Number.isSafeInteger(id) && id > 0;
+
+/** Only labels and monotonically increasing keys cross into the workbench.
+ * Providers keep execution data, substitutions and environment in the host. */
+export class TaskService {
+  private revision = 0;
+  private next = 1;
+  private owners = new Set<string>();
+  private declarations: { owner: string; type: string }[] = [];
+  private providers = new Set<Registration>();
+  private catalog = new Map<number, Entry>();
+  private runs = new Map<number, Run>();
+  private loading = false;
+  private error?: string;
+  constructor(private options: Options) {}
+
+  begin(records: TaskOwner[]) {
+    this.owners = new Set(records.map(record => record.id));
+    this.declarations = [];
+    for (const record of records) {
+      const types = new Set(record.taskDefinitions?.map(def => def.type));
+      for (const event of record.activationEvents ?? []) {
+        if (event.startsWith('onTaskType:')) types.add(event.slice('onTaskType:'.length));
+      }
+      for (const type of types) if (taskType(type) && this.declarations.length < taskLimit.providers)
+        this.declarations.push({ owner: record.id, type });
+    }
+    this.providers.clear();
+    this.catalog.clear();
+    this.runs.clear();
+    this.error = undefined;
+    this.loading = false;
+    this.changed();
+  }
+  private changed() { this.revision++; this.options.changed(); }
+  private allowed() { return this.options.trusted() && !!this.options.workspace(); }
+
+  snapshot(): TaskSnapshot {
+    const allowed = this.allowed();
+    const available = allowed && !!(this.declarations.length || this.providers.size);
+    return {
+      revision: this.revision, available, loading: this.loading, error: allowed ? this.error : undefined,
+      tasks: allowed ? Array.from(this.catalog.values(), entry => entry.card) : [],
+      runs: allowed ? Array.from(this.runs.values(), entry => ({ ...entry.card })).reverse() : [],
+    };
+  }
+
+  update(owner: string, data: TaskUpdate) {
+    if (!this.owners.has(owner) || !data || !this.allowed()) return false;
+    if (data.kind === 'register' || data.kind === 'remove') {
+      const { type, registration } = data;
+      if (!taskType(type) || !positive(registration)) return false;
+      const current = [...this.providers].find(p => p.owner === owner && p.type === type);
+      if (data.kind === 'remove') {
+        if (current?.registration !== registration) return false;
+        this.providers.delete(current);
+        for (const [key, entry] of this.catalog) if (entry.source === current) this.catalog.delete(key);
+      } else {
+        if (current || this.providers.size >= taskLimit.providers) return false;
+        this.providers.add({ owner, type, registration });
+      }
+    } else {
+      if (!('run' in data) || !positive(data.run)) return false;
+      const active = [...this.runs.values()].filter(run => run.card.ended === undefined);
+      const current = active.find(run => run.card.owner === owner && run.id === data.run);
+      if (data.kind === 'start') {
+        const label = taskLabel(data.label);
+        if (current || !label || active.length >= taskLimit.running) return false;
+        const key = this.next++;
+        this.runs.set(key, { id: data.run, card: { ...label, key, owner, status: 'starting', started: Date.now() } });
+        this.error = undefined;
+      } else if (!current) return false;
+      else if (data.kind === 'running') current.card.status = 'running';
+      else if (data.kind === 'end') {
+        const code = Number.isInteger(data.code) ? data.code : undefined;
+        const status = data.cancelled ? 'cancelled' : data.failed || code !== 0 ? 'failed' : 'success';
+        Object.assign(current.card, { code, ended: Date.now(), status });
+        const past = [...this.runs.values()].filter(run => run.card.ended !== undefined);
+        while (past.length > taskLimit.history) this.runs.delete(past.shift()!.card.key);
+      } else return false;
+    }
+    this.changed();
+    return true;
+  }
+
+  private async refresh() {
+    if (this.loading) return false;
+    this.loading = true;
+    this.error = undefined;
+    this.changed();
+    const generation = this.owners;
+    const valid = () => this.owners === generation && this.allowed();
+    try {
+      const pending = new Map(this.declarations.map(item => [item.owner, item.type]));
+      const loaded = await Promise.allSettled([...pending].map(([owner, type]) =>
+        this.options.activate(owner, 'onTaskType:' + type)));
+      if (!valid()) return false;
+      const lists = await Promise.allSettled([...this.providers].map(async source => {
+        const { owner, type, registration } = source;
+        const result = await this.options.send(owner, { action: 'list', registration, type });
+        if (!Array.isArray(result)) throw new Error('Proveedor sin respuesta.');
+        return { source, offers: result.slice(0, taskLimit.items) as TaskOffer[] };
+      }));
+      if (!valid()) return false;
+      this.catalog.clear();
+      for (const list of lists) {
+        if (list.status === 'rejected' || !this.providers.has(list.value.source)) continue;
+        const { source, offers } = list.value;
+        for (const offer of offers) {
+          if (this.catalog.size >= taskLimit.items) break;
+          const label = taskLabel(offer);
+          if (!label || label.type !== source.type || !positive(offer.ticket)) continue;
+          const key = this.next++;
+          this.catalog.set(key, { source, ticket: offer.ticket, card: { ...label, key, owner: source.owner } });
+        }
+      }
+      if ([...loaded, ...lists].some(result => result.status === 'rejected'))
+        this.error = 'Algún proveedor no pudo cargar sus tareas.';
+      return true;
+    } finally {
+      if (generation === this.owners) { this.loading = false; this.changed(); }
+    }
+  }
+
+  async request(query: TaskRequest) {
+    if (!this.allowed() || !query) return false;
+    if (query.action === 'refresh') return this.refresh();
+    if (!positive(query.key)) return false;
+    const generation = this.owners;
+    let sent = false;
+    try {
+      if (query.action === 'stop') {
+        const entry = this.runs.get(query.key);
+        if (!entry || entry.card.ended !== undefined) return false;
+        sent = await this.options.send(entry.card.owner, { action: 'stop', run: entry.id }) === true;
+      } else if (query.action === 'run') {
+        const entry = this.catalog.get(query.key);
+        if (this.loading || !entry || !this.providers.has(entry.source)) return false;
+        sent = await this.options.send(entry.source.owner,
+          { action: 'run', registration: entry.source.registration, ticket: entry.ticket }) === true;
+      } else return false;
+    } catch { sent = false; }
+    if (generation !== this.owners || !this.allowed()) return false;
+    if (!sent) {
+      this.error = 'La tarea no respondió. Actualiza la lista y vuelve a intentarlo.';
+      this.changed();
+    }
+    return sent;
+  }
+}

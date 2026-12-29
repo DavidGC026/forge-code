@@ -936,6 +936,7 @@ export interface ElectronAPI {
   };
   // ── Extensions (VSIX / Open VSX) ────────────────────────────────────
   ext: {
+    tasks: import('../electron/extensions/domain/tasks').TaskApi;
     auth: import('../electron/extensions/domain/authentication').AuthApi;
     scm: import('../electron/extensions/domain/scm').ScmApi;
     trees: import('../electron/extensions/domain/trees').TreesApi;

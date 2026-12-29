@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import ExtensionTasks from '../Extensions/ExtensionTasks';
+import WorkspaceTrustBanner from '../WorkspaceTrustBanner';
 import { useStore } from '../../store';
 import { Bug, Plus, RotateCcw, Play, Pencil, Trash2, Save, XCircle, Package, Terminal as TerminalIcon } from 'lucide-react';
 
@@ -85,6 +87,7 @@ function saveRunCommands(commands: RunCommand[]): void {
 
 export default function RunDebugPanel() {
   const workspacePath = useStore((s) => s.workspacePath);
+  const trusted = useStore(s => s.workspaceTrust.state === 'trusted');
   const runCommandInTerminal = useStore((s) => s.runCommandInTerminal);
   const runAgentInTerminal = useStore((s) => s.runAgentInTerminal);
   const [commands, setCommands] = useState<RunCommand[]>(() => loadRunCommands());
@@ -120,7 +123,7 @@ export default function RunDebugPanel() {
         const scripts = parsed?.scripts && typeof parsed.scripts === 'object'
           ? Object.entries(parsed.scripts)
             .filter((entry): entry is [string, string] => (
-              typeof entry[0] === 'string' && typeof entry[1] === 'string'
+              /^[a-zA-Z0-9_@][a-zA-Z0-9_@.:/-]*$/.test(entry[0]) && typeof entry[1] === 'string'
             ))
             .map(([name]) => ({ name, command: scriptCommandFor(pm, name) }))
           : [];
@@ -156,8 +159,8 @@ export default function RunDebugPanel() {
   const addCommand = () => {
     const next: RunCommand = {
       id: `cmd-${Date.now()}`,
-      label: 'New command',
-      command: 'echo hello',
+      label: 'Nuevo comando',
+      command: 'echo hola',
     };
     setCommands((prev) => [...prev, next]);
     beginEdit(next);
@@ -176,18 +179,18 @@ export default function RunDebugPanel() {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="h-[35px] flex items-center justify-between px-4 text-[11px] uppercase tracking-wide text-forge-text/70 flex-shrink-0">
-        <span>Run and Debug</span>
+        <span>Ejecutar y depurar</span>
         <span className="flex items-center gap-1">
           <button
             onClick={addCommand}
-            title="Add command"
+            title="Añadir comando"
             className="text-forge-text hover:text-forge-accent"
           >
             <Plus size={13} />
           </button>
           <button
             onClick={resetCommands}
-            title="Restore defaults"
+            title="Restablecer comandos"
             className="text-forge-text hover:text-forge-accent"
           >
             <RotateCcw size={13} />
@@ -198,14 +201,15 @@ export default function RunDebugPanel() {
       {!workspacePath ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 px-4 text-center text-forge-text">
           <Bug size={36} className="text-forge-text/50" />
-          <p className="text-sm">Open a folder to run commands</p>
+          <p className="text-sm">Abre una carpeta para ejecutar comandos</p>
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto sidebar-scroll px-3 pb-4">
-          {packageScripts.length > 0 && (
+          {trusted ? <ExtensionTasks key={workspacePath} /> : <div className="mb-3"><WorkspaceTrustBanner /></div>}
+          {trusted && packageScripts.length > 0 && (
             <>
               <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
-                <span>Package Scripts</span>
+                <span>Scripts del proyecto</span>
                 <span className="text-forge-text/35 normal-case">{packageManager}</span>
                 <span>{packageScripts.length}</span>
               </div>
@@ -237,7 +241,7 @@ export default function RunDebugPanel() {
           )}
 
           <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
-            <span>Commands</span>
+            <span>Comandos personales</span>
             <span>{commands.length}</span>
           </div>
           <div className="space-y-1">
@@ -252,13 +256,13 @@ export default function RunDebugPanel() {
                     <input
                       value={draftLabel}
                       onChange={(e) => setDraftLabel(e.target.value)}
-                      placeholder="Label"
+                      placeholder="Nombre"
                       className="w-full bg-forge-input text-forge-text text-[12px] px-2 py-1 rounded outline-none border border-transparent focus:border-forge-accent/60"
                     />
                     <input
                       value={draftCommand}
                       onChange={(e) => setDraftCommand(e.target.value)}
-                      placeholder="Command"
+                      placeholder="Comando"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') saveEdit();
                         if (e.key === 'Escape') setEditingId(null);
@@ -269,7 +273,7 @@ export default function RunDebugPanel() {
                       <button
                         onClick={() => setEditingId(null)}
                         className="w-7 h-6 flex items-center justify-center rounded text-forge-text hover:bg-white/5"
-                        title="Cancel"
+                        title="Cancelar"
                       >
                         <XCircle size={13} />
                       </button>
@@ -277,7 +281,7 @@ export default function RunDebugPanel() {
                         onClick={saveEdit}
                         disabled={!draftLabel.trim() || !draftCommand.trim()}
                         className="w-7 h-6 flex items-center justify-center rounded text-forge-accent hover:bg-forge-accent/10 disabled:opacity-40"
-                        title="Save"
+                        title="Guardar"
                       >
                         <Save size={13} />
                       </button>
@@ -302,22 +306,22 @@ export default function RunDebugPanel() {
                       <span className="block text-[12px] text-forge-text-strong truncate">
                         {cmd.label}
                       </span>
-                      <span className="block text-[10px] text-forge-text/45 truncate">
+                      {cmd.command !== cmd.label && <span className="block text-[11px] text-forge-text/70 truncate">
                         {cmd.command}
-                      </span>
+                      </span>}
                     </span>
                   </button>
                   <button
                     onClick={() => beginEdit(cmd)}
                     className="opacity-0 group-hover:opacity-100 text-forge-text hover:text-forge-accent"
-                    title="Edit command"
+                    title="Editar comando"
                   >
                     <Pencil size={13} />
                   </button>
                   <button
                     onClick={() => deleteCommand(cmd.id)}
                     className="opacity-0 group-hover:opacity-100 text-forge-text hover:text-red-400"
-                    title="Delete command"
+                    title="Eliminar comando"
                   >
                     <Trash2 size={13} />
                   </button>
@@ -327,7 +331,7 @@ export default function RunDebugPanel() {
           </div>
 
           <div className="mt-4 text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
-            Agents
+            Agentes
           </div>
           <div className="space-y-1">
             {[

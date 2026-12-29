@@ -34,6 +34,7 @@ import * as LanguageTypes from './language-types';
 import * as NotebookTypes from './notebook-types';
 import * as SemanticTypes from './semantic-types';
 import * as Symbols from './symbol-types';
+import * as Tasks from './task-types';
 import * as Actions from './action-types';
 import { Diagnostic, DiagnosticRelatedInformation, Location } from './diagnostics';
 import { VSCODE_ENUMS } from './enums';
@@ -106,6 +107,7 @@ export function createVscodeApi(options: VscodeFacadeOptions): Record<string, un
     ...SemanticTypes,
     ...NotebookTypes,
     ...Actions,
+    ...Tasks,
   };
 
   for (const namespace of VSCODE_NAMESPACES) {

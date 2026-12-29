@@ -192,6 +192,7 @@ function entryToPayload(
     grammars: grammars.length,
     semanticTokenScopes: entry.semanticTokenScopes?.length ?? 0,
     menus: entry.menus.length,
+    taskDefinitions: entry.taskDefinitions?.length ?? 0,
     authentication: entry.authentication?.length ?? 0,
     views: entry.views?.filter(view => view.type === 'tree').length ?? 0,
     viewsContainers: entry.viewsContainers?.length ?? 0,

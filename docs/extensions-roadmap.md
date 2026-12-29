@@ -310,13 +310,13 @@ Criterios de salida:
 
 ## Milestone 7 — Tasks, terminales, testing y debug
 
-Las [terminales de extensiones](./extensions-phase7-progress.md) comparten
+Las [tareas y terminales de extensiones](./extensions-phase7-progress.md) comparten
 el gestor de sesiones con Forge. La creación y el envío de texto exigen
 confianza. Se probaron una consola, un proceso breve y una pseudoterminal.
 
 Trabajo:
 
-- Task providers, executions y problem matchers.
+- Proveedores y ejecuciones disponibles. Integrar los patrones de problemas.
 - Terminal API sobre el servicio PTY persistente.
 - Testing API y panel de resultados.
 - Debug configuration providers y tracker factories.

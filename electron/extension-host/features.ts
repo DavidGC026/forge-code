@@ -1,3 +1,5 @@
+import { HostTasks } from './tasks';
+import type { HostTaskRequest } from '../extensions/domain/tasks';
 import type { HostScmRequest } from '../extensions/domain/scm';
 import type { FeaturePorts } from './feature-ports';
 import { HostUriHandlers } from './uri-handlers';
@@ -13,18 +15,21 @@ export class HostFeatures {
   private scm: HostScm;
   readonly uris: HostUriHandlers;
   readonly terminals: HostTerminals;
-  constructor(ports: FeaturePorts, trusted: boolean) {
+  private tasks: HostTasks;
+  constructor(ports: FeaturePorts, trusted: boolean, workspace: string | null = null) {
     this.terminals = new HostTerminals(ports, trusted);
+    this.tasks = new HostTasks(ports, this.terminals, trusted ? workspace : null);
     this.auth = new HostAuthentication(ports);
     this.uris = new HostUriHandlers(ports);
     this.scm = new HostScm(ports);
   }
 
   api(owner: string) {
-    return { scm: this.scm.api(owner), authentication: this.auth.api(owner) };
+    return { tasks: this.tasks.api(owner), scm: this.scm.api(owner), authentication: this.auth.api(owner) };
   }
 
   accept(owner: string, event: { name: string; payload: unknown }) {
+    if (event?.name === 'tasks') return this.tasks.accept(owner, event.payload as HostTaskRequest);
     if (event?.name === 'terminal') return this.terminals.accept(owner, event.payload as TerminalEvent);
     if (event?.name === 'auth') return this.auth.manage(owner, event.payload as HostManageAuth);
     if (event?.name === 'uri') return this.uris.accept(owner, event.payload as UriDelivery);
@@ -33,6 +38,7 @@ export class HostFeatures {
   }
 
   release(owner?: string) {
+    this.tasks.release(owner);
     this.terminals.release(owner);
     this.auth.release(owner);
     this.uris.release(owner);
