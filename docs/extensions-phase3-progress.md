@@ -648,3 +648,12 @@ Ver [evidencia y límites](./verification-2026-10-31.md).
 
 El siguiente milestone es el 4 (workspace, documentos y edición), según
 [extensions-roadmap.md](./extensions-roadmap.md).
+
+## Confirmación de cierre en Electron
+
+Al revocar la confianza o cerrar Forge, el proceso principal espera la
+respuesta de `lifecycle.shutdown` y termina el proceso hijo. La salida de
+respaldo del hijo se programa después del plazo de tres segundos del RPC.
+Así se evita que su salida se adelante a la entrega por `MessagePort`.
+La prueba de escritorio detecta una confirmación perdida. Se repitió la
+revocación de confianza con vistas web en cinco perfiles temporales de Linux.

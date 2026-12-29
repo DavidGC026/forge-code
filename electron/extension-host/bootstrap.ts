@@ -624,8 +624,10 @@ export function attachParentPort(parentPort: HostParentPort): void {
     const respond = createBootstrapResponder({
       now: () => Date.now(),
       nodeVersion: process.versions.node,
-      // Give the answer a chance to leave before the process goes away.
-      exit: (code) => setTimeout(() => process.exit(code), 0),
+      // Main owns normal termination after acknowledging the reply. An
+      // immediate process.exit can overtake the MessagePort delivery.
+      // Keep a fallback only for an orphaned host after the 3 s RPC budget.
+      exit: (code) => setTimeout(() => process.exit(code), 3250),
       notify: (envelope) => port.postMessage(envelope),
     });
     port.on('message', (incoming) => {

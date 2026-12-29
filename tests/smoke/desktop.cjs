@@ -113,7 +113,7 @@ async function desktop({ fixtures, setup, run, executable = process.argv[2] || '
   fs.accessSync(binary, fs.constants.X_OK);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-smoke-'));
   const workspace = path.join(dir, 'proyecto'), profile = path.join(dir, 'perfil'), home = path.join(dir, 'home');
-  let child, page;
+  let child, page, flushed, shutdownFailure = false;
   try {
     fs.mkdirSync(workspace);
     fs.mkdirSync(home);
@@ -126,7 +126,13 @@ async function desktop({ fixtures, setup, run, executable = process.argv[2] || '
       '--user-data-dir=' + profile, '--password-store=basic', '--disable-gpu', '--disable-background-networking',
       '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost',
-    ], { env, cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] });
+    ], { env, cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
+    const errors = require('node:readline').createInterface({ input: child.stderr });
+    flushed = once(errors, 'close');
+    errors.on('line', line => {
+      process.stderr.write(line + '\n');
+      if (line.includes('[forge:ext-host] shutdown no confirmado')) shutdownFailure = true;
+    });
     page = await connect(profile, child);
     await page.wait('la interfaz', 'window.electronAPI?.ext && !!document.querySelector("aside")');
     await run(page, workspace);
@@ -140,7 +146,9 @@ async function desktop({ fixtures, setup, run, executable = process.argv[2] || '
       const guard = setTimeout(() => child.kill('SIGKILL'), 5500);
       await once(child, 'exit').finally(() => clearTimeout(guard));
     }
+    if (flushed) await flushed;
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
+  if (shutdownFailure) throw new Error('El proceso de extensiones terminó sin confirmar su cierre.');
 }
 module.exports = { desktop };
