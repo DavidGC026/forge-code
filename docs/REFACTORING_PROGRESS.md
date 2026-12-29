@@ -251,3 +251,11 @@ launcher, la carrera de restauración y los getters congelados/orden de
 sincronización documental. Ver [diseño](./workbench-design.md),
 [progreso 4.4](./extensions-phase4-progress.md) y
 [verificación](./verification-2026-10-31.md).
+
+### Terminales por ventana
+
+Se extrajo de `electron/main.ts` la gestión de terminales locales y SSH a
+`electron/terminal/{process,sessions,ipc}.ts`. El gestor de la interfaz
+confirma que ya recibe datos antes de que se vacíe la cola de arranque.
+La [prueba con dos ventanas](./extensions-phase7-progress.md) comprueba
+que una sesión conserva su destino al mover el foco.

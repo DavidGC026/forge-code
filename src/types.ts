@@ -799,6 +799,8 @@ export interface ElectronAPI {
   };
   // Terminal
   terminalCreate: (opts: { cwd?: string; cols?: number; rows?: number }) => Promise<{ id: string }>;
+  terminalReady: (id: string) => void;
+  terminalActive: (id?: string) => void;
   terminalWrite: (id: string, data: string) => void;
   terminalResize: (id: string, cols: number, rows: number) => void;
   terminalKill: (id: string) => void;

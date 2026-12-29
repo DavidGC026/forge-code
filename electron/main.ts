@@ -6,7 +6,8 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as http from 'http';
-import { spawn, ChildProcessWithoutNullStreams } from 'child_process';
+import { spawn } from 'child_process';
+import { TerminalBridge } from './terminal/ipc';
 // chokidar is CommonJS (v3.x) so plain require/import works in our CJS build.
 import chokidar, { FSWatcher } from 'chokidar';
 import { LspManager } from './lsp-manager';
@@ -995,204 +996,17 @@ ipcMain.on('edit:copy', () => focusedContents()?.copy());
 ipcMain.on('edit:paste', () => focusedContents()?.paste());
 ipcMain.on('edit:selectAll', () => focusedContents()?.selectAll());
 
-// ── Terminal (node-pty with child_process fallback) ──────────────────────
-//
-// We try to load node-pty (a real PTY). If it isn't available — common in
-// environments where the native binary wasn't rebuilt — we fall back to a
-// plain child_process shell. The terminal will still work; it just won't
-// support full ANSI features like clear / interactive vim.
-
-interface PtyLike {
-  pid: number;
-  onData: (cb: (d: string) => void) => void;
-  onExit: (cb: (e: { exitCode: number }) => void) => void;
-  write: (d: string) => void;
-  resize: (cols: number, rows: number) => void;
-  kill: () => void;
-}
-
-let ptyModule: any = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  ptyModule = require('node-pty');
-} catch (err) {
-  console.warn('[forge] node-pty not available, falling back to child_process:', (err as Error).message);
-}
-
-function createPty(opts: { cwd?: string; cols?: number; rows?: number }): PtyLike {
-  const shell = process.platform === 'win32'
-    ? (process.env.COMSPEC || 'powershell.exe')
-    : (process.env.SHELL || '/bin/bash');
-  const cwd = opts.cwd || os.homedir();
-  const cols = opts.cols || 80;
-  const rows = opts.rows || 24;
-
-  if (ptyModule) {
-    const claudeEnv = claudeIdeServer.getTerminalEnv();
-    const p = ptyModule.spawn(shell, [], {
-      name: 'xterm-color',
-      cols,
-      rows,
-      cwd,
-      env: {
-        ...process.env,
-        ...claudeEnv,
-        TERM: 'xterm-256color',
-        COLORTERM: 'truecolor',
-      } as { [k: string]: string },
-    });
-    return {
-      pid: p.pid,
-      onData: (cb) => p.onData(cb),
-      onExit: (cb) => p.onExit(cb),
-      write: (d) => p.write(d),
-      resize: (c, r) => { try { p.resize(c, r); } catch { /* noop */ } },
-      kill: () => { try { p.kill(); } catch { /* noop */ } },
-    };
-  }
-
-  // Fallback: child_process — line-buffered, no real PTY.
-  const child: ChildProcessWithoutNullStreams = spawn(shell, [], {
-    cwd,
-    env: { ...process.env, ...claudeIdeServer.getTerminalEnv(), TERM: 'xterm-256color' },
-  });
-
-  const dataCbs: ((d: string) => void)[] = [];
-  const exitCbs: ((e: { exitCode: number }) => void)[] = [];
-
-  child.stdout.on('data', (b) => dataCbs.forEach((cb) => cb(b.toString('utf8'))));
-  child.stderr.on('data', (b) => dataCbs.forEach((cb) => cb(b.toString('utf8'))));
-  child.on('exit', (code) => exitCbs.forEach((cb) => cb({ exitCode: code ?? 0 })));
-
-  // Welcome banner so the user sees something
-  setTimeout(() => {
-    const banner = '\x1b[90m[forge] node-pty unavailable — using basic shell. Install node-pty for full terminal support.\x1b[0m\r\n';
-    dataCbs.forEach((cb) => cb(banner));
-  }, 50);
-
-  return {
-    pid: child.pid || 0,
-    onData: (cb) => { dataCbs.push(cb); },
-    onExit: (cb) => { exitCbs.push(cb); },
-    write: (d) => { try { child.stdin.write(d); } catch { /* noop */ } },
-    resize: () => { /* not supported */ },
-    kill: () => { try { child.kill(); } catch { /* noop */ } },
-  };
-}
-
-function createSshPty(remote: RemoteWorkspace, opts: { cols?: number; rows?: number }): PtyLike {
-  const command = `cd ${shellQuote(remote.path)} && exec "\${SHELL:-/bin/sh}" -l`;
-  const cols = opts.cols || 80;
-  const rows = opts.rows || 24;
-
-  if (ptyModule) {
-    const p = ptyModule.spawn('ssh', ['-t', remote.target, command], {
-      name: 'xterm-color',
-      cols,
-      rows,
-      cwd: os.homedir(),
-      env: {
-        ...process.env,
-        TERM: 'xterm-256color',
-        COLORTERM: 'truecolor',
-      } as { [k: string]: string },
-    });
-    return {
-      pid: p.pid,
-      onData: (cb) => p.onData(cb),
-      onExit: (cb) => p.onExit(cb),
-      write: (d) => p.write(d),
-      resize: (c, r) => { try { p.resize(c, r); } catch { /* noop */ } },
-      kill: () => { try { p.kill(); } catch { /* noop */ } },
-    };
-  }
-
-  const child: ChildProcessWithoutNullStreams = spawn('ssh', ['-tt', remote.target, command], {
-    cwd: os.homedir(),
-    env: { ...process.env, TERM: 'xterm-256color' },
-  });
-  const dataCbs: ((d: string) => void)[] = [];
-  const exitCbs: ((e: { exitCode: number }) => void)[] = [];
-  child.stdout.on('data', (b) => dataCbs.forEach((cb) => cb(b.toString('utf8'))));
-  child.stderr.on('data', (b) => dataCbs.forEach((cb) => cb(b.toString('utf8'))));
-  child.on('exit', (code) => exitCbs.forEach((cb) => cb({ exitCode: code ?? 0 })));
-  return {
-    pid: child.pid || 0,
-    onData: (cb) => { dataCbs.push(cb); },
-    onExit: (cb) => { exitCbs.push(cb); },
-    write: (d) => { try { child.stdin.write(d); } catch { /* noop */ } },
-    resize: () => { /* not supported */ },
-    kill: () => { try { child.kill(); } catch { /* noop */ } },
-  };
-}
-
-const terminals = new Map<string, PtyLike>();
-let nextTermId = 1;
-
-ipcMain.handle('terminal:create', (_event, opts: { cwd?: string; cols?: number; rows?: number }) => {
-  const id = `term-${nextTermId++}`;
-  // Prefer explicit cwd from the caller, otherwise fall back to:
-  //   1) the currently-open workspace
-  //   2) the user's home directory (os.homedir() handles Windows / *nix)
-  // `process.cwd()` is intentionally a last-ditch fallback only.
-  const requestedCwd = typeof opts?.cwd === 'string' && opts.cwd.length > 0 ? opts.cwd : undefined;
-  const resolvedCwd =
-    requestedCwd ||
-    (currentWorkspacePath && currentWorkspacePath.length > 0
-      ? currentWorkspacePath
-      : os.homedir() || process.cwd());
-
-  const pty = isRemoteWorkspacePath(resolvedCwd)
-    ? createSshPty(parseRemoteWorkspaceUri(resolvedCwd), opts || {})
-    : createPty({
-        ...(opts || {}),
-        cwd: resolvedCwd,
-      });
-  terminals.set(id, pty);
-
-  pty.onData((data) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(`terminal:data:${id}`, data);
-    }
-  });
-
-  pty.onExit(({ exitCode }) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(`terminal:exit:${id}`, exitCode);
-    }
-    terminals.delete(id);
-  });
-
-  return { id };
+const terminalBridge = new TerminalBridge({
+  workspace: () => currentWorkspacePath,
+  environment: () => claudeIdeServer.getTerminalEnv(),
+  ssh: cwd => {
+    if (!isRemoteWorkspacePath(cwd)) return;
+    const remote = parseRemoteWorkspaceUri(cwd);
+    const command = 'cd ' + shellQuote(remote.path) + ' && exec "${SHELL:-/bin/sh}" -l';
+    return { executable: 'ssh', args: ['-tt', remote.target, command], cwd: os.homedir() };
+  },
 });
-
-ipcMain.on('terminal:write', (_event, id: string, data: string) => {
-  const pty = terminals.get(id);
-  if (pty) pty.write(data);
-});
-
-ipcMain.on('terminal:resize', (_event, id: string, cols: number, rows: number) => {
-  const pty = terminals.get(id);
-  if (pty) pty.resize(cols, rows);
-});
-
-ipcMain.on('terminal:kill', (_event, id: string) => {
-  const pty = terminals.get(id);
-  if (pty) {
-    pty.kill();
-    terminals.delete(id);
-  }
-});
-
-// Sends a command string to the pty. Identical to terminal:write but kept
-// as a separate channel so future enhancements (history, auto-newline,
-// shell escaping) can hook in without breaking the raw write path.
-ipcMain.on('terminal:sendCommand', (_event, id: string, command: string) => {
-  const pty = terminals.get(id);
-  if (pty && typeof command === 'string') {
-    pty.write(command);
-  }
-});
+terminalBridge.register();
 
 // ── Clipboard ────────────────────────────────────────────────────────────
 ipcMain.handle('clipboard:read', () => {
@@ -2351,8 +2165,7 @@ else app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   // Clean up running terminals & file system watcher
-  terminals.forEach((p) => { try { p.kill(); } catch { /* noop */ } });
-  terminals.clear();
+  terminalBridge.sessions.closeAll();
   closeWorkspaceWatcher();
   // Best-effort: shut down the language server.
   void lspManager.stop().catch(() => undefined);

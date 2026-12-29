@@ -93,11 +93,11 @@ export default function XTermView({ sessionId, visible }: XTermViewProps) {
       unsubscribeExit = terminalSessionManager.subscribeToExit(sessionId, (code) => {
         ptyIdRef.current = null;
         registerTerminalPty(sessionId, null);
-        term.write(`\r\n\x1b[90m[process exited with code ${code}]\x1b[0m\r\n`);
+        term.write(`\r\n\x1b[90m[Proceso finalizado con código ${code}]\x1b[0m\r\n`);
       });
       safeFit();
     }).catch((err) => {
-      if (!disposed) setError(`Failed to start terminal: ${(err as Error).message}`);
+      if (!disposed) setError(`No se pudo iniciar la terminal. ${(err as Error).message}`);
     });
 
     const inputDisposable = term.onData((data) => {

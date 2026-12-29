@@ -33,7 +33,7 @@ const MAX_REPLAY_BUFFER_CHARS = 2_000_000;
 class TerminalSessionManager {
   private readonly sessions = new Map<string, ManagedTerminalSession>();
 
-  start(sessionId: string, options: TerminalStartOptions): Promise<string> {
+  start(sessionId: string, options: TerminalStartOptions, attached?: string): Promise<string> {
     const existing = this.sessions.get(sessionId);
     if (existing) return existing.startPromise;
 
@@ -51,7 +51,8 @@ class TerminalSessionManager {
     session.exitListeners = new Set();
     session.exitCode = null;
     session.destroyed = false;
-    session.startPromise = window.electronAPI.terminalCreate(options).then(({ id }) => {
+    const create = attached ? Promise.resolve({ id: attached }) : window.electronAPI.terminalCreate(options);
+    session.startPromise = create.then(({ id }) => {
       if (session.destroyed) {
         window.electronAPI.terminalKill(id);
         throw new Error('Terminal session was closed before it finished starting.');
@@ -72,7 +73,11 @@ class TerminalSessionManager {
         session.dataDisposable = null;
         session.exitDisposable = null;
       });
+      window.electronAPI.terminalReady(id);
       return id;
+    }).catch(err => {
+      if (this.sessions.get(sessionId) === session) this.sessions.delete(sessionId);
+      throw err;
     });
 
     this.sessions.set(sessionId, session);
@@ -116,6 +121,7 @@ class TerminalSessionManager {
   }
 
   private appendOutput(session: ManagedTerminalSession, data: string): void {
+    if (data.length > MAX_REPLAY_BUFFER_CHARS) data = data.slice(-MAX_REPLAY_BUFFER_CHARS);
     session.outputChunks.push(data);
     session.outputSize += data.length;
 
