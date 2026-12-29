@@ -4,7 +4,7 @@ import { eligibleRemoteFolder, parseRemoteWorkspaceUri } from '../domain/ssh-wor
 /** Trust and package transfer are separate native confirmations. The
  * workbench must still be showing the same folder after either dialog. */
 export async function confirmSsh(event: IpcMainInvokeEvent, workspace: string,
-  current: () => string | undefined, extension?: { id: string; version: string }) {
+  current: () => string | undefined, extension?: { id: string; version: string; files: number; bytes: number }) {
   const win = BrowserWindow.fromWebContents(event.sender);
   const check = () => {
     if (!win || win.isDestroyed() || event.sender.isDestroyed() || win.webContents !== event.sender ||
@@ -18,7 +18,8 @@ export async function confirmSsh(event: IpcMainInvokeEvent, workspace: string,
     message: extension ? '¿Permitir que ' + extension.id + ' ' + extension.version + ' se ejecute por SSH?' :
       '¿Confías en el contenido de esta carpeta SSH?',
     detail: target + '\n' + path + '\n\n' + (extension
-      ? 'Al activarla, Forge copiará esta versión y su entorno de ejecución al equipo remoto. El código tendrá los permisos de tu cuenta SSH y podrá leer y modificar el proyecto.'
+      ? 'Al activarla, Forge copiará ' + extension.files + ' archivos (' + Math.ceil(extension.bytes / 1024) +
+        ' KiB) y el entorno de ejecución al servidor. La extensión tendrá los permisos de tu cuenta SSH y podrá leer y modificar el proyecto.'
       : 'Se habilitarán las extensiones compatibles de este equipo. Para copiar y ejecutar una extensión en el servidor tendrás que autorizarla por separado.') +
       '\n\nEl permiso termina al cambiar de carpeta o cerrar Forge.',
     buttons: [extension ? 'Permitir ejecución' : 'Confiar en la carpeta', 'Cancelar'],

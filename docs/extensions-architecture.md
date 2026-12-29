@@ -75,8 +75,9 @@ Deuda vigente:
   responsabilidades nuevas.
 - El preload de `ext:*` está tipado; otros namespaces (`lsp`, `ai`,
   `claudeIde`) todavía usan `any`.
-- APIs del 4.5/4.6 y milestones posteriores según el roadmap.
-- No hay perfiles, auto-update ni Extension Host web/remoto.
+- El alcance de cada familia de API y sus límites se actualizan en la
+  [matriz de compatibilidad](./extensions-compatibility.md).
+- Los trabajos de tienda y perfiles siguen el [plan](./extensions-roadmap.md).
 
 ## 4. Principios SOLID aplicados
 
@@ -380,7 +381,9 @@ en lugar de inventarlos antes de medir la aplicación actual.
 
 ## 16. Local, web y remoto
 
-Forge implementará primero host Node local. Después:
+El coordinador [elige el entorno](./extensions-phase9-progress.md) al
+construir la sesión. La ejecución local usa un proceso de Node. También
+admite las siguientes opciones.
 
 - Web host en Web Worker para entrypoint `browser`, sin APIs Node.
 - Host remoto junto al workspace SSH para extensiones `workspace`.

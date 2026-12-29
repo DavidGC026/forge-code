@@ -52,6 +52,7 @@ import {
   setProductIconTheme,
   getWorkspaceTrustStatus,
   setWorkspaceTrusted,
+  sshExecution,
   onWorkspaceTrustChanged,
   startExtensionHost,
   stopExtensionHost,
@@ -1987,6 +1988,16 @@ function visibleWorkspace(event: Electron.IpcMainInvokeEvent) {
   const folder = windowWorkspaces.get(event.sender);
   return folder === currentWorkspacePath ? folder : undefined;
 }
+
+ipcMain.handle('ext:ssh:permission', async (event, workspace: string, id: string, version: string, allow: boolean) => {
+  if (!workspace || !id || !version || typeof workspace !== 'string' || typeof id !== 'string' ||
+      typeof version !== 'string' || typeof allow !== 'boolean' || event.senderFrame !== event.sender.mainFrame ||
+      visibleWorkspace(event) !== workspace) throw new Error('La solicitud SSH no corresponde a esta ventana.');
+  const changed = await sshExecution.change(workspace, id, version, allow,
+    info => confirmSsh(event, workspace, () => visibleWorkspace(event), info));
+  if (changed) broadcastWorkspaceTrust(getWorkspaceTrustStatus());
+  return changed;
+});
 
 ipcMain.handle('ext:trust:grant', async (event, expected?: string) => {
   const previous = getWorkspaceTrustStatus();

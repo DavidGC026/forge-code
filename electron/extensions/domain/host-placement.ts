@@ -9,6 +9,7 @@ export type HostPlacement = {
   workspace: WorkspaceLocation;
   entry?: string;
   limited?: boolean;
+  ssh?: { workspace: string; authorized: boolean };
 };
 type Source = {
   id: string; enabled: boolean; main: string | null; browser: string | null;

@@ -356,6 +356,7 @@ export interface ElectronAPI {
     ) => { dispose: () => void };
     /** Trust of the open workspace; Restricted Mode is the default. */
     trustStatus: () => Promise<WorkspaceTrustStatus>;
+    setSshPermission: (workspace: string, id: string, version: string, allow: boolean) => Promise<boolean>;
     /** Records that the user trusts the open workspace. Rejects when there
      *  is none open or it is remote. */
     grantWorkspaceTrust: (workspace?: string) => Promise<WorkspaceTrustStatus>;
@@ -968,6 +969,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       };
     },
     trustStatus: () => ipcRenderer.invoke('ext:trust:status'),
+    setSshPermission: (workspace, id, version, allow) =>
+      ipcRenderer.invoke('ext:ssh:permission', workspace, id, version, allow),
     grantWorkspaceTrust: workspace => ipcRenderer.invoke('ext:trust:grant', workspace),
     revokeWorkspaceTrust: () => ipcRenderer.invoke('ext:trust:revoke'),
     onTrustChanged: (callback: (status: WorkspaceTrustStatus) => void) => {

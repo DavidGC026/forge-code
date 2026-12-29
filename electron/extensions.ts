@@ -1,4 +1,5 @@
 // Composition root for installation, contributions and isolated extension hosts.
+import { SshExecution } from './extensions/infrastructure/hosts/ssh/execution';
 import { webWorkerHost } from './extensions/infrastructure/hosts/web-worker';
 import { RemotePermissions } from './extensions/application/remote-permissions';
 import { HostSession } from './extensions/application/host-session';
@@ -41,7 +42,7 @@ import {
   type WorkspaceTrustStatusPayload,
 } from './extensions/domain/extension-dto';
 import { RoutedExtensionHost } from './extensions/infrastructure/hosts/routed-host';
-import { placeExtension, executable } from './extensions/domain/host-placement';
+import { executable } from './extensions/domain/host-placement';
 import type { InstalledExtensionRecord } from './extensions/domain/extension-manifest';
 import { FORGE_VSCODE_API_VERSION } from './extensions/domain/vscode-engine';
 import {
@@ -687,20 +688,15 @@ export function uninstallExtension(id: string): boolean {
 // The host runs in a `utilityProcess` and never talks to the renderer
 // directly (design §1.2): main owns the instance, and the workbench sees it
 // through the `ext:host:*` channels.
-//
-// Nothing is loaded here yet — the kernel handshakes and heartbeats, and
-// the loader lands in the next increment. What this wiring does own is the
-// answer to "which extensions may this generation see", which is a trust
-// decision and therefore belongs on this side of the boundary.
+// The trust and placement policies run before building each descriptor.
+export const sshExecution = new SshExecution({
+  permissions: remotePermissions, storageRoot: extensionStorageRoot, packageRoot: getExtensionsRoot,
+  workspace: () => workspaceProvider(), safeMode: () => safeModeService.active,
+  get: id => extensionRegistry.get(id), descriptor: toHostDescriptor, refresh: syncExtensionHost,
+});
 
-/** Extensions that are enabled AND allowed to activate under current trust.
- *  A blocked extension is not merely hidden in the UI: it never reaches the
- *  host, so no generation can load it by mistake. */
 function placementFor(entry: InstalledExtensionRecord, trust: 'trusted' | 'restricted', safeMode = false) {
-  return placeExtension(entry, {
-    trust, workspace: workspaceProvider(), safeMode,
-    worker: true, remote: false,
-  });
+  return sshExecution.placement(entry, trust, safeMode);
 }
 
 function activatableExtensions(): InstalledExtensionRecord[] {
@@ -779,6 +775,7 @@ const extensionHost: RoutedExtensionHost = new RoutedExtensionHost({
   snapshot: runtimeSnapshot,
   separate: descriptor => {
     if (descriptor.target === 'web') return webWorkerHost(descriptor);
+    if (descriptor.target === 'ssh') return sshExecution.host(descriptor);
     throw new RpcError('HOST_UNAVAILABLE', 'No hay adaptador para ese entorno.');
   },
   launcher: createUtilityProcessLauncher({

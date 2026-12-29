@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { resolveEntryPoint } from '../../../extension-host/module-loader';
-import { createFsMementoStore } from '../../../extension-host/fs-memento-store';
+import { hostStorage } from './host-storage';
 import { RpcError, type ExtensionHostDescriptor } from '../../domain/rpc-protocol';
 import type { SeparateHost } from './routed-host';
 
@@ -41,34 +41,18 @@ const allowed = new Set([
   ...['watch', 'unwatch', 'find', 'cancel', 'disposeOwner'].map(name => 'workspace.files.' + name),
 ]);
 
-function checkState(state: unknown): Record<string, unknown> {
-  if (state && typeof state === 'object' && !Array.isArray(state)) {
-    const text = JSON.stringify(state);
-    if (typeof text === 'string' && Buffer.byteLength(text) <= 1024 * 1024) return JSON.parse(text);
-  }
-  throw new RpcError('INVALID_PAYLOAD', 'El estado debe ser un objeto JSON de hasta 1 MiB.');
-}
-
 export function browserPackage(descriptor: ExtensionHostDescriptor, launcher: SeparateHost['launcher']): SeparateHost {
-  const store = createFsMementoStore();
+  const storage = hostStorage(descriptor);
   return {
     launcher,
     initialize(snapshot) {
-      const mementos = {
-        global: checkState(store.read('global', descriptor)),
-        workspace: checkState(store.read('workspace', descriptor)),
-      };
+      const mementos = storage.snapshot();
       return { ...snapshot, extensions: [{ ...descriptor, main: 'bundle.js', mementos }] };
     },
     async request({ extensionId, method, payload }, delegate) {
       if (extensionId !== descriptor.id) throw new RpcError('INVALID_PAYLOAD', 'Identidad de Worker incorrecta.');
       if (method === 'storage.memento') {
-        const body = payload as { scope?: unknown; state?: unknown };
-        if (body?.scope !== 'global' && body?.scope !== 'workspace') {
-          throw new RpcError('INVALID_PAYLOAD', 'Ámbito de almacenamiento inválido.');
-        }
-        await store.write(body.scope, descriptor, checkState(body.state));
-        return null;
+        return storage.update(payload);
       }
       if (allowed.has(method)) return delegate();
       throw new RpcError('UNSUPPORTED_API', 'La operación no está disponible en el entorno web.');

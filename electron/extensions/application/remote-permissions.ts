@@ -2,11 +2,13 @@ import type { InstalledExtensionRecord } from '../domain/extension-manifest';
 import { eligibleRemoteFolder } from '../domain/ssh-workspace';
 
 type RecordKey = Pick<InstalledExtensionRecord, 'id' | 'version' | 'dir' | 'sha256' | 'enabled' | 'main'>;
-type Permission = Pick<RecordKey, 'version' | 'dir' | 'sha256' | 'main'>;
+type Permission = Pick<RecordKey, 'version' | 'dir' | 'sha256' | 'main'> & { digest: string };
 
 /** A connection never borrows trust from another folder, another window
  * or an earlier process. Approving a workspace does not copy any code. */
 export class RemotePermissions {
+  private changes = 0;
+  get revision() { return this.changes; }
   private decision?: { workspace: string; trusted: boolean };
   private approvals = new Map<string, Permission>();
 
@@ -25,17 +27,24 @@ export class RemotePermissions {
   }
 
   clear() {
+    this.changes++;
     this.decision = undefined;
     this.approvals.clear();
   }
 
-  forget(id: string) { this.approvals.delete(id); }
+  forget(id: string) { this.changes++; this.approvals.delete(id); }
 
-  authorize(workspace: string, extension: RecordKey) {
+  digest(workspace: string, extension: RecordKey) {
+    return this.allowed(workspace, extension) ? this.approvals.get(extension.id)?.digest : undefined;
+  }
+
+  authorize(workspace: string, extension: RecordKey, digest: string) {
     if (!this.status(workspace).trusted || !extension.enabled || !extension.main)
       throw new Error('Se necesita una carpeta SSH de confianza y una extensión habilitada para Node.');
+    if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error('Falta verificar el contenido de la extensión SSH.');
+    this.changes++;
     const { version, dir, sha256, main } = extension;
-    this.approvals.set(extension.id, { version, dir, sha256, main });
+    this.approvals.set(extension.id, { version, dir, sha256, main, digest });
   }
 
   allowed(workspace: string | null, extension: RecordKey) {

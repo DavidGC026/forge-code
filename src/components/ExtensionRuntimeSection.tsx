@@ -1,4 +1,5 @@
 import { Activity, CheckCircle2, Ban, AlertTriangle } from 'lucide-react';
+import { SshPermission } from './Extensions/SshPermission';
 import { useStore } from '../store';
 import {
   describeActivationReason,
@@ -16,7 +17,8 @@ import {
  * fine.
  */
 export default function ExtensionRuntimeSection({ extensionId }: { extensionId: string }) {
-  const placement = useStore(s => s.installedExtensions.find(item => item.id === extensionId)?.placement);
+  const installed = useStore(s => s.installedExtensions.find(item => item.id === extensionId));
+  const placement = installed?.placement;
   const destinations = { node: 'Node local', web: 'Web Worker', ssh: 'Node por SSH', blocked: 'Sin ejecución', declarative: 'Declarativa' };
   const report = useStore((s) => s.extensionActivation);
   const hostState = useStore((s) => s.extensionHostState);
@@ -42,6 +44,7 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
         <p className="mt-1 text-[11px] leading-snug text-forge-text-dim">{placement.reason}</p>
         {placement.entry && <p title={placement.entry} className="mt-1 truncate font-mono text-[11px] text-forge-text-dim">{placement.entry}</p>}
       </div>}
+      {installed && placement?.ssh && <SshPermission key={installed.id} extension={installed} />}
       {placement?.target === 'blocked' || placement?.target === 'declarative' ? null : safeMode.active ? (
         <div className="flex items-start gap-1.5 py-1 text-[12px] text-amber-200/80">
           <Ban size={12} className="mt-0.5 flex-shrink-0" />

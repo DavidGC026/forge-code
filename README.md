@@ -56,6 +56,12 @@ y explica la elección. Las extensiones que aportan un único paquete de
 navegador pueden activar comandos, acceder a documentos y ofrecer ayuda
 al editar desde un Web Worker aislado.
 
+En una [carpeta SSH](./docs/remote-workspaces.md), **Extensiones → Confiar
+durante esta sesión** permite elegir qué paquetes se ejecutan en el
+servidor. Pulsa **Permitir por SSH** en la extensión y confirma la versión.
+Requiere Node.js 18 o posterior en el servidor y acceso SSH sin interacción.
+Puedes retirar el permiso de una extensión o la confianza en toda la carpeta.
+
 Con un depurador instalado, marca una línea con **F9**, elige una
 configuración en **Ejecutar** e inicia con **F5**. En pausa puedes
 avanzar con **F10**, consultar variables y usar la consola de depuración.

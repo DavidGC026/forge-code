@@ -354,7 +354,7 @@ Objetivo: respetar `browser`, `extensionKind` y workspaces remotos.
 Trabajo:
 
 - [Web Worker por extensión](./extensions-phase9-progress.md) con una entrada CommonJS empaquetada y pruebas en Electron.
-- Host remoto desplegable sobre SSH.
+- [Proceso remoto temporal por OpenSSH](./extensions-phase9-progress.md) para paquetes Node autorizados.
 - [Selección de ubicación](./extensions-phase9-progress.md) por entradas y preferencias, con motivo en la ficha.
 - Virtual workspace capability y schemes no-file.
 - Sincronización selectiva de extensiones/perfiles con remoto.
@@ -405,7 +405,7 @@ temas, Git, los enlaces y las cuentas de extensiones. El
 depuración. El [Milestone 8](./extensions-phase8-progress.md) añade las vistas
 web, los editores personalizados y los cuadernos. El
 [Milestone 9](./extensions-phase9-progress.md) selecciona el entorno y ejecuta
-extensiones de navegador. La matriz indica las limitaciones vigentes.
+extensiones de navegador y de proyectos SSH. La matriz indica las limitaciones vigentes.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).

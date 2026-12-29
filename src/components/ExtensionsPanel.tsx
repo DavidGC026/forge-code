@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { AgentTerminalId, InstalledExtension, MarketplaceExtension } from '../types';
 import ThemePicker from './Extensions/ThemePicker';
+import { SshPermission } from './Extensions/SshPermission';
 import WorkspaceTrustBanner from './WorkspaceTrustBanner';
 import ExtensionHostStatus from './ExtensionHostStatus';
 
@@ -463,6 +464,7 @@ export default function ExtensionsPanel() {
                     </span>
                   </div>
 
+                  {ext.placement?.ssh && <SshPermission extension={ext} />}
                   {/* Agent hint */}
                   {agentCmd && (
                     <div className="mt-1 flex items-center gap-1 text-[10px] text-blue-300/80">

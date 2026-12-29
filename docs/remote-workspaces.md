@@ -1,8 +1,8 @@
 # Workspaces remotos (SSH)
 
-Forge Code abre una carpeta en otro host y la trata como workspace. El
-modelo es un URI `ssh://`, no un mount FUSE ni un Extension Host
-remoto (eso es Milestone 9).
+Forge Code abre carpetas remotas con direcciones `ssh://`. El editor
+resuelve cada operación en el equipo seleccionado. También puedes ejecutar
+extensiones junto al proyecto con [autorización por versión](./extensions-phase9-progress.md).
 
 La historia del modal está en
 [remote-ssh-modal.md](./remote-ssh-modal.md). Este doc es el contrato
@@ -14,11 +14,11 @@ del motor.
 ssh://<user@host>/<path>
 ```
 
-El target se `encodeURIComponent`; el path, `encodeURI`. `~` y `~/…`
+El destino se codifica con `encodeURIComponent` y la ruta con `encodeURI`. `~` y `~/…`
 se expanden en el remoto a `$HOME`. Parser y builder viven en
-`electron/main.ts`.
+`electron/extensions/domain/ssh-workspace.ts`.
 
-Ejemplo: `ssh://david@devbox/home/david/proj`.
+Una dirección completa sería `ssh://david%40devbox/home/david/proj`.
 
 ## Qué sí funciona
 
@@ -27,8 +27,9 @@ Ejemplo: `ssh://david@devbox/home/david/proj`.
 | Conectar / navegar carpetas | IPC `remote:connect`, `remote:browse` — listan directorios por SSH |
 | Leer / escribir / crear / borrar / renombrar | Las APIs `fs:*` ramifican: si el path es `ssh://`, corren comandos remotos (`cat`, `find`, `mkdir`, `rm`, …) |
 | Imágenes | `readImageDataUrl` también va por SSH |
-| Terminal | `createSshPty()`: `ssh -t <target> 'cd <path> && exec $SHELL'` sobre `node-pty` |
-| Explorer | El árbol usa las mismas `fs:*`; el URI es el path canónico de tabs y selección |
+| Terminal | `ssh -t <target> 'cd <path> && exec $SHELL'` sobre `node-pty` |
+| Explorador | El árbol, las pestañas y la selección comparten la dirección de cada recurso |
+| Extensiones Node | El proceso remoto recibe solo el paquete autorizado y opera en la carpeta del servidor |
 
 Hace falta un `ssh` que ya autentique (agente, llave, `~/.ssh/config`).
 Forge Code no pide contraseña interactiva.
@@ -42,12 +43,14 @@ Forge Code no pide contraseña interactiva.
 | Tools del agente nativo | `agent-tools.ts` usa `fs` de Node sobre un path local |
 | Git / SCM | `git.ts` necesita un cwd real |
 | LSP nativo | `typescript-language-server` no ve el árbol remoto |
-| Extension Host remoto | Milestone 9; las extensiones corren (cuando corran) en la máquina de Forge Code |
 
-Restricted Mode es el default de un workspace remoto. Confiarlo es una
-decisión explícita; hoy no se puede marcar remoto como trusted desde
-la UI (`grantWorkspaceTrust` rechaza remotos). Ver
-[extensions-phase3-trust.md](./extensions-phase3-trust.md).
+## Permisos de extensiones
+
+Las carpetas SSH se abren en modo restringido. En **Extensiones** puedes
+**Confiar durante esta sesión** y, por separado, **Permitir por SSH** una
+versión de una extensión. Se requiere que OpenSSH reconozca la clave del
+equipo y que el servidor tenga Node.js 18 o posterior. Cada autorización
+se puede retirar. Consulta [el alcance y las pruebas](./extensions-phase9-progress.md).
 
 ## UI
 

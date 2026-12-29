@@ -5,11 +5,12 @@ import type {
 import { RPC_PROTOCOL_VERSION, RpcError, type RpcEnvelope } from '../../domain/rpc-protocol';
 import { UtilityProcessExtensionHost, type HostProcessLauncher, type UtilityProcessHostOptions } from './utility-process-host';
 
-type Initial = Omit<ExtensionHostInitializePayload, 'protocol'>;
+export type Initial = Omit<ExtensionHostInitializePayload, 'protocol'>;
 export type SeparateHost = {
   launcher: HostProcessLauncher;
   initialize(snapshot: Initial): Initial;
-  request?(envelope: RpcEnvelope, delegate: () => Promise<unknown>): Promise<unknown>;
+  request?(envelope: RpcEnvelope, delegate: (payload?: unknown) => Promise<unknown>): Promise<unknown>;
+  forward?(method: string, payload: unknown, send: (data: unknown) => Promise<unknown>): Promise<unknown>;
 };
 type Options = UtilityProcessHostOptions & {
   initialize(): Initial;
@@ -19,7 +20,7 @@ type Options = UtilityProcessHostOptions & {
 type Delivery = { method: string; payload: unknown };
 type Child = {
   host: ExtensionHost; generation: number; owner: string; commands: Set<string>;
-  started: Promise<ExtensionHostState>; pending: Delivery[]; detach(): void;
+  send: ExtensionHost['request']; started: Promise<ExtensionHostState>; pending: Delivery[]; detach(): void;
 };
 const shared = new Set(['configuration.update', 'documents.sync', 'editors.sync', 'window.theme']);
 const unavailable = () => new RpcError('HOST_UNAVAILABLE', 'La sesión de la extensión ya no está disponible.');
@@ -124,21 +125,25 @@ export class RoutedExtensionHost implements ExtensionHost {
       initialize: () => adapter.initialize({ ...this.options.snapshot(), extensions: [descriptor] }),
       onRequest: async envelope => {
         if (!this.live(child) || envelope.extensionId !== owner) throw unavailable();
-        const delegate = async () => {
+        const delegate = async (payload: unknown = envelope.payload) => {
           if (!this.live(child) || !this.options.onRequest) throw unavailable();
-          return this.options.onRequest({ ...envelope, extensionId: owner, gen: child.generation });
+          return this.options.onRequest({ ...envelope, payload, extensionId: owner, gen: child.generation });
         };
         return adapter.request ? adapter.request(envelope, delegate) : delegate();
       },
     });
     const child: Child = {
+      send(method, payload, options) {
+        const send = (value: unknown) => host.request(method, value, options);
+        return adapter.forward ? adapter.forward(method, payload, send) : send(payload);
+      },
       host, owner, generation: this.state.generation, pending: [], commands: new Set(),
       detach: host.onEvent(event => this.event(child, event)), started: Promise.resolve(host.state),
     };
     this.children.set(owner, child);
     child.started = host.start().then(state => {
       if (!this.live(child)) throw unavailable();
-      for (const { method, payload } of child.pending) void host.request(method, payload).catch(() => {});
+      for (const { method, payload } of child.pending) void child.send(method, payload).catch(() => {});
       child.pending.length = 0;
       return state;
     });
@@ -154,7 +159,7 @@ export class RoutedExtensionHost implements ExtensionHost {
       if (!child) throw unavailable();
       await child.started;
       if (!this.live(child)) throw unavailable();
-      return child.host.request(method, payload, options);
+      return child.send(method, payload, options);
     }
     if (!owner && shared.has(method)) {
       for (const child of this.children.values()) {
@@ -162,7 +167,7 @@ export class RoutedExtensionHost implements ExtensionHost {
           if (child.pending.length < 256) child.pending.push({ method, payload });
           else void child.host.stop('Se excedió el límite de eventos pendientes.');
         } else if (child.host.state.status === 'running') {
-          void child.host.request(method, payload).catch(() => {});
+          void child.send(method, payload).catch(() => {});
         }
       }
     }

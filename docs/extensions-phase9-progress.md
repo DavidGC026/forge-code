@@ -123,3 +123,39 @@ remoto puede dejar restos temporales.
   pruebas automáticas del servidor real. Se comprobó además el arranque,
   transferencia, comandos, lectura, escritura y limpieza con un servidor
   OpenSSH temporal en Linux.
+
+## M9.6 · Ejecutar una extensión desde la interfaz
+
+1. Conéctate al equipo SSH y elige la carpeta.
+2. En **Extensiones**, pulsa **Confiar durante esta sesión** y comprueba el
+   equipo y la ruta del aviso.
+3. Elige **Permitir por SSH** en la extensión instalada. El aviso identifica
+   la versión, el número de archivos y el tamaño que se transferirá. Si
+   cancelas, Forge conserva la decisión anterior.
+4. Ejecuta un comando o abre un documento de esa extensión. En la primera
+   activación se verifica de nuevo la huella de los archivos, se copia la
+   versión autorizada y se inicia Node en el servidor. **Retirar permiso SSH**
+   detiene la ejecución de esa extensión. **Retirar confianza** revoca todos
+   los permisos de la carpeta.
+
+Forge traduce las rutas entre el equipo del usuario y el proceso remoto.
+La sesión recibe los documentos y selecciones del proyecto, incluidos los
+cambios sin guardar, y tres preferencias básicas de edición si existen
+(`editor.tabSize`, `editor.insertSpaces`, `files.eol`). Los comandos reciben
+sus argumentos. El estado JSON de esta extensión vive en un espacio local
+separado por destino e identificador, con otro ámbito por carpeta. Los
+archivos de `storageUri` y `globalStorageUri` del servidor son temporales.
+
+La interfaz remota cubre proveedores de lenguaje, comandos, archivos,
+edición, mensajes, salida, estado y árboles. El servidor no puede solicitar
+al editor el portapapeles, el llavero, las cuentas, cambios de preferencias
+locales, procesos, depuradores ni vistas web. Una extensión autorizada
+puede usar las capacidades de Node en el equipo remoto. Hay que confiar en
+su código y en la cuenta que recibe la copia.
+
+En Linux se comprobó el flujo con dos extensiones en la misma ventana,
+una en el servidor OpenSSH temporal y otra en un Worker. Ambas ofrecieron
+ayuda sobre el mismo texto. La primera editó y guardó el documento y la
+segunda recibió la nueva versión. Se comprobó la revocación, el reinicio y
+el rechazo de un paquete modificado. `ssh-adapter.test.cjs` cubre el límite
+entre las rutas, permisos, ajustes y documentos de ambos equipos.

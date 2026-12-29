@@ -53,17 +53,17 @@ test('la confianza SSH se limita a la sesión, carpeta y usuario exactos y jamá
 
 test('copiar una extensión exige otra autorización vinculada a la versión y al paquete', () => {
   const remote = new RemotePermissions();
-  assert.throws(() => remote.authorize(workspace, extension));
+  assert.throws(() => remote.authorize(workspace, extension, 'f'.repeat(64)));
   remote.decide(workspace, true);
   assert.equal(remote.allowed(workspace, extension), false);
-  remote.authorize(workspace, extension);
+  remote.authorize(workspace, extension, 'f'.repeat(64));
   assert.equal(remote.allowed(workspace, extension), true);
   assert.equal(remote.allowed(workspace + '/sub', extension), false);
   for (const patch of [{ id: 'other' }, { main: null }, { enabled: false }, { dir: '/new' }, { version: '2' }, { sha256: 'new' }])
     assert.equal(remote.allowed(workspace, { ...extension, ...patch }), false);
   remote.forget(extension.id);
   assert.equal(remote.allowed(workspace, extension), false);
-  remote.authorize(workspace, extension);
+  remote.authorize(workspace, extension, 'f'.repeat(64));
   remote.decide(workspace, false);
   remote.decide(workspace, true);
   assert.equal(remote.allowed(workspace, extension), false);
