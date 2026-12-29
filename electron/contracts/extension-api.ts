@@ -39,6 +39,7 @@ export interface EditorSyncPayload {
   editors: {
     uri: string;
     viewColumn: number;
+    pinned?: boolean;
     selections: {
       anchorLine: number;
       anchorCharacter: number;
@@ -211,6 +212,8 @@ export type ExtensionApi = {
   ) => { dispose: () => void };
   /** Answers one, with whether the edits were applied. */
   respondApplyEdits: (id: number, applied: boolean) => void;
+  onCloseDocument: (fn: (request: { id: number; uri: string; expected: string }) => void) => { dispose: () => void };
+  respondCloseDocument: (id: number, closed: boolean) => void;
   onSaveDocument: (fn: (request: { id: number; uri: string; expected: string }) => void) => { dispose: () => void };
   respondSaveDocument: (id: number, saved: boolean) => void;
   /** Messages extensions ask Forge to show (`window.show*Message`). */

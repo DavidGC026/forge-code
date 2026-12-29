@@ -503,6 +503,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
         dispose: () => ipcRenderer.removeListener('ext:editor:applyEdits', handler),
       };
     },
+    onCloseDocument: fn => {
+      const handler = (_event: unknown, request: { id: number; uri: string; expected: string }) => fn(request);
+      ipcRenderer.on('ext:editor:close', handler);
+      return { dispose: () => { ipcRenderer.removeListener('ext:editor:close', handler); } };
+    },
+    respondCloseDocument: (id, closed) => ipcRenderer.send('ext:editor:closed', id, closed),
     onSaveDocument: fn => {
       const handler = (_event: unknown, request: { id: number; uri: string; expected: string }) => fn(request);
       ipcRenderer.on('ext:editor:save', handler);

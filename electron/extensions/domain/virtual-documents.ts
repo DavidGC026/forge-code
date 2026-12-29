@@ -8,12 +8,12 @@ const reserved = new Set([
 export const virtualLimits = { providers: 256, documents: 64, characters: 1024 * 1024, total: 8 * 1024 * 1024 };
 
 export function contentScheme(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-z][a-z0-9+.-]{1,62}$/.test(value) &&
+  return typeof value === 'string' && /^[a-z_][a-z0-9_+.-]{1,62}$/.test(value) &&
     !reserved.has(value) && !value.startsWith('forge-');
 }
 
 export function customResource(uri: string) {
-  return /^[a-z][a-z0-9+.-]+:/i.test(uri) && !uri.startsWith('ssh://');
+  return /^[a-z_][a-z0-9_+.-]+:/i.test(uri) && !uri.startsWith('ssh://');
 }
 
 export function virtualScheme(uri: unknown) {

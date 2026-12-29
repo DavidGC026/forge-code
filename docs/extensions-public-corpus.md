@@ -68,3 +68,27 @@ aceptó `"printWidth": 80`. Para ESLint se probaron `.eslintrc`,
 `"extends": 42` produjo un aviso y `"extends": "eslint:recommended"`
 pasó la validación. Se consultó el servicio JSON con modelos temporales,
 sin editar los archivos de configuración de la prueba de formato.
+
+## Activación conjunta en un perfil anterior
+
+El 29 de diciembre de 2026 se probó el contenido de la AppImage 1.1.1 en
+Linux x64 con copias de cinco paquetes ya instalados. Se usaron una carpeta
+de prueba y un perfil temporal con el formato del inventario anterior,
+sin credenciales ni conexión a servicios externos. La prueba usó una
+interfaz de red local aislada para consultar Live Server.
+
+| Extensión | Versión | Resultado observado |
+| --- | --- | --- |
+| Live Server | 5.7.10 | Arrancó el servidor sin abrir el navegador, devolvió el contenido de prueba con HTTP 200 y se detuvo desde su comando |
+| Prettier | 12.4.0 | Cargó el módulo ES, formateó un documento JavaScript y permitió deshacer el cambio |
+| Material Icon Theme | 5.36.1 | Se activó junto con los demás paquetes |
+| Language Support for Java de Red Hat | 1.56.2026071508 | Se activó al notificar el lenguaje Java. Queda pendiente una sesión completa con el servidor de lenguaje |
+| Claude Code | 2.1.207 | Se activó y configuró el entorno de terminal. Quedan pendientes la autenticación y una conversación real |
+
+Las cinco extensiones quedaron activas en la primera generación sin
+reinicios ni llamadas a API faltantes registradas durante el recorrido.
+Prettier 12.4.0 y Claude Code 2.1.207 declaran respectivamente
+`^1.101.0` y `^1.94.0` en `engines.vscode`. Esta prueba de perfiles
+anteriores mantiene el objetivo de Forge en 1.85.0 y los filtros para
+instalaciones nuevas. La verificación de firmas de la tabla inicial
+se refiere únicamente a los tres VSIX de Open VSX allí enumerados.

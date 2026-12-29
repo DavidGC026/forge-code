@@ -150,3 +150,41 @@ test('malformed PTY launch data is rejected and a virtual terminal never forward
   assert.equal(virtual.env, undefined);
   assert.equal(virtual.shellPath, undefined);
 });
+
+test('los cambios de entorno son locales, acotados y se retiran al desactivar la extensión', () => {
+  const { TerminalVariables } = require('../../dist-electron/extension-host/vscode-api/terminal-environment.js');
+  const { TerminalEnvironment } = require('../../dist-electron/extensions/application/terminal-environment.js');
+  let trusted = true;
+  const env = new TerminalEnvironment(() => trusted);
+  env.begin([owner, 'other']);
+  const a = new TerminalVariables(entries => assert.ok(env.update(owner, entries)), root);
+  const b = new TerminalVariables(entries => assert.ok(env.update('other', entries)), root);
+  const applied = () => {
+    const copy = { VAR: 'base' };
+    env.apply(copy);
+    return copy;
+  };
+  assert.equal(a.getScoped({ workspaceFolder: { uri: Uri.file(root) } }), a);
+  assert.throws(() => a.getScoped({ workspaceFolder: { uri: Uri.file(root + '/other') } }));
+  a.prepend('VAR', 'a');
+  b.append('VAR', 'b');
+  b.replace('EXTRA', 'value');
+  b.append('SHELL_ONLY', 'unused', { applyAtProcessCreation: false });
+  assert.deepEqual(applied(), { VAR: 'abaseb', EXTRA: 'value' });
+  assert.deepEqual([...a].map(([key]) => key), ['VAR']);
+  for (const invalid of ['__proto__', 'LD_PRELOAD', 'ELECTRON_RUN_AS_NODE', 'X=Y'])
+    assert.throws(() => a.replace(invalid, 'invalid'));
+  assert.throws(() => a.append('LARGE', 'x'.repeat(33000)));
+  assert.equal(env.update('unknown', []), false);
+  assert.equal(env.update(owner, [['A', { type: 3, value: 'unsafe' }]]), false);
+  trusted = false;
+  assert.deepEqual(applied(), { VAR: 'base' });
+  trusted = true;
+  a.dispose();
+  assert.throws(() => a.replace('VAR', 'retired'));
+  assert.equal(applied().VAR, 'baseb');
+  b.delete('VAR');
+  assert.equal(applied().VAR, 'base');
+  env.begin([]);
+  assert.deepEqual(applied(), { VAR: 'base' });
+});

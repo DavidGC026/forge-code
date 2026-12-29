@@ -33,6 +33,7 @@ export interface EditorState {
   uri: string;
   /** Editor group, 1-based, as `vscode.ViewColumn`. */
   viewColumn: number;
+  pinned?: boolean;
   selections: SelectionState[];
   visibleRanges?: { startLine: number; endLine: number }[];
 }
@@ -58,6 +59,7 @@ export interface TextEditorSelectionChangeEvent {
 }
 
 export interface EditorRegistryOptions {
+  layout?(items: EditorState[], active: string | null): void;
   setDecorations?: (doc: TextDocument, type: unknown, ranges: unknown) => void;
   /** Applies a set of edits to one document, as `workspace.applyEdit` does.
    *  Injected so the registry stays free of transport. */
@@ -176,6 +178,7 @@ export class EditorRegistry {
     const nextActive = activeUri && this.editors.has(activeUri) ? activeUri : null;
     const activeChanged = nextActive !== this.activeUri;
     this.activeUri = nextActive;
+    this.options.layout?.(states, nextActive);
 
     if (visibleChanged) this.onVisible.fire(this.visibleTextEditors);
     if (selectionChanged) {

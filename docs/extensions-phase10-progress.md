@@ -315,3 +315,37 @@ La prueba `tests/smoke/windows.cjs` abre dos ventanas y usa una misma
 extensión en proyectos distintos. Comprueba el contenido pendiente, las
 preguntas, los reinicios independientes, la confianza heredada, los cambios
 de inventario, el modo seguro y el cierre de la ventana secundaria.
+
+## M10.15 · Activación conjunta y recuperación de perfiles anteriores
+
+En Forge Code 1.1.0, Live Server consultaba una extensión opcional durante
+el arranque. La llamada a `vscode.extensions.getExtension` fallaba y una
+promesa sin manejador terminaba el proceso compartido. Tras tres reinicios,
+el supervisor detenía el proceso para evitar un bucle.
+
+Desde 1.1.1 cada proceso expone un directorio de los paquetes admitidos en
+su generación. Una consulta por un paquete ausente devuelve `undefined`.
+Si está disponible se puede inspeccionar su manifiesto, activarlo y obtener
+sus exportaciones. El directorio detecta ciclos de activación. El proceso
+local registra las promesas rechazadas que puede atribuir a una extensión
+sin incluir el texto del error. Los fallos internos sin propietario siguen
+llegando al supervisor.
+
+El cargador de Node local admite entradas ESM empaquetadas de hasta 8 MiB.
+Convierte las importaciones estáticas en memoria y conserva `import.meta.url`
+y las importaciones dinámicas. Las dependencias estáticas deben ser compatibles
+con `require`. El cargador no resuelve grafos arbitrarios de módulos ES ni
+admite `await` de nivel superior.
+
+El lector admite los directorios antiguos por identificador y los actuales
+por versión. Comprueba la ruta real, el identificador y la versión. Si
+coinciden también las entradas de ejecución, recupera los comandos y valores
+predeterminados ausentes de contribuciones declaradas en el inventario. Se
+mantienen las decisiones de confianza y la política de instalación.
+
+La prueba `tests/smoke/activation.cjs` activa dos paquetes, consulta uno
+ausente, introduce un rechazo asíncrono y comprueba que el host conserva su
+generación. También verifica los eventos del Explorador y de pestañas, la
+protección del texto sin guardar y las variables de las terminales nuevas
+antes y después de deshabilitar una extensión. La [prueba con cinco paquetes](./extensions-public-corpus.md#activación-conjunta-en-un-perfil-anterior)
+complementa estos casos con la aplicación empaquetada.

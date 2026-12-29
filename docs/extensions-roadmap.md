@@ -383,6 +383,7 @@ Trabajo:
 - [Matriz de verificación por plataforma, entorno y API objetivo](./extensions-security-and-testing.md).
 - [Entradas generadas y pruebas de carga de VSIX, JSONC y RPC](./extensions-security-and-testing.md).
 - [Aislamiento de entornos y documentos por ventana](./extensions-phase10-progress.md).
+- [Activación conjunta y recuperación de perfiles anteriores](./extensions-public-corpus.md#activación-conjunta-en-un-perfil-anterior).
 - Revisiones periódicas de aislamiento, permisos y límites de recursos.
 
 Criterios de salida:
@@ -391,7 +392,7 @@ Criterios de salida:
 - Safe mode recupera el editor de una extensión problemática.
 - La compatibilidad publicada se deriva automáticamente de pruebas y runtime.
 
-## Primer incremento recomendado
+## Avance y verificaciones pendientes
 
 El Milestone 3 está cerrado: los siete incrementos (3.0–3.6) están hechos y
 la integración con un `utilityProcess` real fue verificada en Linux el
@@ -412,7 +413,10 @@ web, los editores personalizados y los cuadernos. El
 [Milestone 9](./extensions-phase9-progress.md) selecciona el entorno y ejecuta
 extensiones de navegador y de proyectos SSH. El
 [Milestone 10](./extensions-phase10-progress.md) refuerza la tienda.
-La matriz indica las limitaciones vigentes.
+La [matriz](./extensions-compatibility.md) distingue las funciones verificadas
+de las parciales. Los [resultados de escritorio](./extensions-test-results.md)
+corresponden a Linux x64. Siguen pendientes la validación en equipos Windows
+y macOS y las pruebas completas de servicios externos como Java y Claude Code.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).

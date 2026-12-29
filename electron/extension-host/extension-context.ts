@@ -8,6 +8,7 @@
  * thing is testable with an in-memory double and the fs adapter stays a
  * single small module.
  */
+import { TerminalVariables } from './vscode-api/terminal-environment';
 import { SecretStorage, type SecretRequest } from './vscode-api/secret-storage';
 import { Disposable, Uri } from './vscode-api/primitives';
 import type { DisposableLike } from './vscode-api/primitives';
@@ -106,6 +107,7 @@ export interface ExtensionContext {
   extensionUri: Uri;
   extensionMode: ExtensionModeValue;
   secrets: SecretStorage;
+  environmentVariableCollection: TerminalVariables;
   globalState: Memento;
   workspaceState: Memento;
   globalStorageUri: Uri;
@@ -115,8 +117,7 @@ export interface ExtensionContext {
   logUri: Uri;
   logPath: string;
   asAbsolutePath(relativePath: string): string;
-  /** Present so `context.extension.id` works; the full `Extension<T>` API
-   *  (exports, `isActive`) belongs to the activation service of 3.4. */
+  /** The runtime supplies the same live object as extensions.getExtension(id). */
   extension: { id: string; extensionPath: string; extensionUri: Uri; packageJSON: unknown };
 }
 
@@ -129,6 +130,7 @@ const MODES: Record<ExtensionHostDescriptor['extensionMode'], ExtensionModeValue
 export interface ExtensionContextOptions {
   descriptor: ExtensionHostDescriptor;
   requestSecret?: SecretRequest;
+  environment?: TerminalVariables;
   store: MementoStore;
   /** Joins path segments; injected so the context has no direct `path` import
    *  and tests can assert POSIX behaviour on any platform. */
@@ -145,6 +147,7 @@ export function createExtensionContext(options: ExtensionContextOptions): Extens
 
   return {
     subscriptions: [],
+    environmentVariableCollection: options.environment ?? new TerminalVariables(),
     extensionPath: descriptor.dir,
     extensionUri,
     extensionMode: MODES[descriptor.extensionMode] ?? ExtensionMode.Production,
@@ -178,6 +181,7 @@ export function disposeSubscriptions(
   context: ExtensionContext,
   onError: (err: unknown) => void,
 ): void {
+  try { context.environmentVariableCollection.dispose(); } catch (err) { onError(err); }
   try { context.secrets.dispose(); } catch (err) { onError(err); }
   const items = context.subscriptions.splice(0, context.subscriptions.length);
   for (const item of items.reverse()) {

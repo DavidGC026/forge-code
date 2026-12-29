@@ -5,6 +5,7 @@ import { startProcess, type Launch } from './process';
 type Options = {
   workspace(client: WebContents): string | null;
   environment(): NodeJS.ProcessEnv;
+  extend?(client: WebContents, env: NodeJS.ProcessEnv): void;
   ssh(path: string): Launch | undefined;
 };
 
@@ -33,7 +34,9 @@ export class TerminalBridge {
       const remote = cwd ? this.options.ssh(cwd) : undefined;
       const size = dimensions(opts?.cols ?? 0, opts?.rows ?? 0) ? { cols: opts.cols, rows: opts.rows } : {};
       // Native UI sessions cannot specify an executable or arbitrary env via IPC.
-      const child = startProcess({ ...size, ...(remote ?? { cwd, env: this.options.environment() }) });
+      const child = startProcess({ ...size, ...(remote ?? {
+        cwd, env: this.options.environment(), extend: env => this.options.extend?.(event.sender, env),
+      }) });
       this.observe(event.sender);
       return { id: this.sessions.add(event.sender, child) };
     });

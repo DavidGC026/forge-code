@@ -22,7 +22,7 @@ type Child = {
   host: ExtensionHost; generation: number; owner: string; commands: Set<string>;
   send: ExtensionHost['request']; started: Promise<ExtensionHostState>; pending: Delivery[]; detach(): void;
 };
-const shared = new Set(['configuration.update', 'documents.sync', 'editors.sync', 'window.theme']);
+const shared = new Set(['configuration.update', 'documents.sync', 'editors.sync', 'window.theme', 'workspace.operation']);
 const unavailable = () => new RpcError('HOST_UNAVAILABLE', 'La sesión de la extensión ya no está disponible.');
 
 /** The local supervisor owns the generation. Separate hosts start only for

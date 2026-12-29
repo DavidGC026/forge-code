@@ -290,6 +290,15 @@ export function createExtensionRuntime(
         }
         return result;
       }
+      if (envelope.method === 'editors.close') {
+        const { uri, version } = (envelope.payload ?? {}) as { uri?: unknown; version?: unknown };
+        if (!editorRequests || !envelope.extensionId || getWorkspaceTrustStatus().state !== 'trusted' ||
+            typeof uri !== 'string' || customResource(uri) || !Number.isSafeInteger(version)) return false;
+        await extensionFileSystem.authorise(envelope.extensionId, uri, 'read');
+        const document = documentMirror.get(uri);
+        if (!hostSession.current || !document || document.version !== version || document.isDirty) return false;
+        return editorRequests.close(uri, document.content);
+      }
       if (envelope.method === 'editors.show') {
         const body = envelope.payload as { uri?: unknown; preserveFocus?: unknown } | null;
         const uri = typeof body?.uri === 'string' ? body.uri : '';
@@ -417,7 +426,20 @@ export function createExtensionRuntime(
     activeUri: null,
   };
 
-  /** Applies the editor layout published by the renderer. */
+  async function fileOperation(event: import('./extensions/domain/workspace-glob').FileOperation, before = false) {
+    const root = localWorkspaceDir();
+    if (!root || !hostSession.current || extensionHost.state.status !== 'running' ||
+        getWorkspaceTrustStatus().state !== 'trusted') return;
+    const inside = (file: string) => {
+      const relative = path.relative(root, file);
+      return path.isAbsolute(file) && relative && relative !== '..' &&
+        !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+    };
+    if (!inside(event.path) || (event.kind === 'rename' && !inside(event.target))) return;
+    const method = before ? 'workspace.beforeOperation' : 'workspace.operation';
+    await extensionHost.request(method, event, { timeoutMs: before ? 3500 : 2000 }).catch(() => undefined);
+  }
+
   function syncExtensionEditors(raw: unknown): void {
     const payload = raw as { editors?: unknown; activeUri?: unknown } | null;
     editorLayout = {
@@ -430,7 +452,7 @@ export function createExtensionRuntime(
     });
   }
 
-  let editorRequests: Pick<EditorRequests, 'revealTree' | 'show' | 'prepare' | 'save' | 'apply' | 'cancel'> | undefined;
+  let editorRequests: Pick<EditorRequests, 'revealTree' | 'show' | 'prepare' | 'save' | 'close' | 'apply' | 'cancel'> | undefined;
   type SaveWorkspaceFile = (file: string, text: string, expected: string) => Promise<{ saved: boolean }>;
   let saveWorkspaceFile: SaveWorkspaceFile | undefined;
 
@@ -882,6 +904,7 @@ export function createExtensionRuntime(
     extensionUiBridge,
     extensionHealth,
     languageBridge,
+    fileOperation,
     syncExtensionEditors,
     configureExtensionEditors,
     syncExtensionDocument,

@@ -10,6 +10,7 @@ export type TerminalProcess = Pick<IPty, 'pid' | 'resize' | 'kill'> & {
 export type Launch = {
   executable?: string; args?: string[]; cwd?: string; cols?: number; rows?: number;
   env?: Record<string, string | null | undefined>; strictEnv?: boolean;
+  extend?: (env: NodeJS.ProcessEnv) => void;
 };
 
 let native: typeof import('node-pty') | undefined;
@@ -22,6 +23,7 @@ export function terminalEnvironment(options: Launch) {
     if (value === null) delete env[key];
     else if (value !== undefined) env[key] = value;
   }
+  if (!options.strictEnv) options.extend?.(env);
   return env;
 }
 

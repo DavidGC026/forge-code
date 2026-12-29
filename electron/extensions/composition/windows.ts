@@ -55,6 +55,22 @@ export class ExtensionWindows {
     return runtime;
   }
 
+  fileOperation(web: WebContents, event: import('../domain/workspace-glob').FileOperation) {
+    void this.windows.get(web)?.runtime.fileOperation(event);
+  }
+
+  async beforeFileOperation(web: WebContents, event: import('../domain/workspace-glob').FileOperation) {
+    const session = this.windows.get(web);
+    const folder = this.options.workspace(web);
+    await session?.runtime.fileOperation(event, true);
+    if (web.isDestroyed() || !session || folder !== this.options.workspace(web))
+      throw new Error('Se cerró la carpeta de origen.');
+  }
+
+  terminalEnvironment(web: WebContents, env: NodeJS.ProcessEnv) {
+    this.windows.get(web)?.runtime.desktopFeatures.environment.apply(env);
+  }
+
   open(window: BrowserWindow | null, uri: string) {
     if (!window || window.isDestroyed()) return Promise.resolve(false);
     return this.windows.get(window.webContents)?.runtime.desktopFeatures.links.open(uri) ?? Promise.resolve(false);

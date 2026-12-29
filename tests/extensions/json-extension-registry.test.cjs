@@ -217,3 +217,38 @@ test('upgrades localize existing presentation fields without changing the manife
   assert.equal(current.main, './old.js');
   assert.equal(config().extensions[record.id].displayName, '%title%');
 });
+
+test('una instalación plana recupera ajustes y comandos declarados sin promover permisos ni reescribir preferencias', t => {
+  const fs = require('node:fs'), path = require('node:path');
+  const { registry, root, record, file, config } = installation(t, {
+    main: './old.js',
+    capabilities: { untrustedWorkspaces: { supported: true } },
+    activationEvents: ['*'],
+    contributes: {
+      commands: [{ command: 'sample.run', title: 'Ejecutar' }],
+      configuration: { properties: { 'sample.enable': { type: 'boolean', default: true } } },
+      languages: [{ id: 'ignored' }],
+    },
+  });
+  record.dir = path.join(root, record.id);
+  fs.renameSync(file, path.join(record.dir, 'package.json'));
+  record.contributes = ['commands', 'configuration'];
+  record.commands = [];
+  record.languages = [];
+  record.contributionSchema = 10;
+  const result = registry.get(record.id);
+  assert.deepEqual(result.commands.map(c => c.command), ['sample.run']);
+  assert.equal(result.configuration[0].default, true);
+  assert.deepEqual(result.languages, []);
+  assert.equal(result.enabled, false);
+  assert.deepEqual(result.activationEvents, []);
+  assert.equal(result.capabilities.untrustedWorkspaces.supported, 'unsupported');
+  assert.deepEqual(config().extensions[record.id].commands, []);
+  assert.equal(config().extensions[record.id].contributionSchema, 10);
+});
+
+test('un ejecutable cambiado no añade comandos al inventario antiguo', t => {
+  const { registry, record } = installation(t);
+  record.commands = [];
+  assert.deepEqual(registry.get(record.id).commands, []);
+});

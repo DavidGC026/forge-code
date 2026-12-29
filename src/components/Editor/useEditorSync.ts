@@ -170,6 +170,25 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
 
   useEffect(() => {
     const api = window.electronAPI?.ext;
+    if (!api?.onCloseDocument) return;
+    const subscription = api.onCloseDocument(({ id, uri, expected }) => {
+      const state = useStore.getState();
+      const tab = state.openTabs.find(item => item.path === uri && !item.gitDiff);
+      if (!tab || tab.extension || tab.webview || tab.notebook || tab.imageDataUrl || tab.pinned ||
+          tab.isUnsaved || tab.content !== expected || state.agentWritingPaths.has(uri)) {
+        api.respondCloseDocument(id, false);
+        return;
+      }
+      void state.closeTab(tab.id).then(
+        closed => api.respondCloseDocument(id, closed),
+        () => api.respondCloseDocument(id, false),
+      );
+    });
+    return () => subscription.dispose();
+  }, []);
+
+  useEffect(() => {
+    const api = window.electronAPI?.ext;
     if (!api?.onSaveDocument) return;
     const subscription = api.onSaveDocument(({ id, uri, expected }) => {
       const state = useStore.getState();

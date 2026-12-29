@@ -307,6 +307,8 @@ test('the host api sends fsPath, decodes bytes and rebuilds FileSystemError', as
   });
 
   const bytes = await api.readFile('/w/a.txt');
+  assert.ok(bytes instanceof Uint8Array);
+  assert.equal(bytes.toString(), 'hola');
   assert.equal(Buffer.from(bytes).toString('utf8'), 'hola');
 
   // VS Code returns tuples here, and extensions destructure them.

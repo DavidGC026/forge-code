@@ -79,9 +79,11 @@ function entryPointCandidates(candidate: string): string[] {
     candidate,
     `${candidate}.js`,
     `${candidate}.cjs`,
+    `${candidate}.mjs`,
     `${candidate}.json`,
     path.join(candidate, 'index.js'),
     path.join(candidate, 'index.cjs'),
+    path.join(candidate, 'index.mjs'),
   ];
 }
 

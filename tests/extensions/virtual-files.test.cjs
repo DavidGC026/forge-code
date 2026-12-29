@@ -139,7 +139,9 @@ test('bytes de ida y vuelta, nombres Unicode, archivos protegidos y cruces de ra
   await fs.createDirectory(root + '/nuevo');
   const binary = root + '/nuevo/uno';
   await fs.writeFile(binary, Uint8Array.of(0, 255, 128, 1));
-  assert.deepEqual(await fs.readFile(binary), Uint8Array.of(0, 255, 128, 1));
+  const bytes = await fs.readFile(binary);
+  assert.ok(bytes instanceof Uint8Array);
+  assert.deepEqual([...bytes], [0, 255, 128, 1]);
   await assert.rejects(service.request({ action: 'read', key, uri: binary }), /UTF-8/);
   await fs.copy(binary, binary + '2');
   await fs.rename(binary, binary + '1');
@@ -275,4 +277,13 @@ test('rechaza una respuesta inventada del proveedor y no la transforma en un men
   await assert.rejects(fs.readDirectory(root), { code: 'Unavailable' });
   provider.stat = () => ({ type: 65, size: 1, ctime: 1, mtime: 1 });
   await assert.rejects(fs.stat(file), { code: 'Unavailable' });
+});
+
+test('los esquemas internos con guion bajo conservan el nombre y las barreras de montaje', () => {
+  const internal = '_review_files:/diff/abc';
+  assert.equal(mountAddress(internal).uri, internal);
+  assert.equal(resourceUri(internal).scheme, '_review_files');
+  assert.equal(resourcePath(resourceUri(internal)), internal);
+  for (const invalid of ['_review_files:/../etc', '_review_files:/%2Ftmp', '_review_files:/a?q', 'file:/etc'])
+    assert.equal(mountAddress(invalid), undefined);
 });

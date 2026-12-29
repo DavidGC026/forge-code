@@ -44,6 +44,10 @@ import type { UiHostEvent } from '../extensions/domain/workbench-ui';
 import { resourcePath } from './vscode-api/resource-uri';
 import type { WorkspaceFileEvent } from '../extensions/domain/workspace-glob';
 import { Uri } from './vscode-api/primitives';
+import { ExtensionDirectory, type ReadPackage } from './vscode-api/extensions';
+import { TerminalVariables } from './vscode-api/terminal-environment';
+import { WorkspaceFileEvents } from './vscode-api/file-events';
+import { HostTabs } from './vscode-api/tab-groups';
 import { OwnedEvents } from './vscode-api/owned-events';
 import { NotebookRegistry } from './notebook-registry';
 import { DocumentRegistry } from './document-registry';
@@ -71,6 +75,7 @@ export interface ExtensionRuntimeOptions {
   moduleSystem: ModuleSystemLike;
   /** `require`, injected: tests load fixtures without touching the real one. */
   loadModule: (entryPoint: string) => unknown;
+  readPackage?: ReadPackage;
   entryPointDeps: EntryPointResolverDeps;
   mementoStore: MementoStore;
   joinPath: (...segments: string[]) => string;
@@ -114,6 +119,9 @@ export class ExtensionRuntime {
   private readonly apis = new Map<string, unknown>();
   private readonly commands: HostCommandRegistry;
   private readonly events = new OwnedEvents();
+  private readonly directory: ExtensionDirectory;
+  private readonly tabs: HostTabs;
+  readonly fileEvents = new WorkspaceFileEvents();
   private readonly windows = new Map<string, HostWindowUi>();
   private readonly workspaces = new Map<string, ReturnType<typeof createWorkspaceApi>>();
   /** Shared: a document is the same object for every extension, exactly as
@@ -131,6 +139,7 @@ export class ExtensionRuntime {
 
   constructor(options: ExtensionRuntimeOptions) {
     this.options = options;
+    this.directory = new ExtensionDirectory(this.events, id => this.activate(id), options.readPackage);
     this.theme = new HostTheme(options.colorTheme);
     // Command ids are global, so the registry is shared; ownership inside it
     // is per extension, which is what `deactivate` needs to unwind.
@@ -193,7 +202,9 @@ export class ExtensionRuntime {
       warn: (owner, message) => options.log('warn', message, owner),
     });
     if (options.documents?.length) this.documents.reset(options.documents);
+    this.tabs = new HostTabs(this.documents);
     this.editors = new EditorRegistry(this.documents, {
+      layout: (items, active) => this.tabs.sync(items, active),
       setDecorations: (doc, type, ranges) => this.decorations.set(doc, type, ranges),
       // `editor.edit()` and `workspace.applyEdit` share one path, so the
       // version check cannot be skipped through the shorter one.
@@ -250,6 +261,7 @@ export class ExtensionRuntime {
       });
     }
 
+    this.directory.reset(this.loaded.values());
     // Nothing to load means nothing to intercept: a generation with no
     // activatable extensions leaves the module system untouched.
     if (descriptors.length === 0) return;
@@ -319,7 +331,13 @@ export class ExtensionRuntime {
       // The context exists before the module is loaded: an extension may call
       // `require('vscode')` at import time, and its facade must already be
       // attributable to it.
+      const environment = this.options.trusted && this.options.workspacePath && this.options.request &&
+        descriptor.target === 'node' && !this.options.workspacePath.startsWith('ssh://')
+        ? new TerminalVariables(entries => {
+          void this.options.request!('features.environment', entries, descriptor.id).catch(() => undefined);
+        }, this.options.workspacePath) : undefined;
       const context = createExtensionContext({
+        environment,
         descriptor,
         store: this.options.mementoStore,
         requestSecret: this.options.request && (operation => this.options.request!(
@@ -332,6 +350,7 @@ export class ExtensionRuntime {
           descriptor.id,
         ),
       });
+      context.extension = this.directory.get(descriptor.id)!;
       entry.context = context;
       this.windows.get(descriptor.id)?.resume();
       this.workspaces.get(descriptor.id)?.resume();
@@ -400,7 +419,7 @@ export class ExtensionRuntime {
 
     try {
       if (module && typeof module.deactivate === 'function') {
-        await (module.deactivate as () => unknown)();
+        await asExtension(id, () => (module.deactivate as () => unknown)());
       }
     } catch (err) {
       this.options.log('warn', `deactivate() lanzó: ${errorMessage(err)}`, id);
@@ -430,8 +449,11 @@ export class ExtensionRuntime {
     this.windows.clear();
     this.uninstallHook?.();
     this.uninstallHook = null;
+    this.directory.reset([]);
     this.theme.dispose();
     this.diagnostics.dispose();
+    this.fileEvents.dispose();
+    this.tabs.dispose();
     this.editors.dispose();
     this.documents.dispose();
   }
@@ -449,6 +471,7 @@ export class ExtensionRuntime {
       implemented: {
         ...this.features.api(extensionId),
         commands: this.commandsApiFor(extensionId),
+        extensions: this.directory.api(extensionId),
         languages: {
           ...this.diagnostics.api(extensionId), ...this.providers.api(extensionId),
           createLanguageStatusItem: this.uiFor(extensionId).status.createLanguageStatusItem,
@@ -558,6 +581,10 @@ export class ExtensionRuntime {
     const notebookEditors = this.features.books!.editors;
     const terminals = this.features.terminals?.api(extensionId);
     return {
+      tabGroups: this.tabs.api(extensionId, this.events, async (uri, version) => {
+        if (!this.options.trusted || !this.options.request || !this.loaded.get(extensionId)?.context) return false;
+        return await this.options.request('editors.close', { uri, version }, extensionId) === true;
+      }),
       ...notebookEditors.api(extensionId),
       get activeNotebookEditor() { return notebookEditors.active; },
       get visibleNotebookEditors() { return notebookEditors.visible; },
@@ -631,7 +658,7 @@ export class ExtensionRuntime {
 
   private workspaceApiFor(extensionId: string) {
     const workspace = createWorkspaceApi(this.options, this.documents, extensionId, this.notebooks, this.events, this.features.mounts);
-    Object.assign(workspace.api, this.features.books!.workspace(extensionId), this.features.virtual.workspace(extensionId),
+    Object.assign(workspace.api, this.fileEvents.api(extensionId, this.events), this.features.books!.workspace(extensionId), this.features.virtual.workspace(extensionId),
       this.features.mounts.workspace(extensionId));
     this.workspaces.set(extensionId, workspace);
     return workspace.api;
@@ -650,6 +677,14 @@ export class ExtensionRuntime {
         ? Object.keys(entry.exports as object)
         : [],
     };
+  }
+
+  beforeFileOperation(event: import('../extensions/domain/workspace-glob').FileOperation) {
+    return this.fileEvents.before(event, (owner, edit) => {
+      const workspace = this.workspaces.get(owner);
+      if (!workspace || !this.options.trusted || !this.loaded.get(owner)?.context) return Promise.resolve(false);
+      return workspace.api.applyEdit(edit);
+    });
   }
 
   acceptWorkspaceFileEvent(owner: string, event: WorkspaceFileEvent): void {

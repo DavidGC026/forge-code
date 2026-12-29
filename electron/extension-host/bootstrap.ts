@@ -1,3 +1,6 @@
+import { loadLocalModule } from './local-loader';
+import { handleExtensionRejections } from './rejections';
+import { readPackage } from './package-info';
 import Module from 'module';
 import path from 'path';
 import { ExtensionRuntime } from './extension-runtime';
@@ -15,7 +18,8 @@ export function createNodeRuntime(input: RuntimeFactoryInput, mementoStore = cre
     apiVersion: input.apiVersion,
     workspacePath: input.workspacePath,
     moduleSystem: Module as unknown as ModuleSystemLike,
-    loadModule: (entryPoint) => require(entryPoint),
+    readPackage,
+    loadModule: process.parentPort ? loadLocalModule : entryPoint => require(entryPoint),
     entryPointDeps: {
       realpath: (target) => {
         try {
@@ -75,6 +79,10 @@ export function attachParentPort(parentPort: HostParentPort): void {
     if (!port) return;
 
     const respond = createBootstrapResponder({
+      createRuntime: input => {
+        handleExtensionRejections(input.log);
+        return createNodeRuntime(input);
+      },
       now: () => Date.now(),
       nodeVersion: process.versions.node,
       // Main owns normal termination after acknowledging the reply. An

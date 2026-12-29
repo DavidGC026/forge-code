@@ -40,6 +40,8 @@ import * as Tasks from './task-types';
 import * as Actions from './action-types';
 import { Diagnostic, DiagnosticRelatedInformation, Location } from './diagnostics';
 import { VSCODE_ENUMS } from './enums';
+import { EnvironmentVariableMutatorType } from '../../extensions/domain/terminal-environment';
+import { TabInputText } from './tab-groups';
 import { createUnsupportedNamespace } from './unsupported';
 import type { UnsupportedApiReporter } from './unsupported';
 
@@ -92,12 +94,12 @@ export function createVscodeApi(options: VscodeFacadeOptions): Record<string, un
     Selection,
     TextEdit,
     WorkspaceEdit,
-    FileSystemError,
+    FileSystemError, TabInputText,
     Diagnostic,
     DiagnosticRelatedInformation,
     Location,
     RelativePattern,
-    TerminalExitReason, TerminalLocation,
+    EnvironmentVariableMutatorType, TerminalExitReason, TerminalLocation,
     ColorThemeKind, DecorationRangeBehavior, OverviewRulerLane,
     ThemeColor, ThemeIcon, TreeItem, TreeItemCollapsibleState, TreeItemCheckboxState,
     LanguageStatusSeverity: Object.freeze({ Information: 0, Warning: 1, Error: 2 }),

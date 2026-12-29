@@ -199,7 +199,7 @@ export class Uri {
   }
 
   static parse(value: string): Uri {
-    const match = /^(?:([a-zA-Z][a-zA-Z0-9+.-]*):)?(?:\/\/([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/
+    const match = /^(?:([a-zA-Z_][a-zA-Z0-9_+.-]*):)?(?:\/\/([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/
       .exec(value);
     if (!match) return Uri.file(value);
     const [, scheme, authority, uriPath, query, fragment] = match;

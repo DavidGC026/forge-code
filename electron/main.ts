@@ -645,7 +645,7 @@ ipcMain.handle('fs:writeFile', async (_event, filePath: string, content: string)
   }
 });
 
-ipcMain.handle('fs:createFile', async (_event, filePath: string) => {
+ipcMain.handle('fs:createFile', async (event, filePath: string) => {
   try {
     if (isRemoteWorkspacePath(filePath)) {
       const remote = parseRemoteWorkspaceUri(filePath);
@@ -658,14 +658,16 @@ ipcMain.handle('fs:createFile', async (_event, filePath: string) => {
     if (fs.existsSync(filePath)) {
       throw new Error('File already exists');
     }
-    fs.writeFileSync(filePath, '', 'utf-8');
+    await extensionWindows.beforeFileOperation(event.sender, { kind: 'create', path: filePath });
+    fs.writeFileSync(filePath, '', { encoding: 'utf-8', flag: 'wx' });
+    extensionWindows.fileOperation(event.sender, { kind: 'create', path: filePath });
     return true;
   } catch (err: any) {
     throw new Error(`Failed to create file: ${err.message}`);
   }
 });
 
-ipcMain.handle('fs:createDirectory', async (_event, dirPath: string) => {
+ipcMain.handle('fs:createDirectory', async (event, dirPath: string) => {
   try {
     if (isRemoteWorkspacePath(dirPath)) {
       const remote = parseRemoteWorkspaceUri(dirPath);
@@ -678,33 +680,37 @@ ipcMain.handle('fs:createDirectory', async (_event, dirPath: string) => {
     if (fs.existsSync(dirPath)) {
       throw new Error('Directory already exists');
     }
+    await extensionWindows.beforeFileOperation(event.sender, { kind: 'create', path: dirPath });
     fs.mkdirSync(dirPath, { recursive: true });
+    extensionWindows.fileOperation(event.sender, { kind: 'create', path: dirPath });
     return true;
   } catch (err: any) {
     throw new Error(`Failed to create directory: ${err.message}`);
   }
 });
 
-ipcMain.handle('fs:deleteItem', async (_event, itemPath: string) => {
+ipcMain.handle('fs:deleteItem', async (event, itemPath: string) => {
   try {
     if (isRemoteWorkspacePath(itemPath)) {
       const remote = parseRemoteWorkspaceUri(itemPath);
       await runSshCommand(remote.target, `rm -rf -- ${shellQuote(remote.path)}`);
       return true;
     }
+    await extensionWindows.beforeFileOperation(event.sender, { kind: 'delete', path: itemPath });
     const stat = fs.statSync(itemPath);
     if (stat.isDirectory()) {
       fs.rmSync(itemPath, { recursive: true, force: true });
     } else {
       fs.unlinkSync(itemPath);
     }
+    extensionWindows.fileOperation(event.sender, { kind: 'delete', path: itemPath });
     return true;
   } catch (err: any) {
     throw new Error(`Failed to delete: ${err.message}`);
   }
 });
 
-ipcMain.handle('fs:renameItem', async (_event, oldPath: string, newPath: string) => {
+ipcMain.handle('fs:renameItem', async (event, oldPath: string, newPath: string) => {
   try {
     if (isRemoteWorkspacePath(oldPath) || isRemoteWorkspacePath(newPath)) {
       if (!isRemoteWorkspacePath(oldPath) || !isRemoteWorkspacePath(newPath)) {
@@ -721,7 +727,9 @@ ipcMain.handle('fs:renameItem', async (_event, oldPath: string, newPath: string)
       );
       return true;
     }
+    await extensionWindows.beforeFileOperation(event.sender, { kind: 'rename', path: oldPath, target: newPath });
     fs.renameSync(oldPath, newPath);
+    extensionWindows.fileOperation(event.sender, { kind: 'rename', path: oldPath, target: newPath });
     return true;
   } catch (err: any) {
     throw new Error(`Failed to rename: ${err.message}`);
@@ -798,6 +806,7 @@ ipcMain.on('edit:selectAll', () => focusedContents()?.selectAll());
 const terminalBridge = new TerminalBridge({
   workspace: web => windowWorkspaces.get(web) ?? null,
   environment: () => claudeIdeServer.getTerminalEnv(),
+  extend: (web, env) => extensionWindows.terminalEnvironment(web, env),
   ssh: cwd => {
     if (!isRemoteWorkspacePath(cwd)) return;
     const remote = parseRemoteWorkspaceUri(cwd);

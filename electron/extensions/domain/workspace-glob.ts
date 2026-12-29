@@ -3,6 +3,10 @@ import { customResource } from './virtual-documents';
 import { RpcError } from './rpc-protocol';
 
 export interface WorkspaceGlob { base?: string; pattern: string }
+export type FileOperation = { path: string } & (
+  | { kind: 'create' | 'delete' }
+  | { kind: 'rename'; target: string }
+);
 export interface WorkspaceFileEvent { id: string; kind: 'create' | 'change' | 'delete'; uri: string }
 
 /** Remote resources retain their authority; path.join would corrupt `ssh://`. */

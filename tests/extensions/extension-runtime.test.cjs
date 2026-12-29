@@ -914,3 +914,43 @@ test('language fixture answers the nine navigation providers with the live works
   assert.deepEqual((await call('folding'))[0], { start: 0, end: 2, kind: 3 });
   assert.equal((await call('selections', { positions: [position] }))[0].length, 2);
 });
+
+test('el inventario de la generación expone solo paquetes admitidos y corta activaciones circulares', async () => {
+  const { ExtensionDirectory } = require('../../dist-electron/extension-host/vscode-api/extensions.js');
+  const { OwnedEvents } = require('../../dist-electron/extension-host/vscode-api/owned-events.js');
+  const { asExtension } = require('../../dist-electron/extension-host/owner.js');
+  const first = { descriptor: descriptorFor('healthy'), status: 'inactive' };
+  const next = { descriptor: descriptorFor('healthy', { id: 'forge-tests.other' }), status: 'inactive' };
+  const entries = new ExtensionDirectory(new OwnedEvents(), async id => {
+    if (id === next.descriptor.id) return asExtension(id, () => entries.get(first.descriptor.id).activate());
+    first.status = 'active';
+    first.exports = { ready: true };
+  });
+  entries.reset([first, next]);
+  const api = entries.api(first.descriptor.id);
+  const item = api.getExtension('FORGE-TESTS.HEALTHY');
+  assert.equal(item, api.all[0]);
+  assert.equal(api.getExtension('unavailable.extension'), undefined);
+  assert.equal(item.isActive, false);
+  await assert.rejects(asExtension(first.descriptor.id, () => api.all[1].activate()), /Ciclo/);
+  assert.deepEqual(await item.activate(), { ready: true });
+  assert.equal(item.isActive, true);
+  assert.equal(item.exports, first.exports);
+  let changed = 0;
+  api.onDidChange(() => changed++);
+  entries.reset([]);
+  assert.equal(changed, 1);
+  assert.deepEqual(api.all, []);
+  await assert.rejects(item.activate(), /disponible/);
+});
+
+test('un rechazo se atribuye sin divulgar texto privado y los fallos ajenos siguen al supervisor', () => {
+  const { reportRejection } = require('../../dist-electron/extension-host/rejections.js');
+  const { asExtension } = require('../../dist-electron/extension-host/owner.js');
+  const logs = [];
+  const log = (...args) => logs.push(args);
+  assert.equal(reportRejection(new Error('host'), log), false);
+  assert.equal(asExtension('one.test', () => reportRejection(new Error('PRIVATE'), log)), true);
+  assert.equal(logs[0][2], 'one.test');
+  assert.doesNotMatch(JSON.stringify(logs), /PRIVATE/);
+});

@@ -1,0 +1,9 @@
+{
+  "name": "module",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "type": "module",
+  "main": "./extension.js",
+  "activationEvents": ["onCommand:fixture.module.run"]
+}

@@ -254,6 +254,18 @@ export function createHostResponder(options: Required<Pick<BootstrapResponderOpt
           const result = await requireRuntime().acceptUiEvent(message.extensionId, message.payload as UiHostEvent);
           return reply(message, 'response', result ?? null);
         }
+        case 'workspace.beforeOperation':
+        case 'workspace.operation': {
+          const body = message.payload as import('../extensions/domain/workspace-glob').FileOperation;
+          if (typeof body?.path !== 'string' || !body.path || !(body.kind === 'create' || body.kind === 'delete' ||
+            (body.kind === 'rename' && typeof body.target === 'string' && body.target))) {
+            throw new RpcError('INVALID_PAYLOAD', 'Operación de archivo inválida.');
+          }
+          if (message.method === 'workspace.beforeOperation') {
+            await parent.run(message.id, () => requireRuntime().beforeFileOperation(body));
+          } else requireRuntime().fileEvents.accept(body);
+          return reply(message, 'response', { ok: true });
+        }
         case 'workspace.files.changed': {
           const body = message.payload as { id?: unknown; kind?: unknown; uri?: unknown } | null;
           if (!message.extensionId || typeof body?.id !== 'string' || typeof body.uri !== 'string'

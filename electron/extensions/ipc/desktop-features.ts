@@ -1,3 +1,4 @@
+import { TerminalEnvironment } from '../application/terminal-environment';
 import { NotebookBridge } from './notebooks';
 import type { NotebookOwner } from '../application/notebooks/service';
 import { BrowserWindow, shell, webContents } from 'electron';
@@ -73,8 +74,10 @@ export class DesktopFeatures {
   private scm: ScmService;
   private scmFeed = publishSnapshot('ext:scm', () => this.scm.snapshot(), 16);
 
+  readonly environment: TerminalEnvironment;
   private terminals?: ExtensionTerminals;
   constructor(private options: Options) {
+    this.environment = new TerminalEnvironment(options.trusted);
     const access = {
       trusted: options.trusted, workspace: options.workspace,
       authorise: (owner: string, target: string) => options.access.authorise(owner, target, 'read'),
@@ -152,7 +155,8 @@ export class DesktopFeatures {
     this.webviews.focused = focused;
     this.terminals = new ExtensionTerminals({
       monitor: (owner, task, cwd) => this.tasks.monitor(owner, task, cwd),
-      hub: bridge.sessions, start: startProcess, trusted: this.options.trusted, workspace: this.options.workspace,
+      hub: bridge.sessions, start: launch => startProcess({ ...launch, extend: this.environment.apply }),
+      trusted: this.options.trusted, workspace: this.options.workspace,
       authorise: (owner, target) => this.options.access.authorise(owner, target, 'read'),
       client: () => {
         const client = focused();
@@ -170,6 +174,7 @@ export class DesktopFeatures {
 
   begin(records: FeatureOwner[], renderers?: NotebookOwner[], desktop = records) {
     this.consent.reset();
+    this.environment.begin(desktop.map(owner => owner.id));
     this.webviews.service.begin(desktop);
     this.notebooks.service.begin(records, renderers);
     this.terminals?.begin([projectTaskOwner, ...desktop.map(record => record.id)]);
@@ -200,6 +205,7 @@ export class DesktopFeatures {
     if (method === 'features.tests') return this.tests.update(owner, data as TestUpdate);
     if (method === 'features.tasks.configured') return this.tasks.configuredFor(owner, data);
     if (method === 'features.tasks') return this.tasks.update(owner, data as TaskUpdate);
+    if (method === 'features.environment') return this.environment.update(owner, data);
     if (method === 'features.terminal') return this.terminals?.handle(owner, data as TerminalAction) ?? false;
     if (method === 'features.auth.register') return this.auth.register(owner, data as AuthRegistration);
     if (method === 'features.auth.resolve') return this.auth.resolve(owner, (data as { id: string })?.id);

@@ -1,0 +1,15 @@
+{
+  "name": "interop",
+  "displayName": "Forge · Interoperabilidad",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "fixture.interop.state", "title": "Consultar activación" },
+      { "command": "fixture.interop.close", "title": "Cerrar pestaña de prueba" }
+    ]
+  }
+}

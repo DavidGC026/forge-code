@@ -18,7 +18,7 @@ export class EditorRequests {
 
   register(web: Electron.WebContents) {
     const ipcMain = web.ipc;
-    for (const channel of ['shown', 'editsApplied', 'saved', 'treeShown']) {
+    for (const channel of ['shown', 'editsApplied', 'saved', 'closed', 'treeShown']) {
       ipcMain.on('ext:editor:' + channel, (event, id: number, ok: boolean) => {
         const entry = this.pending.get(id);
         if (entry?.window === event.sender && entry.channel === channel && event.senderFrame === event.sender.mainFrame) {
@@ -88,6 +88,9 @@ export class EditorRequests {
 
   apply = (uri: string, edits: unknown[], expected: string) =>
     this.send(uri, 'applyEdits', 'editsApplied', { edits, expected }, this.windows.get(uri));
+
+  close = (uri: string, expected: string) =>
+    this.send(uri, 'close', 'closed', { expected }, this.windows.get(uri));
 
   save = (uri: string, expected: string) =>
     this.send(uri, 'save', 'saved', { expected }, this.windows.get(uri));

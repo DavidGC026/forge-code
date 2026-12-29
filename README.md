@@ -83,6 +83,8 @@ los proveedores de autenticación registrados por extensiones.
 En Preferencias puedes elegir el **Formateador** y activar **Formato al escribir**.
 Se comprobaron [Prettier 10.4.0 y ESLint 2.4.4](./docs/extensions-public-corpus.md)
 en Linux con formato, diagnósticos y correcciones desde **Ctrl+.**
+También se probó la [activación de cinco extensiones juntas](./docs/extensions-public-corpus.md#activación-conjunta-en-un-perfil-anterior),
+incluidos el arranque y la detención de Live Server.
 La [verificación en Linux](./docs/extensions-phase4-progress.md) incluye un VSIX
 con una lista de selección y validación de texto en el editor empaquetado. Consulta la
 [matriz de compatibilidad](./docs/extensions-compatibility.md) antes de

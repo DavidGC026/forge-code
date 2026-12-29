@@ -107,7 +107,10 @@ export function createFileSystemApi(request: FileSystemRequest, writable?: (sche
     },
     async readFile(uri: Uri | string): Promise<Uint8Array> {
       const answer = await call('readFile', { uri: pathOf(uri) }) as { data?: unknown };
-      return asBytes(answer?.data);
+      const bytes = asBytes(answer?.data);
+      // Node extensions commonly decode package.json with readFile(...).toString().
+      // A Buffer is also a Uint8Array. Workers keep the platform typed array.
+      return typeof Buffer === 'undefined' ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     },
     async writeFile(uri: Uri | string, content: Uint8Array) {
       await call('writeFile', {

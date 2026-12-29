@@ -219,6 +219,7 @@ export interface EditorLayoutSelection {
 export interface EditorLayoutEntry {
   uri: string;
   viewColumn: number;
+  pinned?: boolean;
   selections: EditorLayoutSelection[];
   visibleRanges?: { startLine: number; endLine: number }[];
 }
@@ -261,7 +262,7 @@ export class EditorSyncService {
 /** Builds the layout from the workbench's own vocabulary (tabs + caret), so
  *  the component that knows Monaco does not have to know the wire shape. */
 export function buildEditorLayout(
-  tabs: readonly { path: string }[],
+  tabs: readonly { path: string; pinned?: boolean }[],
   activePath: string | null,
   selectionsByPath: Readonly<Record<string, EditorLayoutSelection[]>> = {},
 ): EditorLayout {
@@ -272,6 +273,7 @@ export function buildEditorLayout(
       // Forge has a single editor group today; saying 1 (instead of
       // inventing columns) keeps an extension's `viewColumn` check honest.
       viewColumn: 1,
+      ...(tab.pinned && { pinned: true }),
       selections: selectionsByPath[tab.path] ?? [
         { anchorLine: 0, anchorCharacter: 0, activeLine: 0, activeCharacter: 0 },
       ],

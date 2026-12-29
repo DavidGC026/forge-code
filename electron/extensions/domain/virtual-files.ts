@@ -35,7 +35,7 @@ export function mountName(name: unknown): name is string {
  * ambiguous separators before URI parsing can silently normalize them. */
 export function mountAddress(raw: unknown): MountedAddress | undefined {
   if (typeof raw !== 'string' || raw.length > 4096 || /[\0-\x1f\x7f\\?#]/.test(raw)) return;
-  const match = /^([a-z][a-z0-9+.-]+):(?:\/\/([^/]*))?(\/.*)$/.exec(raw);
+  const match = /^([a-z_][a-z0-9_+.-]+):(?:\/\/([^/]*))?(\/.*)$/.exec(raw);
   if (!match || !contentScheme(match[1])) return;
   try {
     const [, scheme, encoded, path] = match;
