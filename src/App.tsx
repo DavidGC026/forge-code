@@ -17,6 +17,7 @@ import AIPanel from './components/AIPanel/AIPanel';
 import { Bot, Eraser, Maximize2, MessageSquare, Minimize2, RotateCcw, Terminal as TerminalIcon, X } from 'lucide-react';
 import type { ClaudeIdeEditorState } from './types';
 import { lspClient } from './lsp/client';
+import { semanticPalette } from './extensions/themePalette';
 import { monacoProviders } from './extensions/language';
 import { diagnosticMarkers } from './extensions/diagnosticMarkers';
 import { contextKeys } from './extensions/contextKeys';
@@ -319,6 +320,12 @@ export default function App() {
     });
     return () => lspClient.setProblemsHandler(null);
   }, []);
+
+  const colorTheme = useStore(state => state.activeTheme);
+  const activeExtensions = useStore(state => state.installedExtensions);
+  useEffect(() => monacoProviders.setSemanticPalette(
+    semanticPalette(activeExtensions, colorTheme),
+  ), [activeExtensions, colorTheme]);
 
   const defaultFormatter = useStore(state => state.defaultFormatter);
   useEffect(() => monacoProviders.setFormatter(defaultFormatter), [defaultFormatter]);

@@ -256,7 +256,9 @@ ofrecer completado, ayuda al pasar el cursor, firmas y acciones rápidas.
 La navegación entre archivos incluye definiciones y referencias. El explorador
 combina símbolos de las extensiones con los del servidor integrado. F2
 permite renombrar símbolos con revisión de cambios entre archivos.
-Hay proveedores de enlaces, colores, pistas y edición vinculada.
+Hay proveedores de enlaces, colores, pistas y edición vinculada. El
+resaltado semántico recibe resultados completos, por rango o incrementales
+y conserva la gramática de las regiones sin clasificación.
 Se verificaron [Prettier y ESLint](./extensions-public-corpus.md) en Linux. El [progreso del Milestone 5](./extensions-phase5-progress.md)
 detalla la integración con el LSP y las pruebas de cada proveedor.
 
@@ -381,8 +383,10 @@ está en [la verificación](./verification-2026-10-31.md).
 
 Los incrementos 4.0–4.6 están implementados. El [progreso del Milestone 4](./extensions-phase4-progress.md)
 recoge la prueba del VSIX interactivo y del llavero, con sus límites.
-El [Milestone 5](./extensions-phase5-progress.md) ya integra colecciones de
-diagnósticos. Siguen los selectores de documento y los proveedores cancelables.
+El [Milestone 5](./extensions-phase5-progress.md) cubre los proveedores
+de lenguaje del plan con fixtures y dos VSIX de Open VSX. El
+[Milestone 6](./extensions-phase6-progress.md) integra la barra de estado
+y los indicadores por lenguaje. La matriz indica las limitaciones vigentes.
 
 Diseño: [extensions-phase3-design.md](./extensions-phase3-design.md).
 Progreso del kernel: [extensions-phase3-progress.md](./extensions-phase3-progress.md).

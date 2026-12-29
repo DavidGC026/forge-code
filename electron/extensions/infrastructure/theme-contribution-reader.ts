@@ -36,6 +36,7 @@ function readTheme(
       ...parent,
       ...raw,
       colors: { ...jsonObject(parent.colors), ...jsonObject(raw.colors) },
+      semanticTokenColors: { ...jsonObject(parent.semanticTokenColors), ...jsonObject(raw.semanticTokenColors) },
       tokenColors: [
         ...(Array.isArray(parent.tokenColors) ? parent.tokenColors : []),
         ...(Array.isArray(raw.tokenColors) ? raw.tokenColors : []),

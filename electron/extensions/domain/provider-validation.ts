@@ -1,3 +1,4 @@
+import { validLegend, validSemanticResult, type TokenLegend } from './semantic-tokens';
 import { ticket, validColor, validColors, validHint } from './document-features';
 import { validTarget, validSymbols } from './navigation';
 import { validSpan } from './diagnostics';
@@ -32,11 +33,16 @@ export function providerDefinition(value: ProviderDefinition): ProviderDefinitio
     if (!language && !scheme && !pattern && !notebookType) invalid();
     return { language, scheme, pattern, notebookType };
   });
+  let legend: TokenLegend | undefined;
+  if (value.kind === 'semantic' || value.kind === 'semanticRange') {
+    if (!validLegend(value.legend)) invalid();
+    legend = { tokenTypes: [...value.legend.tokenTypes], tokenModifiers: [...value.legend.tokenModifiers] };
+  }
   const actionKinds = value.actionKinds;
   if (actionKinds && (!Array.isArray(actionKinds) || actionKinds.length > 64 ||
       actionKinds.some(k => typeof k !== 'string' || k.length > 256))) invalid();
   return { id: value.id, kind: value.kind, filters, triggers: names(value.triggers),
-    retriggers: names(value.retriggers), actionKinds: actionKinds?.slice() };
+    retriggers: names(value.retriggers), actionKinds: actionKinds?.slice(), ...(legend && { legend }) };
 }
 
 export function validInput(kind: ProviderKind, input: ProviderInput) {
@@ -51,6 +57,10 @@ export function validInput(kind: ProviderKind, input: ProviderInput) {
   if (position && !validPosition(position)) return false;
   if (input.includeDeclaration !== undefined && typeof input.includeDeclaration !== 'boolean') return false;
   if (input.resolve !== undefined && (!ticket(input.resolve) || (kind !== 'links' && kind !== 'inlays'))) return false;
+  if (input.previous !== undefined && (kind !== 'semantic' || typeof input.previous !== 'string' ||
+      !/^\d{1,16}$/.test(input.previous))) return false;
+  if (kind === 'semantic') return true;
+  if (kind === 'semanticRange') return !!range;
   if (kind === 'links') return true;
   if (kind === 'inlays') return !!range || !!input.resolve;
   if (kind === 'colors') return input.color === undefined ? !range : !!range && validColor(input.color);
@@ -72,10 +82,12 @@ export function validInput(kind: ProviderKind, input: ProviderInput) {
   return !!position;
 }
 
-export function validOutput(kind: ProviderKind, output: ProviderOutput | null) {
+export function validOutput(kind: ProviderKind, output: ProviderOutput | null, legend?: TokenLegend) {
   if (!output || kind !== output.kind) return false;
   const validEdit = (item: unknown) => isTextEditPayload(item) && validSpan(item);
   switch (output.kind) {
+    case 'semantic':
+    case 'semanticRange': return validLegend(legend) && validSemanticResult(output.value, legend);
     case 'links':
       return Array.isArray(output.value) && output.value.length <= 2000 && output.value.every(item => item &&
         (item.tooltip === undefined || (typeof item.tooltip === 'string' && item.tooltip.length <= 1024)) &&

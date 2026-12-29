@@ -21,6 +21,7 @@ const DECLARATIVE_FAMILIES: DeclarativeFamily[] = [
   'commands',
   'keybindings',
   'grammars',
+  'semanticTokenScopes',
   'menus',
 ];
 
@@ -44,6 +45,7 @@ export class DeclarativeCompatibilityAnalyzer implements ExtensionCompatibilityA
       commands: extension.commands.length,
       keybindings: extension.keybindings.length,
       grammars: extension.grammars.length,
+      semanticTokenScopes: extension.semanticTokenScopes?.length ?? 0,
       menus: extension.menus.length,
     };
 

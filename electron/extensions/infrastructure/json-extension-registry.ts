@@ -1,3 +1,4 @@
+import { readSemanticScopes } from '../domain/semantic-tokens';
 import type { ExtensionRegistry } from '../application/ports/extension-registry';
 import { defaultExtensionCapabilities } from '../domain/extension-manifest';
 import type {
@@ -238,6 +239,7 @@ export function decodeInstalledExtensionRecord(
     commands: commands(raw.commands),
     keybindings: keybindings(raw.keybindings),
     grammars: grammars(raw.grammars),
+    ...(Array.isArray(raw.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(raw.semanticTokenScopes) }),
     menus: menus(raw.menus),
     capabilities: capabilities(raw.capabilities),
     dir: raw.dir,

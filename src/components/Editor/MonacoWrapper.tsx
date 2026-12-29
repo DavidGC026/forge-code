@@ -340,6 +340,7 @@ export default function MonacoWrapper() {
           cursorBlinking: 'smooth',
           cursorSmoothCaretAnimation: 'on',
           renderLineHighlight: 'all',
+          'semanticHighlighting.enabled': true,
           formatOnType,
           linkedEditing,
           inlayHints: { enabled: inlayHints ? 'on' : 'off' },

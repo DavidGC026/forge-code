@@ -20,7 +20,7 @@ resultados que el modelo de fallos del diseño §6 distingue:
 | `watching` | Watchers, cancelación y búsquedas (4.4) |
 | `language` | Diagnósticos, formato de documento y selección, formato al escribir, sugerencias, hover cancelable, firmas, acciones rápidas, CodeLens, cambio de nombre con F2 y navegación entre `origen.txt` y `definición final.txt`. `detalles.txt` muestra pistas, colores, enlaces y edición vinculada |
 | `save` | Apertura de una pestaña secundaria, edición y guardado |
-| `semantic` | Lenguaje Mirador por nombre exacto, patrón o sufijo. Gramática TextMate y activación implícita |
+| `semantic` | Lenguaje Mirador por nombre exacto, patrón o sufijo. Gramática TextMate, activación implícita, tokens completos, incrementales y por rango y tema heredado |
 | `secrets` | Persistencia y eventos de secretos con datos sintéticos (4.6) |
 | `status` | Contador con argumentos privados del host, mensaje temporal y estado por lenguaje |
 | `workbench` | Selección, validación, salida, progreso y permisos de portapapeles (4.5) |

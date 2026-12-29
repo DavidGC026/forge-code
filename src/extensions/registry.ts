@@ -16,7 +16,9 @@ import type * as MonacoNS from 'monaco-editor';
 
 type Monaco = typeof MonacoNS;
 
-import type { ExtensionTheme, InstalledExtension } from '../types';
+import { convertVsCodeTheme } from './themePalette';
+export { convertVsCodeTheme } from './themePalette';
+import type { InstalledExtension } from '../types';
 import {
   ContributionRegistry,
   type ContributionApplier,
@@ -33,133 +35,6 @@ let monacoInstance: Monaco | null = null;
 let pendingExtensions: InstalledExtension[] = [];
 const registeredThemeIds = new Set<string>();
 const registeredLanguageIds = new Set<string>();
-
-// ── Theme conversion ─────────────────────────────────────────────────────
-
-/**
- * TextMate scope → Monaco (monarch) token mapping, ordered so the first
- * match wins for a given scope. Monaco's built-in tokenizers are far less
- * granular than TextMate, so this is an approximation: enough for the
- * theme's overall palette (comments, strings, keywords, numbers, types…)
- * to come through.
- */
-const SCOPE_TO_TOKEN: [string, string][] = [
-  ['comment', 'comment'],
-  ['punctuation.definition.comment', 'comment'],
-  ['string.regexp', 'regexp'],
-  ['string', 'string'],
-  ['constant.numeric', 'number'],
-  ['constant.character', 'string.escape'],
-  ['constant.language', 'keyword'],
-  ['constant', 'constant'],
-  ['variable.parameter', 'variable.parameter'],
-  ['variable.language', 'variable.predefined'],
-  ['variable', 'variable'],
-  ['support.variable', 'variable'],
-  ['keyword.operator', 'operator'],
-  ['keyword.control', 'keyword'],
-  ['keyword', 'keyword'],
-  ['storage.type', 'keyword'],
-  ['storage.modifier', 'keyword'],
-  ['storage', 'keyword'],
-  ['entity.name.function', 'function'],
-  ['support.function', 'function'],
-  ['meta.function-call', 'function'],
-  ['entity.name.type', 'type'],
-  ['entity.name.class', 'type'],
-  ['entity.other.inherited-class', 'type'],
-  ['support.type', 'type'],
-  ['support.class', 'type'],
-  ['entity.name.namespace', 'namespace'],
-  ['entity.name.tag', 'tag'],
-  ['punctuation.definition.tag', 'tag'],
-  ['entity.other.attribute-name', 'attribute.name'],
-  ['support.type.property-name', 'key'],
-  ['meta.object-literal.key', 'key'],
-  ['punctuation', 'delimiter'],
-  ['meta.brace', 'delimiter'],
-  ['markup.heading', 'strong'],
-  ['markup.bold', 'strong'],
-  ['markup.italic', 'emphasis'],
-  ['invalid', 'invalid'],
-];
-
-function scopeToTokens(scope: string): string[] {
-  const tokens: string[] = [];
-  for (const [prefix, token] of SCOPE_TO_TOKEN) {
-    if (scope === prefix || scope.startsWith(prefix + '.') || scope.startsWith(prefix + ' ')) {
-      tokens.push(token);
-      break;
-    }
-  }
-  return tokens;
-}
-
-function normalizeColor(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const v = value.trim();
-  // Monaco accepts #RGB, #RGBA, #RRGGBB, #RRGGBBAA.
-  if (/^#[0-9a-fA-F]{3,8}$/.test(v)) return v;
-  return null;
-}
-
-function themeBase(theme: ExtensionTheme): MonacoNS.editor.BuiltinTheme {
-  const hint = `${theme.uiTheme} ${theme.data?.type ?? ''}`.toLowerCase();
-  if (hint.includes('hc-light')) return 'hc-light';
-  if (hint.includes('hc')) return 'hc-black';
-  if (hint.includes('light') || hint.includes('vs ') || theme.uiTheme === 'vs') return 'vs';
-  return 'vs-dark';
-}
-
-export function convertVsCodeTheme(
-  theme: ExtensionTheme,
-): MonacoNS.editor.IStandaloneThemeData {
-  const rules: MonacoNS.editor.ITokenThemeRule[] = [];
-  const seen = new Set<string>();
-
-  for (const entry of theme.data?.tokenColors ?? []) {
-    if (!entry || !entry.settings) continue;
-    const scopes = Array.isArray(entry.scope)
-      ? entry.scope
-      : typeof entry.scope === 'string'
-        ? entry.scope.split(',').map((s) => s.trim())
-        : ['']; // no scope → default token
-    const foreground = normalizeColor(entry.settings.foreground)?.slice(1);
-    const fontStyle = typeof entry.settings.fontStyle === 'string' ? entry.settings.fontStyle : undefined;
-    if (!foreground && fontStyle === undefined) continue;
-
-    for (const scope of scopes) {
-      const targets = scope === '' ? [''] : scopeToTokens(scope);
-      for (const token of targets) {
-        // Later tokenColors entries override earlier ones (VSCode semantics):
-        // remove any previous rule for the same token before pushing.
-        if (seen.has(token)) {
-          const idx = rules.findIndex((r) => r.token === token);
-          if (idx >= 0) rules.splice(idx, 1);
-        }
-        seen.add(token);
-        rules.push({
-          token,
-          ...(foreground ? { foreground } : {}),
-          ...(fontStyle !== undefined ? { fontStyle } : {}),
-        });
-      }
-    }
-  }
-
-  const colors: Record<string, string> = {};
-  for (const [key, value] of Object.entries(theme.data?.colors ?? {})) {
-    const color = normalizeColor(value);
-    if (color) colors[key] = color;
-  }
-
-  return {
-    base: themeBase(theme),
-    inherit: true,
-    rules,
-    colors,
-  };
-}
 
 // ── Snippets ─────────────────────────────────────────────────────────────
 

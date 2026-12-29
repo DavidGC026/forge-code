@@ -346,6 +346,8 @@ export interface ExtensionTheme {
   data: {
     type?: string;
     colors?: Record<string, string>;
+    semanticHighlighting?: boolean;
+    semanticTokenColors?: Record<string, unknown>;
     tokenColors?: {
       scope?: string | string[];
       settings?: { foreground?: string; background?: string; fontStyle?: string };
@@ -613,6 +615,7 @@ export interface InstalledExtension {
   /** Keybindings this extension declares (`contributes.keybindings`). */
   keybindings: ExtensionKeybinding[];
   /** TextMate grammars this extension declares (`contributes.grammars`). */
+  semanticTokenScopes?: import('../electron/extensions/domain/semantic-tokens').SemanticScope[];
   grammars: ExtensionGrammar[];
   /** Menu items this extension declares (`contributes.menus`). */
   menus: ExtensionMenuItem[];

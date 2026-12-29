@@ -1,3 +1,4 @@
+import { readSemanticScopes } from '../domain/semantic-tokens';
 import type { ManifestReader } from '../application/ports/manifest-reader';
 import type {
   ExtensionCapabilitiesManifest,
@@ -405,6 +406,7 @@ export class VscodeManifestReader implements ManifestReader {
       commands: normalizeCommands(contributes),
       keybindings: normalizeKeybindings(contributes),
       grammars: normalizeGrammars(contributes),
+      ...(Array.isArray(contributes.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(contributes.semanticTokenScopes) }),
       menus: normalizeMenus(contributes),
       capabilities: normalizeCapabilities(manifest),
     };

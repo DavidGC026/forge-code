@@ -65,6 +65,7 @@ El motor declarativo cerró en el Milestone 2.
 | Renombrar símbolo | `partial` | `prepareRename` y `provideRenameEdits` desde F2, paleta y menú. Revisión entre archivos y un paso de deshacer en el editor activo. Sin renombrado físico de archivos |
 | Enlaces del documento | `partial` | Enlaces directos o diferidos a archivos y SSH con comprobación de ruta. HTTPS con confirmación. Se excluyen los URI de comando |
 | Colores y pistas | `partial` | Muestras, presentaciones, pistas con partes y resolución al pasar el cursor. Edición vinculada opcional. Sin comandos en las pistas ni expresiones regulares propias del proveedor |
+| Resaltado semántico | `partial` | Proveedores de documento y rango, actualizaciones parciales, invalidación, `semanticTokenColors` y `semanticTokenScopes`. Sin tokens multilínea o solapados |
 | Servidores de lenguaje | `partial` | El cliente de ESLint ejecuta su propio servidor. [Resultados en Linux](./extensions-public-corpus.md). El LSP integrado funciona en paralelo |
 | DAP/tasks/testing | `unsupported` | Falta exponer estas API a las extensiones |
 | Barra de estado | `partial` | Indicadores por prioridad, lado y selector, ayuda en texto, comandos de extensión y mensajes temporales. Colores e iconos parciales |

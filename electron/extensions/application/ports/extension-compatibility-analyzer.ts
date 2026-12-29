@@ -16,6 +16,7 @@ export interface LoadedContributionCounts {
   keybindings: number;
   /** TextMate grammars whose source loaded from disk. */
   grammars: number;
+  semanticTokenScopes: number;
   /** Menu items surfaced in workbench context menus (declared inline). */
   menus: number;
 }

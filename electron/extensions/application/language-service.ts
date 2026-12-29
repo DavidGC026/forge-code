@@ -160,7 +160,7 @@ export class LanguageService {
     try {
       const output = await this.ports.request(provider.owner, { id: provider.id, requestId, uri, version, input });
       if (this.pending.get(key) !== entry || this.ports.version(uri) !== version ||
-          !validOutput(provider.kind, output) || JSON.stringify(output).length > 4 * 1024 * 1024) return null;
+          !validOutput(provider.kind, output, provider.legend) || JSON.stringify(output).length > 4 * 1024 * 1024) return null;
       if (output?.kind === 'links' || output?.kind === 'inlays') {
         for (const item of output.value) {
           if (item.handle === undefined) continue;

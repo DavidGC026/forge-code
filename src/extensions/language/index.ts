@@ -7,6 +7,8 @@ import { enabledProviders, formatterOwners } from './formatters';
 import { codeActions } from './actions';
 import { documentFeatures } from './documentFeatures';
 import { renames } from './rename';
+import type { SemanticPalette } from '../themePalette';
+import { semantics } from './semantics';
 import { primary } from './primary';
 
 class MonacoProviders {
@@ -45,6 +47,18 @@ class MonacoProviders {
       } catch { return []; }
       finally { signal.removeEventListener('abort', cancel); }
     });
+  }
+
+  private palette: SemanticPalette = { enabled: true, choices: [] };
+  setSemanticPalette(palette: SemanticPalette) {
+    if (JSON.stringify(this.palette) === JSON.stringify(palette)) return;
+    this.palette = palette;
+    for (const { key, legend } of this.state.providers) {
+      if (!legend) continue;
+      this.applied.get(key)?.dispose();
+      this.applied.delete(key);
+    }
+    this.sync();
   }
 
   private choice = 'auto';
@@ -121,7 +135,7 @@ class MonacoProviders {
       const binding = new ProviderBinding(this.monaco, entry, this.api, this.docs);
       try {
         const registration = primary(binding) ?? codeActions(binding) ?? renames.register(binding)
-          ?? documentFeatures(binding, this.open) ?? navigation(binding, this.open);
+          ?? semantics(binding, this.palette) ?? documentFeatures(binding, this.open) ?? navigation(binding, this.open);
         if (!registration) { binding.dispose(); continue; }
         this.applied.set(entry.key, { dispose() {
           binding.dispose();

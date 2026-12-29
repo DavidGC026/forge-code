@@ -28,6 +28,8 @@ export function serializeProviderOutput(kind: ProviderKind, data: unknown, uri?:
   if (data == null) return null;
   switch (kind) {
     default: return navigationOutput(kind, data, uri);
+    case 'semantic':
+    case 'semanticRange':
     case 'colors':
     case 'links':
     case 'linked':

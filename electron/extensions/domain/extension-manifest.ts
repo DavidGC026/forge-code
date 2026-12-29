@@ -181,6 +181,7 @@ export interface NormalizedExtensionManifest {
   /** Keybindings declared under `contributes.keybindings`. */
   keybindings: ExtensionKeybindingManifest[];
   /** TextMate grammars declared under `contributes.grammars`. */
+  semanticTokenScopes?: import('./semantic-tokens').SemanticScope[];
   grammars: ExtensionGrammarManifest[];
   /** Menu items declared under `contributes.menus`, flattened. */
   menus: ExtensionMenuItemManifest[];

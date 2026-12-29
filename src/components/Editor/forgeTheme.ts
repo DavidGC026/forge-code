@@ -86,6 +86,14 @@ export function defineForgeTheme(monaco: typeof import('monaco-editor')) {
 
       // Functions / methods — cool contrast against the brick palette
       { token: 'function', foreground: '73C6B6' },
+      { token: 'function.declaration', foreground: '73C6B6', fontStyle: 'bold' },
+      { token: 'method.declaration', foreground: '73C6B6', fontStyle: 'bold' },
+      { token: 'variable.readonly', foreground: 'D19A66' },
+      { token: 'parameter', foreground: 'C98575' },
+      { token: 'enum', foreground: 'E5C07B' },
+      { token: 'interface', foreground: 'E5C07B' },
+      { token: 'struct', foreground: 'E5C07B' },
+      { token: 'enumMember', foreground: 'D19A66' },
       { token: 'support.function', foreground: '73C6B6' },
       { token: 'entity.name.function', foreground: '73C6B6' },
       { token: 'method', foreground: '73C6B6' },

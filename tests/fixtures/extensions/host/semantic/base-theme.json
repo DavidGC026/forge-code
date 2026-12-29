@@ -1,0 +1,11 @@
+{
+  "type": "dark",
+  "semanticHighlighting": true,
+  "colors": { "editor.background": "#202128", "editor.foreground": "#D8D9E0" },
+  "tokenColors": [
+    { "scope": "keyword.control", "settings": { "foreground": "#D5897A" } },
+    { "scope": "string.quoted", "settings": { "foreground": "#B2CA90" } },
+    { "scope": "comment", "settings": { "foreground": "#9FA8C0", "fontStyle": "italic" } }
+  ],
+  "semanticTokenColors": { "variable": "#BCD7FB" }
+}

@@ -1,10 +1,11 @@
+import type { SemanticResult, TokenLegend } from './semantic-tokens';
 import type { DocumentOutputs, RGBA } from './document-features';
 import { locationKinds, type NavigationOutputs, type RevealQuery } from './navigation';
 import type { Span } from './diagnostics';
 import type { TextEditPayload } from './text-edits';
 
 export const providerKinds = [
-  'links', 'colors', 'inlays', 'linked',
+  'semantic', 'semanticRange', 'links', 'colors', 'inlays', 'linked',
   ...locationKinds, 'highlights', 'symbols', 'folding', 'selections', 'rename',
   'format', 'rangeFormat', 'typeFormat', 'hover', 'completion', 'signature', 'actions', 'lenses',
 ] as const;
@@ -23,6 +24,7 @@ export type ProviderDefinition = {
   triggers: string[];
   retriggers: string[];
   actionKinds?: string[];
+  legend?: TokenLegend;
 };
 export type ProviderChange = { op: 'register'; definition: ProviderDefinition } | { op: 'dispose' | 'refresh'; id: number };
 export type RegisteredProvider = ProviderDefinition & { owner: string; key: number };
@@ -31,6 +33,7 @@ export interface ProviderSnapshot {
   providers: RegisteredProvider[];
 }
 export type ProviderInput = {
+  previous?: string;
   newName?: string;
   color?: RGBA;
   resolve?: number;
@@ -66,6 +69,8 @@ export type RenameResult =
   | { phase: 'edit'; handle: number; files: number; edits: number }
   | { phase: 'reject'; message: string };
 export type ProviderOutputs = NavigationOutputs & DocumentOutputs & {
+  semantic: SemanticResult;
+  semanticRange: SemanticResult;
   rename: RenameResult;
   actions: (ActionHandle & { kind?: string; preferred?: boolean; disabled?: string })[];
   lenses: (ActionHandle & { range: Span })[];

@@ -181,6 +181,7 @@ function entryToPayload(
     commands: entry.commands.length,
     keybindings: entry.keybindings.length,
     grammars: grammars.length,
+    semanticTokenScopes: entry.semanticTokenScopes?.length ?? 0,
     menus: entry.menus.length,
   });
 
@@ -214,6 +215,7 @@ function entryToPayload(
     commands: entry.commands,
     keybindings: entry.keybindings,
     grammars,
+    semanticTokenScopes: entry.semanticTokenScopes,
     menus: entry.menus,
     capabilities: entry.capabilities,
     trust: (() => {

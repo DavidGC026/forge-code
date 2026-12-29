@@ -7,6 +7,8 @@
   "main": "./extension.js",
   "contributes": {
     "languages": [{ "id": "mirador", "aliases": ["Mirador"], "extensions": [".mirador", ".mirador.txt"], "filenames": ["Miradorfile"], "filenamePatterns": ["mirador-*.inc"] }],
+    "semanticTokenScopes": [{ "language": "mirador", "scopes": { "factory": ["entity.name.function"] } }],
+    "themes": [{ "label": "Mirador noche", "uiTheme": "vs-dark", "path": "./theme.json" }],
     "grammars": [{ "language": "mirador", "scopeName": "source.mirador", "path": "./mirador.tmLanguage.json" }]
   }
 }

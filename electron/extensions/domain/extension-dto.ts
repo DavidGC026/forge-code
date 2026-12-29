@@ -190,6 +190,7 @@ export interface InstalledExtensionPayload {
   /** Keybindings this extension declares (`contributes.keybindings`). */
   keybindings: ExtensionKeybindingPayload[];
   /** TextMate grammars this extension declares (`contributes.grammars`). */
+  semanticTokenScopes?: import('./semantic-tokens').SemanticScope[];
   grammars: ExtensionGrammarPayload[];
   /** Menu items this extension declares (`contributes.menus`). */
   menus: ExtensionMenuItemPayload[];

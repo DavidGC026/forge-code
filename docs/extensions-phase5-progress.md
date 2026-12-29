@@ -219,3 +219,44 @@ El VSIX `semantic` activa el lenguaje `mirador` al abrir `Miradorfile`,
 `mirador-demo.inc` o `ejemplo.mirador.txt`. Se verificaron las tres rutas,
 la gramática TextMate y la conservación de los cambios y de deshacer al
 deshabilitar y volver a habilitar el lenguaje con la pestaña abierta.
+
+## 5.7 — Resaltado semántico
+
+Forge implementa los proveedores de tokens de documento y de rango, la
+leyenda, el constructor y las ediciones incrementales. El contrato se basa
+en la [guía de resaltado de VS Code](https://code.visualstudio.com/api/language-extensions/semantic-highlight-guide).
+El constructor admite posiciones UTF-16 numéricas y rangos de una línea
+con tipos y modificadores por nombre.
+
+Los identificadores originales se quedan en el host. Se guarda la última
+respuesta de hasta 16 pares de documento y proveedor. Cada respuesta admite
+100 000 tokens, hasta 1024 tipos, 32 modificadores y el límite general de
+4 MiB del canal. Una edición incremental inválida hace que se solicite de
+nuevo el documento completo. Se descartan rangos fuera del texto, entradas
+solapadas y respuestas de otra versión. La retirada del proveedor, su evento
+de actualización o el cierre del documento eliminan la copia anterior.
+
+Una regla explícita de `semanticTokenColors` tiene prioridad sobre las
+asociaciones de `semanticTokenScopes`. Se admiten selectores de tipo,
+modificadores y lenguaje, además de estilos heredados con `include`.
+La traducción entre ámbitos de TextMate y reglas de Monaco es aproximada.
+En temas con `semanticHighlighting: false` se omiten estos proveedores.
+Los tipos desconocidos sin asignación conservan el color léxico.
+
+### Prueba en Linux
+
+Se abrió este texto con el VSIX `semantic` de la sección anterior.
+
+```text
+crear muestra "hola" // Mirador
+usar muestra
+```
+
+En `ejemplo.mirador.txt` se observó una petición completa, otra incremental
+al escribir y otra al deshacer. El comando del fixture `forge.semantic.refresh`
+cambió el tipo de la declaración sin modificar el texto. En `Miradorfile`
+se solicitó un rango. En Forge Dark la declaración fue turquesa y negrita,
+mientras que el comentario y la cadena mantuvieron el color de la gramática.
+Al elegir **Mirador noche** la declaración pasó a `#FBB65D` y la variable
+heredó `#BCD7FB` del tema base. Se comprobó la vuelta a Forge Dark sin
+volver a abrir el archivo.

@@ -1,0 +1,7 @@
+{
+  "include": "./base-theme.json",
+  "type": "dark",
+  "semanticTokenColors": {
+    "factory.declaration:mirador": { "foreground": "#FBB65D", "bold": true }
+  }
+}
