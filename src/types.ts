@@ -71,7 +71,7 @@ export function isHtmlFile(filePath: string): boolean {
 }
 
 // ── Sidebar Panel Types ────────────────────────────────────────────────
-export type SidebarPanel = 'explorer' | 'search' | 'git' | 'debug' | 'extensions' | 'settings' | 'agents';
+export type SidebarPanel = `view:${string}` | 'explorer' | 'search' | 'git' | 'debug' | 'extensions' | 'settings' | 'agents';
 
 // ── Bottom Panel Tab Types ─────────────────────────────────────────────
 export type BottomTab = 'terminal' | 'problems' | 'output' | 'debug';

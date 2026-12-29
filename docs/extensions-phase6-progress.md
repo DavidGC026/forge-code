@@ -49,3 +49,27 @@ El host comparte la lectura de ramas entre ventanas y procesa grupos de
 hasta 12 elementos. Las pruebas de `tests/extensions/trees.test.cjs`
 cubren dos ventanas, objetos circulares, un árbol de 50 000 elementos,
 cambios de generación y cancelación durante la resolución de un comando.
+
+### Barra lateral
+
+Las vistas de `explorer`, `scm`, `debug` y `extensions` aparecen en sus
+paneles. Los contenedores personalizados tienen un acceso con el nombre
+del manifiesto y un icono de árbol. Actualmente los contenedores de
+`panel` también se abren en la barra lateral. Se respeta `order` y se
+reevalúa `when` al cambiar el contexto. Las vistas con `collapsed` o
+`hidden` comienzan plegadas. Se admite la fuente de iconos de Monaco
+incluso antes de abrir un archivo. Las imágenes externas se omiten.
+
+Las flechas recorren y despliegan las ramas. Enter ejecuta la acción,
+Espacio alterna una casilla y Ctrl+clic permite selección múltiple si
+la extensión la habilita. La identidad de la fila conserva el foco y las
+ramas abiertas durante una actualización. Se admiten hasta ocho lecturas
+simultáneas por vista. Las casillas se actualizan individualmente. Por
+ahora el proveedor debe gestionar la propagación entre padre e hijos.
+
+En Linux el VSIX local de `tests/fixtures/extensions/host/tree` comenzó
+inactivo. Abrir **Calidad** solicitó la raíz, sin pedir los hijos de
+**Pruebas del proyecto** hasta expandirla. El teclado permitió marcar
+**Formato** y ejecutar **Tipos**. Se verificó la persistencia tras
+**Contraer todo** y **Actualizar**, la segunda vista en el Explorador y
+la retirada de ambas al desactivar la extensión.

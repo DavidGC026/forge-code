@@ -21,6 +21,9 @@ del código también aceptan proveedores de extensiones. La **Edición vinculada
 se activa en Preferencias. Forge reconoce nombres, patrones y sufijos de
 archivo declarados por los lenguajes. El resaltado semántico convive con
 las gramáticas de TextMate.
+Las extensiones pueden añadir [vistas en árbol](./docs/extensions-phase6-progress.md)
+al Explorador y a otros paneles. Las flechas abren y recorren las ramas,
+Espacio marca una casilla y Enter ejecuta la acción de la fila.
 En Preferencias puedes elegir el **Formateador** y activar **Formato al escribir**.
 Se comprobaron [Prettier 10.4.0 y ESLint 2.4.4](./docs/extensions-public-corpus.md)
 en Linux con formato, diagnósticos y correcciones desde **Ctrl+.**

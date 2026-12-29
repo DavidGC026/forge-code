@@ -2,6 +2,7 @@ import DocumentDialogs from './components/Editor/DocumentDialogs';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './store';
 import TitleBar from './components/TitleBar';
+import { watchTrees } from './extensions/treeCatalog';
 import ActivityBar from './components/ActivityBar';
 import SideBar from './components/SideBar';
 import EditorArea from './components/EditorArea';
@@ -343,6 +344,7 @@ export default function App() {
 
   // Mirror the extension host's state. Observation only — commands travel
   // through main, which is the sole broker of the host (design §1.2).
+  useEffect(watchTrees, []);
   useEffect(() => useStore.getState().watchExtensionHost(), []);
 
   // Extension settings can change from the main process (workspace switch,

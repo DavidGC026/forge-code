@@ -8,6 +8,7 @@ import {
   Files,
   GitBranch,
   KeyRound,
+  ListTree,
   MessageSquare,
   Minus,
   MousePointer2,
@@ -20,6 +21,7 @@ import {
   UserCircle,
   Wrench,
 } from 'lucide-react';
+import { useTrees } from '../extensions/treeCatalog';
 import type { SidebarPanel } from '../types';
 
 interface ActivityItem {
@@ -119,12 +121,16 @@ export default function ActivityBar() {
   const [openMenu, setOpenMenu] = useState<'account' | 'settings' | null>(null);
 
   const closeMenu = () => setOpenMenu(null);
+  const containers = useTrees(s => s.containers);
+  const contributed = containers.filter(group => group.custom).map(({ id, title }) => ({
+    id, title, icon: <ListTree size={18} />,
+  }));
 
   return (
     <div className="h-[40px] w-full bg-forge-activitybar flex items-center justify-between px-2 border-b border-forge-border/50 select-none relative">
       {/* Left: panel icons (horizontal) */}
       <div className="flex items-center h-full min-w-0 overflow-x-auto sidebar-scroll" role="navigation" aria-label="Herramientas del proyecto">
-        {items.map((item) => {
+        {items.concat(contributed).map((item) => {
           const isActive = activeSidebarPanel === item.id && sidebarVisible;
           return (
             <button
@@ -138,7 +144,7 @@ export default function ActivityBar() {
               `}
             >
               {item.icon}
-              <span className="hidden lg:inline">{item.title}</span>
+              <span className="hidden lg:inline max-w-[160px] truncate">{item.title}</span>
               {/* Active bottom border accent */}
               {isActive && (
                 <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-forge-accent rounded-t" />

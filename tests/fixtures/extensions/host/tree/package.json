@@ -1,0 +1,15 @@
+{
+  "name": "tree",
+  "displayName": "Forge · Árboles de prueba",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "main": "./extension.js",
+  "engines": { "vscode": "^1.85.0" },
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "forge.quality", "title": "Calidad", "icon": "test.svg" }] },
+    "views": {
+      "forge.quality": [{ "id": "forge.checks", "name": "Verificaciones", "when": "workspaceOpen" }],
+      "explorer": [{ "id": "forge.checkHistory", "name": "Última ejecución", "visibility": "collapsed" }]
+    }
+  }
+}

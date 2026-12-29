@@ -1,3 +1,4 @@
+import { ProductIcon } from './ProductIcon';
 import { useState } from 'react';
 import {
   AlertTriangle, Bell, Check, CheckCheck, CheckCircle, XCircle, Code2, File, Folder,
@@ -21,7 +22,7 @@ function Label({ text }: { text: string }) {
     result.push(text.slice(last, match.index));
     result.push(Icon
       ? <Icon key={match.index} aria-hidden size={12} className={'inline-block align-[-2px] ' + (match[2] ? 'animate-spin' : '')} />
-      : <span key={match.index} aria-hidden className={'codicon codicon-' + match[1]} />);
+      : <ProductIcon key={match.index} name={match[1]} className={match[2] ? 'animate-spin' : ''} />);
     last = match.index + match[0].length;
   }
   result.push(text.slice(last));
