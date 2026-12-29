@@ -1,0 +1,15 @@
+{
+  "name": "link",
+  "displayName": "Forge · Enlaces de prueba",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "activationEvents": ["onUri"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "fixture.link.state", "title": "Contar enlaces de prueba" },
+      { "command": "fixture.link.open", "title": "Probar enlace externo" }
+    ]
+  }
+}

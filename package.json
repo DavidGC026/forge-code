@@ -53,6 +53,7 @@
   "build": {
     "appId": "com.forge.app",
     "productName": "Forge Code",
+    "protocols": [{ "name": "Enlaces de Forge Code", "schemes": ["forge"] }],
     "files": [
       "dist/**/*",
       "dist-electron/**/*"

@@ -212,3 +212,26 @@ contextual y se restauró con el botón del proveedor. Tras comparar ambas
 versiones, se abrió el texto editable y se retiró el proveedor. Git conservó
 sus propios cambios. La comparación de Git y la del VSIX mostraron una línea
 añadida y otra eliminada. Al salir se liberaron ambos modelos temporales.
+
+## 6.8 — Enlaces de extensiones
+
+El paquete declara el esquema `forge`. Un enlace como
+`forge://forge-tests.link/volver` se dirige a la extensión con esa identidad.
+Hace falta un espacio de confianza, un manejador vigente o la activación
+`onUri` y una confirmación nativa por enlace. Solo se activa el destinatario.
+Forge acepta el enlace como argumento al abrir el programa y lo entrega a
+la instancia del mismo perfil si sigue abierta. La asociación del esquema
+con el escritorio depende de la instalación. Forge no cambia el navegador
+ni las preferencias de protocolos al arrancar.
+
+`window.registerUriHandler` admite un registro por extensión.
+`env.asExternalUri` acepta HTTPS y enlaces destinados al propio paquete.
+`env.openExternal` solicita permiso antes de abrir HTTPS o entregar
+un enlace de Forge. No abre otros protocolos ni crea túneles. El aviso
+omite la consulta y el fragmento. Una respuesta pendiente caduca al cambiar
+de host, perder la confianza o sustituir el receptor.
+
+En Linux se inició el editor empaquetado con una devolución de prueba para
+el VSIX `link`. El diálogo permitió activarlo y el manejador recibió la ruta,
+consulta y fragmento. Se rechazaron una solicitud de segunda instancia y
+otra de navegador. Solo se recibió una segunda ruta tras autorizarla.

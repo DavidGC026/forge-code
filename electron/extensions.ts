@@ -1178,6 +1178,7 @@ const activationService = new ExtensionActivationService({
 export const desktopFeatures = new DesktopFeatures({
   host: extensionHost, trusted: () => getWorkspaceTrustStatus().state === 'trusted',
   access: extensionFileSystem, fs: extensionFileSystemPort,
+  activate: (owner, reason) => activationService.activate(owner, reason),
 });
 export const treeBridge: TreeBridge = new TreeBridge(extensionHost, view => activationService.fire({ kind: 'view', view }));
 

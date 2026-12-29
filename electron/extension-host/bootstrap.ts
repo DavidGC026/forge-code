@@ -188,7 +188,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
     method: string,
     payload: unknown,
     extensionId?: string,
-    timeoutMs = method === 'window.ui' || method === 'window.showMessage' ||
+    timeoutMs = method === 'window.ui' || method === 'window.showMessage' || method === 'features.openExternal' ||
       (method === 'workspace.applyEdit' && (payload as { rename?: unknown })?.rename) ? UI_TIMEOUT + 5_000 : 60_000,
   ): Promise<unknown> => new Promise((resolve, reject) => {
     if (!options.notify) {
@@ -212,7 +212,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
       gen: generation,
       id,
       kind: 'request',
-      ...((method === 'window.ui' || method === 'window.showMessage' ||
+      ...((method === 'window.ui' || method === 'window.showMessage' || method === 'features.openExternal' ||
         (method === 'workspace.applyEdit' && (payload as { rename?: unknown })?.rename)) && parent.getStore()
         ? { parentId: parent.getStore() } : {}),
       method,

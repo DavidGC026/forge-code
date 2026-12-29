@@ -77,6 +77,7 @@ import {
   languageBridge,
 } from './extensions';
 import { EditorRequests } from './extensions/ipc/editor-requests';
+import { listenForLinks } from './extensions/ipc/deep-links';
 import { RpcError } from './extensions/domain/rpc-protocol';
 import {
   gitStatus,
@@ -614,7 +615,7 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
     if (lastPath) window.webContents.send('workspace:restore', lastPath);
     // Trust is scoped to this workspace. Before restoration the host would
     // see an empty, restricted window and cache the wrong activation set.
-    void startExtensionHost();
+    void startExtensionHost().then(() => deepLinks.ready());
   });
 
   // The LSP manager forwards notifications (publishDiagnostics, etc.) to
@@ -2332,7 +2333,11 @@ configureExtensionRemoteFileSystem({
 
 // ── App Lifecycle ─────────────────────────────────────────────────────────
 
-app.whenReady().then(async () => {
+const deepLinks = listenForLinks(
+  uri => desktopFeatures.links.open(uri), () => createWindow({ restoreLastWorkspace: false }),
+);
+if (!deepLinks.primary) app.quit();
+else app.whenReady().then(async () => {
   try {
     await claudeIdeServer.start();
   } catch (err) {

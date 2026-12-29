@@ -447,7 +447,7 @@ export class ExtensionRuntime {
           ...this.diagnostics.api(extensionId), ...this.providers.api(extensionId),
           createLanguageStatusItem: this.uiFor(extensionId).status.createLanguageStatusItem,
         },
-        env: { clipboard: this.uiFor(extensionId).clipboard },
+        env: { ...this.features.uris.env(extensionId), clipboard: this.uiFor(extensionId).clipboard },
         window: this.windowApiFor(extensionId),
         workspace: this.workspaceApiFor(extensionId),
       },
@@ -545,6 +545,7 @@ export class ExtensionRuntime {
     const theme = this.theme;
     const ui = this.uiFor(extensionId);
     return {
+      ...this.features.uris.window(extensionId),
       ...this.trees.api(extensionId),
       get activeColorTheme() { return theme.current; },
       onDidChangeActiveColorTheme: this.events.wrap(extensionId, theme.onChange),

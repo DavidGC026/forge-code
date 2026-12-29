@@ -16,6 +16,7 @@
 export type ActivationEvent =
   /** VS Code's `*`: activate as early as possible. */
   | { kind: 'star' }
+  | { kind: 'uri' }
   | { kind: 'startupFinished' }
   | { kind: 'command'; command: string }
   | { kind: 'view'; view: string }
@@ -28,6 +29,7 @@ export function parseActivationEvent(raw: string): ActivationEvent {
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (!value) return { kind: 'unknown', raw: String(raw) };
   if (value === '*') return { kind: 'star' };
+  if (value === 'onUri') return { kind: 'uri' };
   if (value === 'onLanguage') return { kind: 'language', language: '*' };
   if (value === 'onStartupFinished') return { kind: 'startupFinished' };
 
