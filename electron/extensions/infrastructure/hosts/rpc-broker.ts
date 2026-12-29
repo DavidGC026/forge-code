@@ -1,3 +1,4 @@
+import { interactiveRequest } from '../../domain/rpc-protocol';
 import { UI_TIMEOUT } from '../../domain/workbench-ui';
 import {
   RPC_PROTOCOL_VERSION,
@@ -338,11 +339,8 @@ export class RpcBroker {
   private extendForInteraction(envelope: RpcEnvelope) {
     const id = envelope.parentId;
     if (!id || !envelope.extensionId) return;
-    const op = (envelope.payload as { op?: string } | null)?.op;
-    const review = envelope.method === 'workspace.applyEdit' &&
-      !!(envelope.payload as { rename?: unknown } | null)?.rename;
-    if (!review && envelope.method !== 'window.showMessage' && envelope.method !== 'features.openExternal' &&
-      (envelope.method !== 'window.ui' || !['question', 'progress.start', 'clipboard'].includes(op ?? ''))) return;
+    if (!interactiveRequest(envelope.method, envelope.payload)) return;
+    const review = envelope.method === 'workspace.applyEdit';
     const entry = this.pending.get(id);
     if (!entry || entry.extensionId !== envelope.extensionId ||
       (review ? entry.method !== 'languages.invoke' :

@@ -9,6 +9,13 @@
 /** Protocol version negotiated in the handshake (design §3.2). */
 export const RPC_PROTOCOL_VERSION = 1;
 
+export function interactiveRequest(method: string, payload: unknown) {
+  if (method === 'workspace.applyEdit') return !!(payload as { rename?: unknown })?.rename;
+  if (method === 'window.ui') return ['question', 'progress.start', 'clipboard'].includes(
+    (payload as { op?: string })?.op ?? '');
+  return method === 'window.showMessage' || method === 'features.openExternal' || method === 'features.auth.choose';
+}
+
 export type RpcMessageKind = 'request' | 'response' | 'event' | 'error';
 
 /** Single versioned envelope for both directions (design §3.1). */

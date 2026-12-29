@@ -292,6 +292,8 @@ El tema de color actual se comunica al host. Los iconos de acciones tienen
 un selector independiente de los iconos de archivos. Git comparte el panel
 con proveedores que publican grupos, mensajes, menús y comparaciones.
 Los enlaces de extensión y la apertura de HTTPS requieren consentimiento.
+Los proveedores de autenticación se activan bajo demanda con selección
+de cuenta, permisos temporales y cierre de sesión.
 
 Trabajo:
 

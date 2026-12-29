@@ -18,6 +18,7 @@ import { reviveCommandArguments } from './vscode-api/resource-uri';
 import type { HostTreeRequest } from '../extensions/domain/trees';
 import type { HostProviderQuery } from '../extensions/domain/providers';
 import { AsyncLocalStorage } from 'async_hooks';
+import { interactiveRequest } from '../extensions/domain/rpc-protocol';
 import { UI_TIMEOUT, type UiHostEvent } from '../extensions/domain/workbench-ui';
 import Module from 'module';
 import path from 'path';
@@ -188,8 +189,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
     method: string,
     payload: unknown,
     extensionId?: string,
-    timeoutMs = method === 'window.ui' || method === 'window.showMessage' || method === 'features.openExternal' ||
-      (method === 'workspace.applyEdit' && (payload as { rename?: unknown })?.rename) ? UI_TIMEOUT + 5_000 : 60_000,
+    timeoutMs = method === 'window.ui' || interactiveRequest(method, payload) ? UI_TIMEOUT + 5_000 : 60_000,
   ): Promise<unknown> => new Promise((resolve, reject) => {
     if (!options.notify) {
       reject(new RpcError('HOST_UNAVAILABLE', 'El host no tiene canal hacia main.'));
@@ -212,8 +212,7 @@ export function createBootstrapResponder(options: BootstrapResponderOptions): Re
       gen: generation,
       id,
       kind: 'request',
-      ...((method === 'window.ui' || method === 'window.showMessage' || method === 'features.openExternal' ||
-        (method === 'workspace.applyEdit' && (payload as { rename?: unknown })?.rename)) && parent.getStore()
+      ...(interactiveRequest(method, payload) && parent.getStore()
         ? { parentId: parent.getStore() } : {}),
       method,
       payload,

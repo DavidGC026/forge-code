@@ -235,3 +235,33 @@ En Linux se inició el editor empaquetado con una devolución de prueba para
 el VSIX `link`. El diálogo permitió activarlo y el manejador recibió la ruta,
 consulta y fragmento. Se rechazaron una solicitud de segunda instancia y
 otra de navegador. Solo se recibió una segunda ruta tras autorizarla.
+
+## 6.9 — Proveedores de autenticación
+
+En una carpeta de confianza, Forge reconoce `contributes.authentication`
+y `onAuthenticationRequest`. El proveedor se activa al solicitar su
+identificador. `authentication.getSession` admite acceso silencioso,
+creación, nueva sesión y olvido de la preferencia. Si hay dos extensiones
+que declaran el mismo proveedor se bloquea su registro.
+
+Las credenciales viven en el proceso de extensiones. El proveedor decide
+cómo conservarlas y dispone de `context.secrets`. El servicio de permisos
+envía a la ventana nativa solo datos de presentación, como los nombres
+de las cuentas y los permisos solicitados. El proceso de la interfaz
+principal recibe la lista de proveedores. Los permisos de uso son temporales,
+por extensión solicitante, proveedor, cuenta, sesión y conjunto exacto de
+permisos. Se descartan al reiniciar el host. Los cambios de sesión notifican
+la identidad del proveedor y retiran permisos afectados.
+
+**Proveedores y agentes → Cuentas de extensiones** permite olvidar permisos
+sin cerrar la sesión o elegir la cuenta que se va a desconectar. Se muestran
+hasta 64 sesiones por consulta y se admiten hasta 32 permisos por petición.
+El acceso queda separado de las credenciales GitHub y de los proveedores
+de IA que utiliza Forge.
+
+Se probaron los VSIX `auth` y `consumer` en Linux con cuentas ficticias.
+El acceso silencioso inicial no obtuvo credenciales. Se rechazó una solicitud,
+se autorizó la segunda cuenta y se retiró el permiso. La creación y el cierre
+de una tercera cuenta generaron los eventos esperados. Al retirar la confianza
+durante la solicitud se cerró el diálogo. Al recuperar la confianza fue
+necesario autorizar de nuevo.

@@ -1,0 +1,9 @@
+{
+  "name": "auth",
+  "displayName": "Forge · Cuentas locales de prueba",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "contributes": { "authentication": [{ "id": "demo-auth", "label": "Cuentas de ensayo" }] }
+}

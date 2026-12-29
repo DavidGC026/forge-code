@@ -1,3 +1,4 @@
+import { readAuthProviders } from '../domain/authentication';
 import { iconDefaults } from '../domain/product-icons';
 import { readViews, readContainers } from '../domain/view-manifest';
 import { readSemanticScopes } from '../domain/semantic-tokens';
@@ -414,6 +415,7 @@ export class VscodeManifestReader implements ManifestReader {
       commands: normalizeCommands(contributes),
       keybindings: normalizeKeybindings(contributes),
       grammars: normalizeGrammars(contributes),
+      ...(Array.isArray(contributes.authentication) && { authentication: readAuthProviders(contributes.authentication) }),
       ...(Array.isArray(contributes.semanticTokenScopes) && { semanticTokenScopes: readSemanticScopes(contributes.semanticTokenScopes) }),
       menus: normalizeMenus(contributes),
       ...(contributes.views !== undefined && { views: readViews(contributes.views) }),

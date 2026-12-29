@@ -17,6 +17,7 @@ export type ActivationEvent =
   /** VS Code's `*`: activate as early as possible. */
   | { kind: 'star' }
   | { kind: 'uri' }
+  | { kind: 'authentication'; provider: string }
   | { kind: 'startupFinished' }
   | { kind: 'command'; command: string }
   | { kind: 'view'; view: string }
@@ -40,6 +41,7 @@ export function parseActivationEvent(raw: string): ActivationEvent {
   if (!argument) return { kind: 'unknown', raw: value };
 
   switch (prefix) {
+    case 'onAuthenticationRequest': return { kind: 'authentication', provider: argument };
     case 'onCommand':
       return { kind: 'command', command: argument };
     case 'onView':
@@ -154,11 +156,13 @@ function escapeRegExp(value: string): string {
  * views and languages. Do not assign handlers to purely declarative extensions. */
 export function effectiveActivationEvents(manifest: {
   main: string | null; activationEvents: readonly string[];
+  authentication?: readonly { id: string }[];
   views?: readonly { id: string }[];
   commands: readonly { command: string }[]; languages: readonly { id: string }[];
 }): string[] {
   const events = new Set(manifest.activationEvents);
   if (manifest.main) {
+    for (const { id } of manifest.authentication ?? []) if (id) events.add('onAuthenticationRequest:' + id);
     for (const { command } of manifest.commands) if (command) events.add('onCommand:' + command);
     for (const { id } of manifest.views ?? []) if (id) events.add('onView:' + id);
     for (const { id } of manifest.languages) if (id) events.add('onLanguage:' + id);

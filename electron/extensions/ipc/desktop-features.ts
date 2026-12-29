@@ -1,4 +1,6 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
+import { AuthenticationService, type AuthOwner } from '../application/authentication-service';
+import type { AuthChoice, AuthRegistration, ManageAuth } from '../domain/authentication';
 import { Consent } from './consent';
 import { UriService, type UriOwner } from '../application/uri-service';
 import type { UriRegistration } from '../domain/extension-uri';
@@ -20,10 +22,18 @@ type Options = {
 export class DesktopFeatures {
   private readonly consent = new Consent();
   readonly links: UriService;
+  private auth: AuthenticationService;
+  private authFeed = publishSnapshot('ext:auth', () => this.auth.snapshot(), 20);
   private scm: ScmService;
   private scmFeed = publishSnapshot('ext:scm', () => this.scm.snapshot(), 16);
 
   constructor(options: Options) {
+    this.auth = new AuthenticationService({
+      trusted: options.trusted, activate: options.activate, changed: () => this.authFeed.changed(),
+      choose: (message, detail, choices) => this.consent.choose(message, detail, choices),
+      manage: (owner, payload) => options.host.request('features.event', { name: 'auth', payload },
+        { extensionId: owner, timeoutMs: 30_000 }),
+    });
     this.links = new UriService({
       trusted: options.trusted, activate: options.activate,
       approve: (message, detail, choice) => this.consent.approve(message, detail, choice),
@@ -39,12 +49,16 @@ export class DesktopFeatures {
     });
   }
 
-  begin(records: (ScmContribution & UriOwner)[]) {
+  begin(records: (ScmContribution & UriOwner & AuthOwner)[]) {
     this.consent.reset();
+    this.auth.begin(records);
     this.links.begin(records);
     this.scm.begin(records);
   }
   handle(owner: string, method: string, data: unknown) {
+    if (method === 'features.auth.register') return this.auth.register(owner, data as AuthRegistration);
+    if (method === 'features.auth.resolve') return this.auth.resolve(owner, (data as { id: string })?.id);
+    if (method === 'features.auth.choose') return this.auth.choose(owner, data as AuthChoice);
     if (method === 'features.uri') return this.links.register(owner, data as UriRegistration);
     if (method === 'features.openExternal') return this.links.open((data as { value?: string })?.value, owner);
     if (method === 'features.scm') return this.scm.update(owner, data as ScmUpdate);
@@ -52,6 +66,11 @@ export class DesktopFeatures {
   }
 
   register() {
+    this.authFeed.register();
+    ipcMain.handle('ext:auth:request', ({ sender, senderFrame }, query: ManageAuth) => {
+      if (!BrowserWindow.fromWebContents(sender) || sender.mainFrame !== senderFrame) return false;
+      return this.auth.manage(query);
+    });
     this.scmFeed.register();
     ipcMain.handle('ext:scm:request', ({ sender, senderFrame }, query: ScmRequest) => {
       if (!BrowserWindow.fromWebContents(sender) || senderFrame !== sender.mainFrame) return null;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ExtensionAccounts } from './Extensions/ExtensionAccounts';
 import { useStore } from '../store';
 import {
   Blocks,
@@ -217,6 +218,7 @@ export default function ActivityBar() {
               closeMenu();
             }}
           />
+          <ExtensionAccounts />
           <div className="border-t border-forge-border/60 my-1" />
           <MenuButton
             icon={<Code2 size={14} />}
