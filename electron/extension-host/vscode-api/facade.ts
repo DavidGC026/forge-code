@@ -41,6 +41,7 @@ import * as Actions from './action-types';
 import { Diagnostic, DiagnosticRelatedInformation, Location } from './diagnostics';
 import { VSCODE_ENUMS } from './enums';
 import { EnvironmentVariableMutatorType } from '../../extensions/domain/terminal-environment';
+import { QuickInputButtons } from './quick-input';
 import { TabInputText } from './tab-groups';
 import { createUnsupportedNamespace } from './unsupported';
 import type { UnsupportedApiReporter } from './unsupported';
@@ -94,7 +95,7 @@ export function createVscodeApi(options: VscodeFacadeOptions): Record<string, un
     Selection,
     TextEdit,
     WorkspaceEdit,
-    FileSystemError, TabInputText,
+    FileSystemError, TabInputText, QuickInputButtons,
     Diagnostic,
     DiagnosticRelatedInformation,
     Location,

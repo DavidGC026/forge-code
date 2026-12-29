@@ -601,6 +601,8 @@ export class ExtensionRuntime {
       createStatusBarItem: ui.status.createStatusBarItem,
       setStatusBarMessage: ui.status.setStatusBarMessage,
       createOutputChannel: ui.createOutputChannel,
+      createInputBox: ui.createInputBox,
+      createQuickPick: ui.createQuickPick,
       showQuickPick: ui.showQuickPick,
       showInputBox: ui.showInputBox,
       withProgress: ui.withProgress,

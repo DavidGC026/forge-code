@@ -280,3 +280,108 @@ test('setContext releases owned keys on disposal and protects Forge and other ex
   assert.equal(ui.snapshot().context, undefined);
   await assert.rejects(b.setContext('b.ready', false), { code: 'INVALID_PAYLOAD' });
 });
+
+function live(ui) {
+  const [{ key, question }] = ui.snapshot().prompts;
+  const { stamp } = question.quick;
+  return change => ui.act({ key, stamp, action: 'quick', change }).then(reply => reply.ok);
+}
+
+test('entrada persistente, validación cambiante, cierre y reutilización', async t => {
+  const { a, ui } = wire(t);
+  const input = a.createInputBox();
+  const accepted = [], changes = [], hidden = [];
+  input.onDidChangeValue(value => {
+    changes.push(value);
+    input.validationMessage = value.length < 2 ? 'Falta texto' : { message: 'Revisar', severity: 2 };
+  });
+  input.onDidAccept(() => accepted.push(input.value));
+  input.onDidHide(() => hidden.push(input.value));
+  input.value = 'a';
+  input.show();
+  input.show();
+  const first = live(ui);
+  assert.equal(await first({ kind: 'value', value: 'z'.repeat(UI_INPUT_LIMIT + 1) }), false);
+  assert.equal(await first({ kind: 'accept', indices: [] }), false);
+  assert.equal(await first({ kind: 'value', value: 'hola' }), true);
+  await tick();
+  assert.deepEqual(changes, ['a', 'hola']);
+  assert.equal(await first({ kind: 'accept', indices: [] }), true);
+  assert.deepEqual(accepted, ['hola']);
+  assert.equal(ui.snapshot().prompts.length, 1);
+  input.enabled = false;
+  await tick();
+  assert.equal(await first({ kind: 'value', value: 'alterado' }), false);
+  input.hide();
+  input.hide();
+  input.enabled = true;
+  input.show();
+  await tick();
+  assert.equal(await first({ kind: 'accept', indices: [] }), false);
+  assert.equal(await live(ui)({ kind: 'accept', indices: [] }), true);
+  input.dispose();
+  input.show();
+  assert.deepEqual(accepted, ['hola', 'hola']);
+  assert.deepEqual(hidden, ['hola', 'hola']);
+  assert.equal(ui.snapshot().prompts.length, 0);
+});
+
+test('los botones y las selecciones conservan su identidad, incluso con etiquetas repetidas', async t => {
+  const { a, ui } = wire(t);
+  const { QuickInputButtons } = require('../../dist-electron/extension-host/vscode-api/quick-input.js');
+  const custom = { iconPath: {}, tooltip: 'Más', internal() {} };
+  const one = { label: 'Igual', private: 'PRIVATE-ITEM', buttons: [custom] };
+  const two = { label: 'Igual', fn() {} };
+  const list = a.createQuickPick();
+  const events = [];
+  list.items = [{ label: 'Cabecera', kind: -1 }, one, two];
+  list.canSelectMany = true;
+  list.buttons = [QuickInputButtons.Back];
+  list.onDidTriggerButton(button => events.push(button === QuickInputButtons.Back));
+  list.onDidTriggerItemButton(e => events.push(e.button === custom && e.item === one));
+  list.onDidChangeActive(items => events.push(items[0] === two));
+  list.onDidChangeSelection(items => events.push(items[0] === two && items[1] === one));
+  list.onDidAccept(() => events.push(list.selectedItems[0] === two));
+  list.show();
+  assert.doesNotMatch(JSON.stringify(ui.snapshot()), /PRIVATE-ITEM/);
+  const first = live(ui);
+  for (const change of [{ kind: 'button', button: 1 }, { kind: 'button', button: 0, item: 2 },
+    { kind: 'active', index: 0 }, { kind: 'selection', indices: [1,1] }, { kind: 'accept', indices: [9] }])
+    assert.equal(await first(change), false);
+  for (const change of [{ kind: 'button', button: 0 }, { kind: 'button', button: 0, item: 1 },
+    { kind: 'active', index: 2 }, { kind: 'selection', indices: [2,1] }, { kind: 'accept', indices: [2,1] }])
+    assert.equal(await first(change), true);
+  assert.deepEqual(events, [true, true, true, true, true]);
+  list.items = [two, one];
+  await tick();
+  assert.equal(await first({ kind: 'accept', indices: [1] }), false);
+  assert.equal(await live(ui)({ kind: 'accept', indices: [0] }), true);
+  assert.equal(list.selectedItems[0], two);
+  list.dispose();
+});
+
+test('reemplaza el control de la misma extensión y descarta eventos de otra generación', async t => {
+  const { ui, a, b } = wire(t);
+  const first = a.createQuickPick();
+  const second = a.createInputBox();
+  const other = b.createInputBox();
+  const closed = [];
+  for (const [i, item] of [first, second, other].entries()) item.onDidHide(() => closed.push(i));
+  first.show();
+  const stale = live(ui);
+  second.show();
+  other.show();
+  await tick();
+  assert.deepEqual(closed, [0]);
+  assert.equal(await stale({ kind: 'value', value: 'x' }), false);
+  const current = ui.snapshot().prompts[0];
+  assert.equal((await ui.act({ key: current.key, action: 'input', value: 'bypass' })).ok, false);
+  assert.equal((await ui.act({ key: current.key, action: 'cancel' })).ok, true);
+  await tick();
+  assert.deepEqual(closed, [0, 1]);
+  assert.deepEqual(ui.snapshot().prompts.map(p => p.owner), ['b.test']);
+  ui.begin(['a.test']);
+  await tick();
+  assert.deepEqual(closed, [0, 1, 2]);
+  assert.deepEqual(ui.snapshot().prompts, []);
+});

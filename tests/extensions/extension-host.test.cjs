@@ -588,7 +588,7 @@ test('a failing activation answers a typed error and logs it as a notification',
     (envelope) => envelope.method === 'diagnostics.unsupportedApi',
   );
   assert.deepEqual(reported.payload, {
-    api: 'window.createInputBox',
+    api: 'window.registerTerminalLinkProvider',
     extensionId: 'forge-tests.unsupported',
   });
   assert.equal(reported.id, 0, 'notifications carry no correlation id');

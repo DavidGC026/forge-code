@@ -1,0 +1,13 @@
+{
+  "name": "quick",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "quick.open", "title": "Elegir destino" },
+      { "command": "quick.report", "title": "Ver resultado de la selección" }
+    ]
+  }
+}

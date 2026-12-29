@@ -1,5 +1,19 @@
 /** No callbacks, extension objects or Electron dependencies may cross here. */
+export type QuickButton = { title: string; icon: string };
+export type QuickState = {
+  stamp: number; revision: number; valueRevision: number; value: string;
+  enabled: boolean; busy: boolean; ignoreFocusOut: boolean;
+  step?: number; totalSteps?: number; buttons: QuickButton[];
+  active?: number; selected?: number[]; keepScrollPosition?: boolean;
+  validation?: { message: string; severity: number };
+};
+export type QuickChange =
+  | { kind: 'value'; value: string }
+  | { kind: 'button'; button: number; item?: number }
+  | { kind: 'active'; index?: number }
+  | { kind: 'selection' | 'accept'; indices: number[] };
 export type Choice = {
+  buttons?: QuickButton[];
   label: string;
   description?: string;
   detail?: string;
@@ -8,11 +22,11 @@ export type Choice = {
   alwaysShow?: boolean;
 };
 export type PickRequest = {
-  type: 'pick'; title?: string; placeholder?: string; items: Choice[];
+  quick?: QuickState; type: 'pick'; title?: string; placeholder?: string; items: Choice[];
   many: boolean; description: boolean; detail: boolean; trackFocus: boolean;
 };
 export type InputRequest = {
-  type: 'input'; title?: string; placeholder?: string; prompt?: string;
+  quick?: QuickState; type: 'input'; title?: string; placeholder?: string; prompt?: string;
   value: string; password: boolean; selection?: [number, number]; validate: boolean;
 };
 export type ClipboardRequest = { type: 'permission'; operation: 'read' | 'write' };
@@ -40,6 +54,7 @@ export interface UiState {
   reveal?: { key: number; show: boolean; preserveFocus: boolean; revision: number };
 }
 export type UiAction =
+  | { key: number; action: 'quick'; stamp: number; change: QuickChange }
   | { key: number; action: 'run'; stamp: number }
   | { key: number; action: 'cancel' | 'clear' | 'allow' }
   | { key: number; action: 'pick'; indices: number[] }
@@ -59,6 +74,7 @@ export type UiOperation =
   | { op: 'output.show'; id: number; show: boolean; preserveFocus: boolean }
   | { op: 'progress.start'; id: number; title: string; cancellable: boolean }
   | { op: 'progress.report'; id: number; message?: string; increment?: number }
+  | { op: 'quick.update'; id: number; question: PickRequest | InputRequest }
   | { op: 'question'; id: number; question: PickRequest | InputRequest }
   | { op: 'clipboard'; id: number; operation: 'read' | 'write'; text?: string }
   | { op: 'dispose'; id: number }
@@ -66,6 +82,7 @@ export type UiOperation =
   | { op: 'reset' };
 
 export type UiHostEvent =
+  | { id: number; event: 'quick'; stamp: number; change: QuickChange }
   | { id: number; event: 'run'; stamp: number }
   | { id: number; event: 'cancel' }
   | { id: number; event: 'focus'; index: number }

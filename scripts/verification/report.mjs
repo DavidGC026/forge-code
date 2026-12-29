@@ -46,7 +46,7 @@ export function markdown(report) {
     lines.push('', '### Observaciones del proceso real', '',
       '- Incidentes del proceso compartido durante la prueba de recuperación · ' + incidents,
       '- Tiempo de activación de `forge-tests.status` después de la recuperación · ' + duration + ' ms',
-      '- Llamadas de `forge-tests.unsupported` detectadas a `vscode.window.createInputBox` · ' + count);
+      '- Llamadas de `forge-tests.unsupported` detectadas a `vscode.window.registerTerminalLinkProvider` · ' + count);
   }
   lines.push('', 'Huella del código y las pruebas · `' + report.fingerprint + '`', '');
   return lines.join('\n');

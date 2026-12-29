@@ -1,6 +1,7 @@
 import { contextPair } from '../../extensions/domain/extension-context-keys';
 import { CancellationError, CancellationTokenSource, type CancellationToken } from './primitives';
 import { HostStatusBar, type StatusPorts } from './status-bar';
+import { createQuickInput } from './quick-input';
 import { makeOutputChannel } from './output-channel';
 import { UI_PICK_LIMIT, type Choice, type UiHostEvent, type UiOperation } from '../../extensions/domain/workbench-ui';
 
@@ -113,6 +114,31 @@ export class HostWindowUi {
       this.callbacks.delete(id);
       this.cleanup.delete(id);
     }
+  }
+
+  private visibleQuick?: () => void;
+
+  createQuickPick = () => this.quick('pick');
+  createInputBox = () => this.quick('input');
+
+  private quick(type: 'input' | 'pick') {
+    const id = this.allocate();
+    const { api, accept } = createQuickInput(type, id, {
+      request: this.request, warn: this.warn,
+      focus: hide => {
+        const previous = this.visibleQuick;
+        this.visibleQuick = hide;
+        previous?.();
+      },
+      blur: hide => { if (hide === this.visibleQuick) this.visibleQuick = undefined; },
+      release: () => {
+        this.cleanup.delete(id);
+        this.callbacks.delete(id);
+      },
+    });
+    this.cleanup.set(id, api.dispose);
+    this.callbacks.set(id, accept);
+    return api;
   }
 
   showQuickPick = async <T extends PickItem>(

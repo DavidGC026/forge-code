@@ -4,10 +4,10 @@
 const vscode = require('vscode');
 
 function activate() {
-  if (typeof vscode.window.createInputBox !== 'function') {
+  if (typeof vscode.window.registerTerminalLinkProvider !== 'function') {
     throw new Error('la detección de características no debería fallar');
   }
-  return vscode.window.createInputBox();
+  return vscode.window.registerTerminalLinkProvider();
 }
 
 module.exports = { activate };

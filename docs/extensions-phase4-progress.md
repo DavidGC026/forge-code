@@ -449,3 +449,26 @@ sustitutos UTF-16. La ruta SSH mantiene su autoridad en documentos y ediciones.
 ## Continuación
 
 El siguiente bloque incorpora diagnósticos y proveedores de lenguaje en Monaco.
+
+## Controles de entrada persistentes
+
+`window.createInputBox` y `window.createQuickPick` permiten mantener el
+control abierto al aceptar, modificarlo desde la extensión, pasar al
+siguiente paso y volver con `QuickInputButtons.Back`. Los controles
+admiten mensajes de validación, estado ocupado, botones generales y por
+elemento, filtro y selección múltiple. Se muestran iconos del tema y un
+símbolo de sustitución para imágenes externas.
+
+El host conserva la identidad de cada elemento y de sus botones. La
+interfaz solo transmite texto e índices validados. Cada apertura tiene
+una clave nueva y un cambio de lista invalida los índices anteriores.
+La extensión puede ocultar y reutilizar el control o liberarlo. Al
+reiniciar el host se descarta la interacción. Las preguntas conservan
+el límite de tres minutos y la política de contraseñas del entorno SSH.
+
+`tests/smoke/quick.cjs` recorre dos pasos en una ventana mientras otra
+está abierta. Comprueba la validación, el regreso al primer paso, los
+botones por elemento, los cambios de título y filtro, Escape y la
+limpieza al reiniciar. Los contratos también cubren mensajes obsoletos
+y extensiones simultáneas. La prueba de API ausente utiliza ahora
+`window.registerTerminalLinkProvider`.

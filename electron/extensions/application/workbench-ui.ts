@@ -1,5 +1,6 @@
 import { ExtensionContextKeys } from '../domain/extension-context-keys';
 import { RpcError } from '../domain/rpc-protocol';
+import { quickEvent } from '../domain/quick-action';
 import { decodeUiOperation } from '../domain/ui-validation';
 import {
   UI_INPUT_LIMIT, UI_TEXT_LIMIT, UI_TIMEOUT,
@@ -101,6 +102,16 @@ export class WorkbenchUi {
     const entry = owned.find(e => e.id === id);
     const view = entry?.view;
     if (body.op === 'dispose') { if (view) this.release(view.key); return; }
+    if (body.op === 'quick.update') {
+      const previous = view && 'question' in view ? view.question : undefined;
+      const next = body.question;
+      if (!entry?.pending || !previous || previous.type === 'permission' || !previous.quick ||
+          next.type !== previous.type || !next.quick || next.quick.revision <= previous.quick.revision ||
+          next.quick.stamp < previous.quick.stamp) return false;
+      entry.view = { key: entry.view.key, owner, question: next };
+      this.update();
+      return true;
+    }
     if (body.op === 'output.write' || body.op === 'output.show') {
       if (!view || !('name' in view)) throw new RpcError('INVALID_PAYLOAD', 'Canal desconocido.');
       if (body.op === 'output.write') {
@@ -182,6 +193,12 @@ export class WorkbenchUi {
     }
     if (action.action === 'cancel') { this.release(key); return ok; }
     const q = view.question;
+    if (q.type !== 'permission' && q.quick) {
+      const event = quickEvent(id, q, action);
+      if (!event) return denied;
+      try { return await this.ports.callback(owner, event) === true ? ok : denied; }
+      catch { return denied; }
+    }
     if (q.type === 'permission' && action.action === 'allow' && this.ports.trusted()) {
       // The renderer never receives or provides the clipboard contents.
       try {

@@ -19,7 +19,7 @@ export async function submit(action: UiAction): Promise<UiReply> {
     const result = await window.electronAPI.ext.ui.act(action);
     // A callback can request a second prompt immediately. Remove the answered
     // one now so a second click cannot target the same question again.
-    if (result.ok && action.action !== 'validate' && action.action !== 'focus') {
+    if (result.ok && action.action !== 'quick' && action.action !== 'validate' && action.action !== 'focus') {
       useExtensionUi.setState(s => ({ prompts: s.prompts.filter(p => p.key !== action.key) }));
     }
     return result;

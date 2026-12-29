@@ -26,17 +26,17 @@ function history(opts = {}) {
 
 test('el diagnóstico cuenta llamadas por versión, con generación y propietario verificables', () => {
   const h = history();
-  const mismatched = notification('window.createInputBox');
+  const mismatched = notification('window.registerTerminalLinkProvider');
   mismatched.envelope.payload.extensionId = 'unregistered.owner';
   for (const n of [mismatched, notification('abc', 'unknown.owner'), notification('test', owner.id, 0), notification('/path'),
     notification('invalid name'), notification('x'.repeat(200)), notification(null)]) h.observe(n);
   assert.deepEqual(h.snapshot().entries, []);
-  h.observe(notification('window.createInputBox'));
-  h.observe(notification('window.createInputBox'));
+  h.observe(notification('window.registerTerminalLinkProvider'));
+  h.observe(notification('window.registerTerminalLinkProvider'));
   h.observe({ type: 'request-timeout', extensionId: owner.id, generation: 1 });
   const entry = h.snapshot().entries[0];
   assert.equal(entry.timeouts, 1);
-  assert.deepEqual(entry.missing, [{ api: 'window.createInputBox', calls: 2 }]);
+  assert.deepEqual(entry.missing, [{ api: 'window.registerTerminalLinkProvider', calls: 2 }]);
   entry.missing[0].calls++;
   h.observe(state('stopped'));
   h.observe(notification('ignored'));

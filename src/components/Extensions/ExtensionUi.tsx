@@ -3,17 +3,23 @@ import { Clipboard, KeyRound, ListFilter, Loader2, X } from 'lucide-react';
 import { UI_INPUT_LIMIT, type InputRequest, type UiPrompt, type UiReply } from '../../../electron/extensions/domain/workbench-ui';
 import { submit, useExtensionUi, watchExtensionUi } from '../../extensions/uiStore';
 import QuickPick from './QuickPick';
+import { QuickButtons, quickAction } from './QuickButtons';
 
 function InputBox({ id, question: q }: { id: number; question: InputRequest }) {
   const input = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(q.value);
-  const [hint, setHint] = useState<UiReply>();
+  const [validation, setHint] = useState<UiReply>();
+  const quick = q.quick;
+  const hint = quick ? { ok: quick.validation?.severity !== 3, ...quick.validation } : validation;
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   useLayoutEffect(() => {
+    if (quick) setValue(quick.value);
+  }, [id, quick?.valueRevision]);
+  useLayoutEffect(() => {
     const [start, end] = q.selection ?? [0, q.value.length];
     input.current?.setSelectionRange(start, end);
-  }, [id]);
+  }, [id, quick?.valueRevision]);
   useEffect(() => {
     if (!q.validate || busy) return;
     const ticket = ++generation.current;
@@ -26,6 +32,10 @@ function InputBox({ id, question: q }: { id: number; question: InputRequest }) {
   }, [id, value, q.validate, busy]);
   const save = async () => {
     if (busy) return;
+    if (quick) {
+      if (hint?.ok !== false) quickAction(id, quick, { kind: 'accept', indices: [] });
+      return;
+    }
     setBusy(true);
     generation.current++;
     const result = await submit({ key: id, action: 'input', value });
@@ -42,17 +52,18 @@ function InputBox({ id, question: q }: { id: number; question: InputRequest }) {
         aria-label={q.prompt || q.placeholder || 'Valor'} aria-invalid={hint?.ok === false} aria-describedby="extension-validation"
         autoComplete={q.password ? 'new-password' : 'off'} spellCheck={false}
         placeholder={q.placeholder} className="forge-input w-full h-9"
-        value={value} readOnly={busy} maxLength={UI_INPUT_LIMIT} onChange={e => {
+        value={value} readOnly={busy || quick?.enabled === false} maxLength={UI_INPUT_LIMIT} onChange={e => {
           generation.current++;
           setHint(undefined);
           setValue(e.target.value);
+          if (quick) quickAction(id, quick, { kind: 'value', value: e.target.value });
         }} />
       <div className="flex items-center gap-3 pt-2">
         <p id="extension-validation" aria-live="polite"
           className={`flex-1 text-xs break-words ${hint?.ok === false ? 'text-rose-300' : hint?.severity === 2 ? 'text-forge-gold' : 'text-forge-text-dim'}`}>
           {hint?.message || (q.password ? 'La extensión recibirá el valor que escribas.' : '')}
         </p>
-        <button className="forge-primary-button" disabled={busy} type="submit">
+        <button className="forge-primary-button" disabled={busy || quick?.enabled === false || (quick && hint?.ok === false)} type="submit">
           {busy && <Loader2 size={13} className="animate-spin" />} Aceptar
         </button>
       </div>
@@ -63,6 +74,19 @@ function InputBox({ id, question: q }: { id: number; question: InputRequest }) {
 function ExtensionPrompt({ item }: { item: UiPrompt }) {
   const { key, question: q, owner } = item;
   const cancel = () => void submit({ key, action: 'cancel' });
+  const quick = q.type === 'permission' ? undefined : q.quick;
+  useEffect(() => {
+    if (!quick || quick.ignoreFocusOut) return;
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && !event.target.closest('#extension-question')) cancel();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    window.addEventListener('blur', cancel);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('blur', cancel);
+    };
+  }, [key, !!quick, quick?.ignoreFocusOut]);
   const Icon = q.type === 'permission' ? Clipboard : q.type === 'pick' ? ListFilter : KeyRound;
   const title = q.type === 'permission' ? 'Permiso para usar el portapapeles' :
     q.title || (q.type === 'input' ? 'Escribe un valor' : 'Elige una opción');
@@ -85,9 +109,13 @@ function ExtensionPrompt({ item }: { item: UiPrompt }) {
       <header className="flex items-start py-3 gap-2.5">
         <Icon className="text-forge-gold mt-0.5 shrink-0" size={16} aria-hidden />
         <div className="min-w-0 flex-1">
-          <h2 id="extension-title" className="font-semibold text-forge-text-strong break-words">{title}</h2>
+          <h2 id="extension-title" className="font-semibold text-forge-text-strong break-words">{title}
+            {quick?.step && <span className="ml-2 text-xs font-normal text-forge-gold">
+              {quick.step}{quick.totalSteps ? ' de ' + quick.totalSteps : ''}</span>}
+          </h2>
           <p id="extension-owner" className="font-mono text-[11px] text-forge-text-dim break-all mt-0.5">{owner}</p>
         </div>
+        {quick && <QuickButtons id={key} state={quick} />}
         <button type="button" aria-label="Descartar" title="Descartar (Esc)" onClick={cancel} className="forge-toolbar-button"><X size={15} /></button>
       </header>
       {q.type === 'permission' && (

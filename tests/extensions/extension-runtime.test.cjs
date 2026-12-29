@@ -323,11 +323,11 @@ test('an unsupported API surfaces as a typed error and is reported for compatibi
 
   await assert.rejects(runtime.activate('forge-tests.unsupported'), (err) => {
     assert.equal(err.code, 'ACTIVATION_FAILED');
-    assert.match(err.message, /vscode\.window\.createInputBox/);
+    assert.match(err.message, /vscode\.window\.registerTerminalLinkProvider/);
     return true;
   });
   assert.deepEqual(unsupported, [
-    { api: 'window.createInputBox', extensionId: 'forge-tests.unsupported' },
+    { api: 'window.registerTerminalLinkProvider', extensionId: 'forge-tests.unsupported' },
   ]);
 });
 
