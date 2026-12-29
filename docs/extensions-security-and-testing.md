@@ -245,7 +245,7 @@ pnpm test:report
 
 El grupo de escritorio selecciona `release/linux-unpacked/forge-code`.
 También admite una ruta explícita, por ejemplo
-`pnpm test:desktop "release/Forge Code-1.0.0.AppImage"`. En entornos
+`pnpm test:desktop "release/Forge Code-1.1.0.AppImage"`. En entornos
 sin FUSE se puede usar `APPIMAGE_EXTRACT_AND_RUN=1`. La comprobación
 lee el marcador que se incluye en `resources/forge-build.json`.
 Los datos de cada escenario viven en un perfil temporal. La prueba de

@@ -36,6 +36,31 @@ function localLog(value: string) {
   return text;
 }
 
+// All windows of the same profile append to one bounded history. Runtime
+// logs, API errors and the active generation stay local to their own host.
+export class IncidentHistory {
+  private incidents: Incident[] = [];
+  persistenceFailed = false;
+
+  constructor(private ports: Pick<Ports, 'read' | 'write'>) {
+    try { this.incidents = stored(ports.read()); } catch { this.persistenceFailed = true; }
+  }
+
+  append(item: Incident) {
+    this.incidents.push(item);
+    this.incidents = this.incidents.slice(-incidentLimit);
+    this.persist();
+  }
+
+  clear() { this.incidents = []; this.persist(); }
+  snapshot() { return this.incidents.map(item => ({ ...item })); }
+
+  private persist() {
+    try { this.ports.write(this.snapshot()); this.persistenceFailed = false; }
+    catch { this.persistenceFailed = true; }
+  }
+}
+
 /** Bounded local observations. Persistent records contain structured
  * incidents only. A new package version never inherits a missing API. */
 export class ExtensionHealth {
@@ -46,14 +71,13 @@ export class ExtensionHealth {
   private owners = new Map<string, Owner>();
   private entries = new Map<string, Observations>();
   private logs: HealthLog[] = [];
-  private incidents: Incident[] = [];
-  private persistenceFailed = false;
+  private readonly history: IncidentHistory;
   private dropped = 0;
   private now: () => number;
 
-  constructor(private ports: Ports) {
+  constructor(private ports: Ports, shared?: IncidentHistory) {
     this.now = ports.now ?? Date.now;
-    try { this.incidents = stored(ports.read()); } catch { this.persistenceFailed = true; }
+    this.history = shared ?? new IncidentHistory(ports);
   }
 
   begin(descriptors: Owner[]) {
@@ -66,15 +90,8 @@ export class ExtensionHealth {
     this.ports.changed();
   }
 
-  private persist() {
-    try { this.ports.write(this.incidents.map(item => ({ ...item }))); this.persistenceFailed = false; }
-    catch { this.persistenceFailed = true; }
-  }
-
   private incident(kind: Incident['kind'], owner?: Owner) {
-    this.incidents.push({ kind, ...owner, generation: this.generation, at: this.now() });
-    this.incidents = this.incidents.slice(-incidentLimit);
-    this.persist();
+    this.history.append({ kind, ...owner, generation: this.generation, at: this.now() });
     this.changed();
   }
 
@@ -139,10 +156,9 @@ export class ExtensionHealth {
 
   clear() {
     this.logs = [];
-    this.incidents = [];
+    this.history.clear();
     this.entries.clear();
     this.dropped = 0;
-    this.persist();
     this.changed();
     return this.snapshot();
   }
@@ -150,8 +166,8 @@ export class ExtensionHealth {
   snapshot(): HealthSnapshot {
     return {
       revision: this.revision, apiVersion: FORGE_VSCODE_API_VERSION, dropped: this.dropped,
-      persistenceFailed: this.persistenceFailed, logs: this.logs.map(line => ({ ...line })),
-      incidents: this.incidents.map(item => ({ ...item })),
+      persistenceFailed: this.history.persistenceFailed, logs: this.logs.map(line => ({ ...line })),
+      incidents: this.history.snapshot(),
       entries: [...this.entries.values()].map(item => ({ ...item, missing: item.missing.map(m => ({ ...m })) })),
     };
   }

@@ -2,11 +2,8 @@ import { ChatStreams } from './ai/streams';
 import type { TreeNode } from './contracts/workbench';
 import { activeProfile, profileCatalog } from './app-identity';
 import { loadConfig, saveConfig } from './config';
-import { registerSshProfile } from './extensions/ipc/ssh-profile';
-import { confirmSsh } from './extensions/ipc/ssh-approval';
 import { sshTarget, buildRemoteWorkspaceUri, parseRemoteWorkspaceUri } from './extensions/domain/ssh-workspace';
 import { createRemoteFileSystemObserver } from './extensions/infrastructure/remote-file-system-observer';
-import { registerRecommendations } from './extensions/ipc/recommendations';
 import { registerProfiles } from './profiles/ipc';
 import { saveDocument, saveRemoteDocument } from './document-save';
 import { app, BrowserWindow, protocol, ipcMain, dialog, nativeImage, clipboard, screen, shell } from 'electron';
@@ -24,62 +21,10 @@ import {
   listModels as aiListModels,
 } from './ai-providers';
 import { registerAgentTools } from './workspaces/agent-ipc';
-import {
-  installVsix,
-  installFromOpenVsx,
-  catalogVersions,
-  searchOpenVsx,
-  getOpenVsxDetail,
-  jsonResources,
-  listExtensions,
-  listConfiguration,
-  setConfigurationValue,
-  configureExtensionWorkspace,
-  onExtensionConfigurationChanged,
-  checkExtensionUpdates,
-  rollbackExtension,
-  sweepExtensionStore,
-  applyPendingUpdates,
-  updateBridge,
-  uninstallExtension,
-  setExtensionEnabled,
-  setActiveTheme,
-  setActiveIconTheme,
-  setProductIconTheme,
-  getWorkspaceTrustStatus,
-  setWorkspaceTrusted,
-  sshExecution,
-  onWorkspaceTrustChanged,
-  startExtensionHost,
-  stopExtensionHost,
-  restartExtensionHost,
-  syncExtensionHost,
-  changeExtensionWorkspace,
-  getExtensionHostState,
-  onExtensionHostEvent,
-  extensionHealth,
-  getExtensionCommandRegistry,
-  executeExtensionCommand,
-  getExtensionActivationReport,
-  fireExtensionActivation,
-  resolveExtensionMessage,
-  getSafeModeStatus,
-  setSafeMode,
-  onSafeModeChanged,
-  SafeModeError,
-  configureExtensionRemoteFileSystem,
-  syncExtensionDocument,
-  syncExtensionEditors,
-  configureExtensionEditors,
-  extensionUiBridge,
-  mountBridge, desktopFeatures,
-  treeBridge,
-  editorOverlays,
-  languageBridge,
-} from './extensions';
-import { EditorRequests } from './extensions/ipc/editor-requests';
+import { applyPendingUpdates, sweepExtensionStore, updateBridge } from './extensions/composition/profile';
+import { ExtensionWindows } from './extensions/composition/windows';
+import type { RemoteFileSystemBridge } from './extensions/infrastructure/node-extension-file-system';
 import { listenForLinks } from './extensions/ipc/deep-links';
-import { RpcError } from './extensions/domain/rpc-protocol';
 import {
   gitStatus,
   gitStage,
@@ -120,7 +65,6 @@ protocol.registerSchemesAsPrivileged([{
 }]);
 
 let mainWindow: BrowserWindow | null = null;
-let currentWorkspacePath: string | null = null;
 const windowWorkspaces = new WeakMap<Electron.WebContents, string>();
 const languageServers = registerLanguageServers(windowWorkspaces);
 const aiStreams = new WeakMap<Electron.WebContents, ChatStreams>();
@@ -147,7 +91,7 @@ function requestClaudeRenderer(command: string, args: any): Promise<any> {
   });
 }
 
-const claudeIdeServer = new ClaudeIdeServer(requestClaudeRenderer);
+const claudeIdeServer = new ClaudeIdeServer(requestClaudeRenderer, app.getVersion());
 
 function getLastWorkspaceFromStore(): string | undefined {
   const cfg = loadConfig();
@@ -429,7 +373,7 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
   });
   mainWindow = window;
   if (activeProfile.id !== 'default') window.on('page-title-updated', event => event.preventDefault());
-  extensionUiBridge.observe(window);
+  extensionWindows.add(window);
 
   installEdgeSnap(window);
 
@@ -474,14 +418,13 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
       return;
     }
     firstLoad = false;
-    if (!restoreLastWorkspace) return;
-    const lastPath = getLastWorkspaceFromStore();
+    const lastPath = restoreLastWorkspace ? getLastWorkspaceFromStore() : null;
     if (window.isDestroyed()) return;
-    currentWorkspacePath = lastPath || null;
-    if (lastPath) window.webContents.send('workspace:restore', lastPath);
-    // Trust is scoped to this workspace. Before restoration the host would
-    // see an empty, restricted window and cache the wrong activation set.
-    void startExtensionHost().then(() => deepLinks.ready());
+    if (lastPath) {
+      windowWorkspaces.set(window.webContents, lastPath);
+      window.webContents.send('workspace:restore', lastPath);
+    }
+    void extensionWindows.start(window.webContents).then(() => deepLinks.ready());
   });
 
   const contents = window.webContents;
@@ -794,22 +737,15 @@ ipcMain.handle('fs:watch', async (event, dirPath: string) => {
   if (event.senderFrame !== event.sender.mainFrame ||
     BrowserWindow.fromWebContents(event.sender)?.webContents !== event.sender) return false;
   if (typeof dirPath !== 'string' || !dirPath) return false;
-  if (windowWorkspaces.get(event.sender) !== dirPath) {
+  const changed = windowWorkspaces.get(event.sender) !== dirPath;
+  if (changed) {
     workspaceWatchers.stop(event.sender);
     void languageServers.reset(event.sender);
   }
   windowWorkspaces.set(event.sender, dirPath);
   workspaceWatchers.watch(event.sender, dirPath);
-  const changed = currentWorkspacePath !== dirPath;
-  currentWorkspacePath = dirPath;
-  const pending = changed && changeExtensionWorkspace();
   setLastWorkspaceInStore(dirPath);
-  broadcastExtensionConfigChange('*');
-  broadcastWorkspaceTrust(getWorkspaceTrustStatus());
-  if (pending) await pending;
-  if (event.sender.isDestroyed() || windowWorkspaces.get(event.sender) !== dirPath) return false;
-  desktopFeatures.workspaceReady(event.sender, dirPath);
-  return true;
+  return extensionWindows.workspaceChanged(event.sender, changed);
 });
 
 ipcMain.handle('fs:unwatch', async (event) => {
@@ -818,16 +754,9 @@ ipcMain.handle('fs:unwatch', async (event) => {
   const previous = windowWorkspaces.get(event.sender);
   windowWorkspaces.delete(event.sender);
   void languageServers.reset(event.sender);
-  desktopFeatures.workspaceReady(event.sender, null);
   workspaceWatchers.stop(event.sender);
-  if (previous !== currentWorkspacePath) return true;
-  currentWorkspacePath = null;
-  const pending = changeExtensionWorkspace();
-  setLastWorkspaceInStore('');
-  broadcastExtensionConfigChange('*');
-  broadcastWorkspaceTrust(getWorkspaceTrustStatus());
-  await pending;
-  return true;
+  if (previous && previous === getLastWorkspaceFromStore()) setLastWorkspaceInStore('');
+  return extensionWindows.workspaceChanged(event.sender, !!previous);
 });
 
 // ── Window Controls ──────────────────────────────────────────────────────
@@ -867,7 +796,7 @@ ipcMain.on('edit:paste', () => focusedContents()?.paste());
 ipcMain.on('edit:selectAll', () => focusedContents()?.selectAll());
 
 const terminalBridge = new TerminalBridge({
-  workspace: () => currentWorkspacePath,
+  workspace: web => windowWorkspaces.get(web) ?? null,
   environment: () => claudeIdeServer.getTerminalEnv(),
   ssh: cwd => {
     if (!isRemoteWorkspacePath(cwd)) return;
@@ -877,7 +806,6 @@ const terminalBridge = new TerminalBridge({
   },
 });
 terminalBridge.register();
-desktopFeatures.connectTerminals(terminalBridge, () => BrowserWindow.getFocusedWindow()?.webContents ?? mainWindow?.webContents);
 
 // ── Clipboard ────────────────────────────────────────────────────────────
 ipcMain.handle('clipboard:read', () => {
@@ -1516,276 +1444,6 @@ ipcMain.handle('git:log', async (_event, workspacePath: string, relPath?: string
 // ── Extensions (VSIX / Open VSX) ───────────────────────────────────────────
 registerProfiles(profileCatalog, activeProfile);
 updateBridge.register();
-extensionUiBridge.register();
-mountBridge.register();
-desktopFeatures.register();
-treeBridge.register();
-editorOverlays.register();
-languageBridge.register();
-
-ipcMain.handle('ext:installVsix', async () => {
-  const result = await installVsix(mainWindow);
-  if (result) await syncExtensionHost('instalación de VSIX');
-  return result;
-});
-
-registerRecommendations(visibleWorkspace, getWorkspaceTrustStatus);
-ipcMain.handle('ext:versions', (_event, id: string) => catalogVersions(id));
-
-ipcMain.handle('ext:installFromOpenVsx', async (_event, extensionId: string, choice?: import('./extensions/domain/catalog').CatalogChoice) => {
-  if (typeof extensionId !== 'string' || !extensionId.trim()) {
-    throw new Error('Identificador de extensión requerido.');
-  }
-  let changed = false;
-  try {
-    return await installFromOpenVsx(extensionId, choice, () => { changed = true; });
-  } finally {
-    if (changed) await syncExtensionHost('instalación desde Open VSX');
-  }
-});
-
-ipcMain.handle('ext:searchOpenVsx', async (_event, query: string, size?: number, offset?: number) => {
-  if (typeof query !== 'string') throw new Error('Consulta de búsqueda inválida.');
-  return searchOpenVsx(query, size, offset);
-});
-
-ipcMain.handle('ext:detail', async (_event, extensionId: string, version?: string) => {
-  if (typeof extensionId !== 'string' || !extensionId.trim()) {
-    throw new Error('Identificador de extensión requerido.');
-  }
-  return getOpenVsxDetail(extensionId, version);
-});
-
-ipcMain.handle('ext:jsonSchemas', ({ sender, senderFrame }) => {
-  if (!BrowserWindow.fromWebContents(sender) || senderFrame !== sender.mainFrame) throw new Error('Se requiere una ventana de Forge.');
-  return jsonResources();
-});
-
-ipcMain.handle('ext:list', async () => {
-  return listExtensions();
-});
-
-ipcMain.handle('ext:uninstall', async (_event, id: string) => {
-  if (typeof id !== 'string' || !id) return false;
-  const changed = uninstallExtension(id);
-  if (changed) await syncExtensionHost('extensión desinstalada');
-  return changed;
-});
-
-ipcMain.handle('ext:setEnabled', async (_event, id: string, enabled: boolean) => {
-  if (typeof id !== 'string' || !id) return false;
-  const changed = setExtensionEnabled(id, enabled !== false);
-  if (changed) await syncExtensionHost('cambio de extensiones habilitadas');
-  return changed;
-});
-
-ipcMain.handle('ext:checkUpdates', async () => {
-  return checkExtensionUpdates();
-});
-
-// Workspace-scope settings and Workspace Trust resolve against the open
-// workspace; the facade receives a provider instead of reaching into main's
-// state. Remote workspaces are forwarded as-is: trust must be able to tell
-// "remote" apart from "no workspace".
-configureExtensionWorkspace(() => currentWorkspacePath);
-
-function broadcastExtensionConfigChange(key: string): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send('ext:config:changed', { key });
-  }
-}
-
-onExtensionConfigurationChanged(broadcastExtensionConfigChange);
-
-ipcMain.handle('ext:config:list', async () => {
-  return listConfiguration();
-});
-
-ipcMain.handle(
-  'ext:config:set',
-  async (_event, key: string, value: unknown, scope?: string) => {
-    if (typeof key !== 'string' || !key.trim()) {
-      throw new Error('Clave de setting requerida.');
-    }
-    setConfigurationValue(key, value, scope === 'workspace' ? 'workspace' : 'user');
-    return true;
-  },
-);
-
-// ── Workspace Trust ────────────────────────────────────────────────────
-// Restricted Mode is the default; every window has to learn about a change
-// at once, so decisions broadcast like configuration writes do.
-function broadcastWorkspaceTrust(status: ReturnType<typeof getWorkspaceTrustStatus>): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send('ext:trust:changed', status);
-  }
-}
-
-let trustUpdate = Promise.resolve();
-onWorkspaceTrustChanged((status) => {
-  broadcastWorkspaceTrust(status);
-  // The set of extensions a generation may load travels in the handshake,
-  // so a trust decision only takes effect on a new one — or on stopping the
-  // host outright when nothing is activatable any more.
-  trustUpdate = syncExtensionHost('cambio de confianza del workspace');
-});
-
-// ── Extension host ─────────────────────────────────────────────────────
-// The renderer never talks to the host directly (design §1.2): it observes
-// state through these channels and main stays the only broker.
-
-extensionHealth.register(() => ({
-  forgeVersion: app.getVersion(), host: getExtensionHostState(), safeMode: getSafeModeStatus().active,
-  activation: getExtensionActivationReport(), installed: listExtensions().extensions,
-}));
-
-onExtensionHostEvent((event) => {
-  // The workbench listens to state. Diagnostics have a bounded, on-demand
-  // feed and raw notifications may contain data belonging to another panel.
-  if (event.type !== 'state') return;
-  for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send('ext:host:event', event);
-  }
-});
-
-ipcMain.handle('ext:host:state', async () => getExtensionHostState());
-
-ipcMain.handle('ext:host:restart', async () => restartExtensionHost());
-
-ipcMain.handle('ext:host:commands', async () => getExtensionCommandRegistry());
-
-ipcMain.handle('ext:host:activation', async () => getExtensionActivationReport());
-
-// Safe Mode. Entering must work even when the host is wedged, so nothing
-// here waits on it: the decision is main's and the host follows.
-ipcMain.handle('ext:safe-mode:status', async () => getSafeModeStatus());
-
-ipcMain.handle('ext:safe-mode:set', async (_event, enabled: boolean, reason?: string) => {
-  try {
-    const status = await setSafeMode(Boolean(enabled), reason);
-    if (status.active && getWorkspaceTrustStatus().remote) broadcastWorkspaceTrust(getWorkspaceTrustStatus());
-    return { ok: true as const, status };
-  } catch (err) {
-    if (err instanceof SafeModeError) {
-      return { ok: false as const, error: err.message, status: getSafeModeStatus() };
-    }
-    throw err;
-  }
-});
-
-onSafeModeChanged((status) => {
-  for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send('ext:safe-mode:changed', status);
-  }
-});
-
-// The user answered (or dismissed) an extension's message. `send`, not
-// `invoke`: the renderer has nothing to wait for, and the host's promise is
-// resolved on this side.
-ipcMain.on('ext:host:message:respond', (_event, id: number, selection: string | null) => {
-  if (typeof id !== 'number') return;
-  resolveExtensionMessage(id, typeof selection === 'string' ? selection : null);
-});
-
-// `onLanguage:` is a workbench fact — which language the user is looking at
-// — so the renderer reports it and main decides who that wakes up. Fire and
-// forget: opening a file must not wait on an extension, nor fail with it.
-// The renderer's buffers, mirrored for extensions. `send`, not `invoke`:
-// typing must never wait on the extension subsystem.
-const editorRequests = new EditorRequests(() => mainWindow?.webContents,
-  uri => syncExtensionDocument({ kind: 'close', uri }));
-editorRequests.register();
-configureExtensionEditors(editorRequests, saveWorkspaceFile);
-
-ipcMain.on('ext:documents:sync', (event, payload: unknown) => {
-  if (editorRequests.track(event.sender, payload)) syncExtensionDocument(payload);
-});
-
-ipcMain.on('ext:editors:sync', (_event, payload: unknown) => {
-  syncExtensionEditors(payload);
-});
-
-ipcMain.on('ext:activate:language', (_event, language: string) => {
-  if (typeof language !== 'string' || !language) return;
-  void fireExtensionActivation({ kind: 'language', language });
-});
-
-// Extension commands run in the host, but the renderer is what triggers
-// them (palette, keybinding, menu). The error is flattened to a typed body
-// so it survives the IPC boundary as data instead of a rejected invoke the
-// renderer would only see as a string.
-ipcMain.handle('ext:command:execute', async (_event, command: string, args: unknown[] = []) => {
-  try {
-    const result = await executeExtensionCommand(command, Array.isArray(args) ? args : []);
-    return { ok: true as const, result };
-  } catch (err) {
-    const code = err instanceof RpcError ? err.code : 'ACTIVATION_FAILED';
-    return { ok: false as const, error: { code, message: (err as Error).message } };
-  }
-});
-
-ipcMain.handle('ext:trust:status', async () => {
-  return getWorkspaceTrustStatus();
-});
-
-function visibleWorkspace(event: Electron.IpcMainInvokeEvent) {
-  const folder = windowWorkspaces.get(event.sender);
-  return folder === currentWorkspacePath ? folder : undefined;
-}
-
-registerSshProfile(sshExecution, visibleWorkspace, () => broadcastWorkspaceTrust(getWorkspaceTrustStatus()));
-
-ipcMain.handle('ext:ssh:permission', async (event, workspace: string, id: string, version: string, allow: boolean) => {
-  if (!workspace || !id || !version || typeof workspace !== 'string' || typeof id !== 'string' ||
-      typeof version !== 'string' || typeof allow !== 'boolean' || event.senderFrame !== event.sender.mainFrame ||
-      visibleWorkspace(event) !== workspace) throw new Error('La solicitud SSH no corresponde a esta ventana.');
-  const changed = await sshExecution.change(workspace, id, version, allow,
-    info => confirmSsh(event, workspace, () => visibleWorkspace(event), info));
-  if (changed) broadcastWorkspaceTrust(getWorkspaceTrustStatus());
-  return changed;
-});
-
-ipcMain.handle('ext:trust:grant', async (event, expected?: string) => {
-  const previous = getWorkspaceTrustStatus();
-  if (expected !== undefined && expected !== previous.workspace) throw new Error('Cambió la carpeta activa.');
-  if (previous.remote && previous.workspace) {
-    if (expected !== previous.workspace) throw new Error('Se requiere confirmar la carpeta SSH exacta.');
-    if (!await confirmSsh(event, expected, () => visibleWorkspace(event))) return getWorkspaceTrustStatus();
-  }
-  const status = setWorkspaceTrusted(true);
-  await trustUpdate;
-  return status;
-});
-
-ipcMain.handle('ext:trust:revoke', async () => {
-  const status = setWorkspaceTrusted(false);
-  await trustUpdate;
-  return status;
-});
-
-ipcMain.handle('ext:rollback', async (_event, id: string) => {
-  if (typeof id !== 'string' || !id) {
-    throw new Error('Identificador de extensión requerido.');
-  }
-  const result = rollbackExtension(id);
-  await syncExtensionHost('versión restaurada');
-  return result;
-});
-
-ipcMain.handle('ext:setActiveTheme', async (_event, themeId: string | null) => {
-  setActiveTheme(typeof themeId === 'string' && themeId ? themeId : null);
-  return true;
-});
-
-ipcMain.handle('ext:setProductIconTheme', (_, id: string | null) => {
-  setProductIconTheme(typeof id === 'string' && id.length <= 192 ? id : null);
-  return true;
-});
-
-ipcMain.handle('ext:setActiveIconTheme', async (_event, iconThemeId: string | null) => {
-  setActiveIconTheme(typeof iconThemeId === 'string' && iconThemeId ? iconThemeId : null);
-  return true;
-});
 
 // ── Forge per-project metadata (.forge/) ─────────────────────────────────
 //
@@ -1872,7 +1530,7 @@ ipcMain.handle('forge:hasHistory', async (_event, workspacePath: string) => {
 // uses for remote workspaces. Every path is shell-quoted: it comes from an
 // extension, and building a remote command out of it is the one place where
 // a crafted path would become code.
-configureExtensionRemoteFileSystem({
+const remoteFiles: RemoteFileSystemBridge = {
   isRemote: (target) => isRemoteWorkspacePath(target),
   ...createRemoteFileSystemObserver({ parse: parseRemoteWorkspaceUri, run: runSshCommand }),
   readFile: async (target) => {
@@ -1915,12 +1573,16 @@ configureExtensionRemoteFileSystem({
       `cp -r -- ${shellQuote(from.path)} ${shellQuote(to.path)}`,
     );
   },
+};
+const extensionWindows = new ExtensionWindows({
+  workspace: web => windowWorkspaces.get(web) ?? null,
+  remote: remoteFiles, terminals: terminalBridge, save: saveWorkspaceFile,
 });
 
 // ── App Lifecycle ─────────────────────────────────────────────────────────
 
 const deepLinks = listenForLinks(
-  uri => desktopFeatures.links.open(uri), focus => {
+  uri => extensionWindows.open(mainWindow, uri), focus => {
     const target = mainWindow && !mainWindow.isDestroyed() ? mainWindow : BrowserWindow.getAllWindows()[0];
     if (!focus || !target) return createWindow({ restoreLastWorkspace: false });
     if (target.isMinimized()) target.restore();
@@ -1952,11 +1614,7 @@ app.on('window-all-closed', () => {
   // fires before quit on every platform; we await synchronously enough.)
   void stopLiveServer().catch(() => undefined);
   claudeIdeServer.dispose();
-  if (process.platform === 'darwin') {
-    void stopExtensionHost().catch(() => undefined);
-  } else {
-    app.quit();
-  }
+  if (process.platform !== 'darwin') app.quit();
 });
 
 // Wait until all window close guards accepted, then give the host its
@@ -1964,11 +1622,11 @@ app.on('window-all-closed', () => {
 let drainingHost = false;
 let hostDrained = false;
 app.on('will-quit', event => {
-  if (hostDrained || getExtensionHostState().status === 'stopped') return;
+  if (hostDrained || !extensionWindows.active) return;
   event.preventDefault();
   if (drainingHost) return;
   drainingHost = true;
-  void stopExtensionHost().catch(err => console.warn('[forge:ext-host] Error al detener el host', err))
+  void extensionWindows.drain()
     .finally(() => {
       hostDrained = true;
       app.quit();

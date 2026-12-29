@@ -87,14 +87,14 @@ function matchesType(value: unknown, type: ExtensionSettingManifest['type']): bo
  */
 export class ConfigurationService {
   private readonly warn: (message: string) => void;
-  private readonly listeners = new Set<(key: string) => void>();
+  private readonly listeners = new Set<(key: string, scope: WritableConfigurationScope) => void>();
 
   constructor(private readonly options: ConfigurationServiceOptions) {
     this.warn = options.warn ?? ((message) => console.warn('[forge:config]', message));
   }
 
   /** Notifies after every successful write. Returns the unsubscribe. */
-  onDidChange(listener: (key: string) => void): () => void {
+  onDidChange(listener: (key: string, scope: WritableConfigurationScope) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
@@ -208,7 +208,7 @@ export class ConfigurationService {
     for (const listener of [...this.listeners]) {
       // A faulty subscriber must not break the write for everyone else.
       try {
-        listener(key);
+        listener(key, scope);
       } catch (err) {
         this.warn(`config listener failed: ${(err as Error).message}`);
       }

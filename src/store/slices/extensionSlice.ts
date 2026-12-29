@@ -127,6 +127,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
     if (!api?.onHostEvent) return () => {};
     void api.hostState().then((state) => set({ extensionHostState: state }));
     // The diagnostic panel subscribes to its own bounded feed on demand.
+    const inventory = api.onInventoryChanged?.(() => { void get().refreshExtensions(); });
     const subscription = api.onHostEvent((event) => {
       if (event.type === 'state') set({ extensionHostState: event.state });
     });
@@ -171,6 +172,7 @@ export const createExtensionSlice: Slice<ExtensionSlice> = (set, get) => ({
     }
 
     return () => {
+      inventory?.dispose();
       subscription.dispose();
       commandSubscription?.dispose();
       activationSubscription?.dispose();

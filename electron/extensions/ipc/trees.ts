@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, type WebContents } from 'electron';
+import { BrowserWindow, type WebContents } from 'electron';
 import { TreeService } from '../application/tree-service';
 import type { ExtensionHost } from '../application/ports/extension-host';
 import type { TreeRequest } from '../domain/trees';
@@ -16,8 +16,9 @@ export class TreeBridge {
     });
   }
 
-  register() {
-    this.feed.register();
+  register(web: Electron.WebContents) {
+    const ipcMain = web.ipc;
+    this.feed.register(web);
     ipcMain.handle('ext:trees:request', ({ sender, senderFrame }, query: TreeRequest) => {
       if (!BrowserWindow.fromWebContents(sender) || senderFrame !== sender.mainFrame) return null;
       if (!this.watched.has(sender)) {

@@ -176,6 +176,7 @@ export type ExtensionApi = {
   hostState: () => Promise<ExtensionHostStatePayload>;
   restartHost: () => Promise<ExtensionHostStatePayload>;
   /** State transitions, aggregated logs and dropped-message notices. */
+  onInventoryChanged: (callback: () => void) => { dispose(): void };
   onHostEvent: (
     callback: (event: ExtensionHostEventPayload) => void,
   ) => { dispose: () => void };

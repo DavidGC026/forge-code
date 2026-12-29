@@ -296,3 +296,22 @@ del proceso de extensiones durante la recuperación. La
 [matriz de GitHub](./extensions-security-and-testing.md) se puede ejecutar
 bajo demanda. La ejecución local se verificó en Linux x64. No se ha
 verificado el resto de plataformas con sus respectivos equipos.
+
+## M10.14 · Extensiones por ventana
+
+Cada ventana tiene su propio proceso de extensiones, sus registros de
+comandos, sus documentos sin guardar, sus vistas y sus permisos de ejecución
+remota. Las notificaciones y las solicitudes de consentimiento se entregan
+en la ventana que las originó, incluso cuando otra tiene el foco. Cerrar
+una ventana libera su proceso y la última espera el cierre de los anteriores.
+
+El perfil mantiene las versiones instaladas, las decisiones locales de
+confianza, el historial acotado de incidentes, los temas y el modo seguro.
+Las ventanas vuelven a calcular los permisos heredados cuando cambia la
+confianza de una carpeta superior. Una autorización SSH se limita a la
+ventana y a la versión del paquete aprobada en esa sesión.
+
+La prueba `tests/smoke/windows.cjs` abre dos ventanas y usa una misma
+extensión en proyectos distintos. Comprueba el contenido pendiente, las
+preguntas, los reinicios independientes, la confianza heredada, los cambios
+de inventario, el modo seguro y el cierre de la ventana secundaria.

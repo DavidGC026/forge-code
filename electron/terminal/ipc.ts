@@ -3,7 +3,7 @@ import { dimensions, TerminalSessions } from './sessions';
 import { startProcess, type Launch } from './process';
 
 type Options = {
-  workspace(): string | null;
+  workspace(client: WebContents): string | null;
   environment(): NodeJS.ProcessEnv;
   ssh(path: string): Launch | undefined;
 };
@@ -29,7 +29,7 @@ export class TerminalBridge {
       senderFrame === sender.mainFrame && !!BrowserWindow.fromWebContents(sender);
     ipcMain.handle('terminal:create', (event, opts: Pick<Launch, 'cwd' | 'cols' | 'rows'>) => {
       if (!valid(event)) throw new Error('La terminal requiere una ventana de Forge.');
-      const cwd = (typeof opts?.cwd === 'string' && opts.cwd) || this.options.workspace() || undefined;
+      const cwd = (typeof opts?.cwd === 'string' && opts.cwd) || this.options.workspace(event.sender) || undefined;
       const remote = cwd ? this.options.ssh(cwd) : undefined;
       const size = dimensions(opts?.cols ?? 0, opts?.rows ?? 0) ? { cols: opts.cols, rows: opts.rows } : {};
       // Native UI sessions cannot specify an executable or arbitrary env via IPC.

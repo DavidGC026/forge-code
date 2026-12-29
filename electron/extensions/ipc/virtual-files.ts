@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { BrowserWindow, dialog } from 'electron';
 import { promises as fs } from 'node:fs';
 import type { ExtensionHost } from '../application/ports/extension-host';
 import { MountService } from '../application/virtual-fs/service';
@@ -17,8 +17,9 @@ export function bindMounts(host: () => ExtensionHost,
   const feed = publishSnapshot('ext:mounts', () => service.snapshot(), 32);
   return {
     service,
-    register() {
-      feed.register();
+    register(web: Electron.WebContents) {
+      const ipcMain = web.ipc;
+      feed.register(web);
       ipcMain.handle('ext:mounts:request', ({ sender, senderFrame }, query) => {
         if (!BrowserWindow.fromWebContents(sender) || senderFrame !== sender.mainFrame)
           throw new Error('Se requiere una ventana de Forge.');

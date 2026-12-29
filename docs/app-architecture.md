@@ -94,8 +94,15 @@ incluyen los mensajes de IA, Git, archivos y la selección del editor.
 Los observadores del árbol y los servidores de TypeScript pertenecen al
 `webContents` de su ventana. Cada raíz local tiene su propio intervalo de
 agrupación de eventos. El observador se cancela al cambiar de carpeta o
-destruir su ventana. Las rutas SSH no se pasan a Chokidar. El proceso de
-extensiones Node mantiene un proyecto activo por perfil.
+destruir su ventana. Las rutas SSH no se pasan a Chokidar.
+
+`electron/extensions/composition/windows.ts` mantiene un entorno de
+extensiones por ventana. Cada entorno tiene su propio proceso de Node cuando
+lo necesita, su espejo de documentos, sus terminales y sus permisos SSH.
+Los canales de interacción se registran en `webContents.ipc`. El perfil
+comparte el catálogo, las versiones instaladas, el modo seguro y las
+decisiones de confianza locales. Un cambio en la carpeta superior también
+invalida la confianza heredada en las otras ventanas.
 
 ## Workbench
 

@@ -1,6 +1,6 @@
 import type { VirtualPresentation } from '../domain/virtual-documents';
 import type { TreeReveal } from '../domain/trees';
-import { ipcMain, webContents, type WebContents } from 'electron';
+import { webContents, type WebContents } from 'electron';
 
 type Pending = { window: WebContents; channel: string; finish: (ok: boolean) => void };
 
@@ -16,7 +16,8 @@ export class EditorRequests {
   constructor(private readonly focused: () => WebContents | undefined,
     private readonly closed?: (uri: string) => void) {}
 
-  register() {
+  register(web: Electron.WebContents) {
+    const ipcMain = web.ipc;
     for (const channel of ['shown', 'editsApplied', 'saved', 'treeShown']) {
       ipcMain.on('ext:editor:' + channel, (event, id: number, ok: boolean) => {
         const entry = this.pending.get(id);

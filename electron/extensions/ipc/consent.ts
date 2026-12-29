@@ -5,6 +5,11 @@ import { UI_TIMEOUT } from '../domain/workbench-ui';
  * to the original window and host generation. */
 export class Consent {
   private active?: AbortController;
+  private owner?: Electron.WebContents;
+
+  bind(owner: Electron.WebContents) {
+    this.owner = owner;
+  }
 
   reset() {
     this.active?.abort();
@@ -12,7 +17,7 @@ export class Consent {
   }
 
   async choose(message: string, detail: string, choices: string[]) {
-    const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    const window = this.owner && !this.owner.isDestroyed() ? BrowserWindow.fromWebContents(this.owner) : null;
     if (this.active || !window || window.isDestroyed() || !choices.length) return -1;
     const abort = this.active = new AbortController();
     const cancel = () => abort.abort();

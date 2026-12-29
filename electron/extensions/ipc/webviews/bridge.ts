@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, webContents } from 'electron';
+import { BrowserWindow, webContents } from 'electron';
 import { WebviewService } from '../../application/webview-service';
 import type { OpenWith } from '../../domain/custom-editors';
 import type { WebRequest } from '../../domain/webviews';
@@ -46,7 +46,8 @@ export class WebviewBridge {
     }
   }
 
-  register() {
+  register(web: Electron.WebContents) {
+    const ipcMain = web.ipc;
     ipcMain.handle('ext:webviews:choices', ({ sender, senderFrame }, file: string) =>
       windowFor(sender) && senderFrame === sender.mainFrame ? this.service.resolver.choices(file) : []);
     ipcMain.handle('ext:webviews:open', ({ sender, senderFrame }, owner: string, selection: OpenWith) => {

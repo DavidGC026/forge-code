@@ -29,7 +29,10 @@ export class EditorOverlays {
     this.changed();
   }
 
-  register() { this.diagnosticFeed.register(); this.decorationFeed.register(); }
+  register(web: Electron.WebContents) {
+    this.diagnosticFeed.register(web);
+    this.decorationFeed.register(web);
+  }
   begin(owners: string[]) { this.diagnostics.begin(owners); this.decorations.begin(owners); }
   release(owner: string) { this.diagnostics.release(owner); this.decorations.release(owner); }
   invalidate(uri: string, closed: boolean) {

@@ -422,6 +422,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     hostState: () => ipcRenderer.invoke('ext:host:state'),
     restartHost: () => ipcRenderer.invoke('ext:host:restart'),
+    onInventoryChanged: callback => {
+      const handler = () => callback();
+      ipcRenderer.on('ext:inventory:changed', handler);
+      return { dispose: () => { ipcRenderer.removeListener('ext:inventory:changed', handler); } };
+    },
     onHostEvent: (callback: (event: ExtensionHostEventPayload) => void) => {
       const handler = (_event: unknown, payload: ExtensionHostEventPayload) => {
         try {

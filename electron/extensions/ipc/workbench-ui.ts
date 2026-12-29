@@ -1,4 +1,4 @@
-import { clipboard, ipcMain, type BrowserWindow, type WebContents } from 'electron';
+import { clipboard, type BrowserWindow, type WebContents } from 'electron';
 import { WorkbenchUi } from '../application/workbench-ui';
 import type { UiAction, UiHostEvent } from '../domain/workbench-ui';
 
@@ -22,7 +22,8 @@ export class WorkbenchUiBridge {
     });
   }
 
-  register() {
+  register(web: Electron.WebContents) {
+    const ipcMain = web.ipc;
     ipcMain.handle('ext:ui:snapshot', ({ sender }) => this.stateFor(sender));
     ipcMain.handle('ext:ui:act', ({ sender, senderFrame }, action: UiAction) => {
       if (!this.windows.has(sender) || senderFrame !== sender.mainFrame) return { ok: false };

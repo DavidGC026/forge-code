@@ -36,7 +36,10 @@ async function run({ evaluate, wait, click, key }) {
   assert.deepEqual(await evaluate(runningTests + '.then(s=>s.runs[2])'), ['first']);
   await click('Detener pruebas de Taller');
   await wait('la cancelación del perfil', runningTests + '.then(s=>s.stopped === 1)');
-  await evaluate('editor.trigger("qa","undo",null)');
+  // Another native window may have focus. Target the exact model edited
+  // above, so this assertion cannot send Undo to the window in front.
+  assert.equal(await evaluate('editor.getValue().startsWith("aTODO")'), true);
+  await evaluate('editor.getModel().undo()');
   await wait('el documento original', 'editor.getValue().startsWith("TODO")');
   await click('Limpiar resultados');
   await wait('la limpieza posterior', 'electronAPI.ext.tests.snapshot().then(s=>s.controllers[0].items.every(i=>i.state==="idle"))');

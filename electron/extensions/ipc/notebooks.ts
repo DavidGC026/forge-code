@@ -1,6 +1,6 @@
 import { mountWebview } from './webviews/surface';
 import type { OutputLayout } from '../domain/notebook-renderers';
-import { BrowserWindow, ipcMain, webContents } from 'electron';
+import { BrowserWindow, webContents } from 'electron';
 import { NotebookService, type NotebookOptions } from '../application/notebooks/service';
 import type { BookOpen, BookRequest } from '../domain/notebook-protocol';
 
@@ -40,7 +40,8 @@ export class NotebookBridge {
     this.changed(id);
   }
 
-  register() {
+  register(web: Electron.WebContents) {
+    const ipcMain = web.ipc;
     ipcMain.handle('ext:notebooks:choices', (event, file: string) => this.service.choices(mainFrame(event), file));
     ipcMain.handle('ext:notebooks:open', (event, query: BookOpen) => this.service.open(mainFrame(event), query));
     ipcMain.handle('ext:notebooks:snapshot', event => this.service.snapshot(mainFrame(event)));

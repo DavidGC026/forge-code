@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { ProfileConfig } from '../../profile-config';
 import type { SshProfileAction } from '../domain/ssh-profile';
@@ -6,10 +6,10 @@ import { SshProfileStore } from '../infrastructure/ssh-profile-store';
 import type { SshExecution } from '../infrastructure/hosts/ssh/execution';
 import { confirmSsh } from './ssh-approval';
 
-export function registerSshProfile(execution: SshExecution, visible: (event: IpcMainInvokeEvent) => string | undefined,
+export function registerSshProfile(web: Electron.WebContents, execution: SshExecution, visible: (event: IpcMainInvokeEvent) => string | undefined,
   changed: () => void) {
   const store = new SshProfileStore(new ProfileConfig(() => path.join(app.getPath('userData'), 'extension-ssh-profiles.json')));
-  ipcMain.handle('ext:ssh:profile', async (event, input: SshProfileAction) => {
+  web.ipc.handle('ext:ssh:profile', async (event, input: SshProfileAction) => {
     const workspace = input?.workspace;
     if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame ||
         !workspace || typeof workspace !== 'string' || visible(event) !== workspace)

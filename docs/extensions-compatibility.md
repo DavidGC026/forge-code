@@ -30,7 +30,7 @@ de cada función, con los límites conocidos.
 | Área | Estado | Observaciones |
 | --- | --- | --- |
 | Esquemas JSON | `declarative` | [Validación con Monaco](./extensions-phase5-progress.md) mediante `jsonValidation`, recursos del VSIX, referencias locales y copias incluidas para Prettier y ESLint. Sin descarga de esquemas |
-| Perfiles | `partial` | Apertura desde la interfaz y CLI. Inventario, ajustes y confianza por perfil. Selección por carpeta SSH de permisos temporales y preferencias de edición. Sin importación, sincronización de perfiles completos ni eliminación |
+| Perfiles | `partial` | Apertura desde la interfaz y CLI. Paquetes y ajustes de usuario por perfil. Procesos, documentos y permisos SSH por ventana. Selección por carpeta SSH de permisos temporales y preferencias de edición. Sin importación, sincronización de perfiles completos ni eliminación |
 | Recomendaciones | `partial` | `@recommended`, listas de la carpeta local de confianza, exclusiones, configuración de ESLint y Prettier y ocultación por perfil. Sin espacios multirraíz ni SSH |
 | Open VSX search/detail | `partial` | [Búsqueda paginada y ficha por versión](./extensions-phase10-progress.md). Filtros locales, plataforma, API de destino y documentación. Se acota el historial consultado y el README |
 | Instalación Open VSX | `compatible` | Control de versión, identidad y procedencia. Verificación de SHA-256 y firma del archivo cuando se publican. Dependencias declaradas en el registro y el VSIX antes de activar. Paquetes opcionales por separado |

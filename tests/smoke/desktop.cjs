@@ -34,7 +34,7 @@ function seed(dir, workspace, profile, fixtures) {
     return load.call(this, name, ...args);
   };
   try {
-    const ext = require('../../dist-electron/extensions.js');
+    const ext = require('../../dist-electron/extensions.js').createExtensionRuntime();
     ext.configureExtensionWorkspace(() => workspace);
     ext.setWorkspaceTrusted(true);
     for (const fixture of fixtures) {

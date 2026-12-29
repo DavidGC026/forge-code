@@ -28,6 +28,7 @@ const portable = new Set((
 ).split(' '));
 
 export const smoke = {
+  windows: 'Extensiones en dos ventanas',
   typescript: 'Lenguaje TypeScript',
   schemas: 'Validación JSON', 'project-tasks': 'Tareas de proyecto',
   coverage: 'Cobertura de pruebas',

@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, type WebContents } from 'electron';
+import { BrowserWindow, type WebContents } from 'electron';
 import { LanguageService } from '../application/language-service';
 import type { ExtensionHost } from '../application/ports/extension-host';
 import type { RevealQuery } from '../domain/navigation';
@@ -31,8 +31,9 @@ export class LanguageBridge {
     return [...new Set(['plaintext', ...this.ids, ...extra])].sort();
   }
 
-  register() {
-    this.feed.register();
+  register(web: Electron.WebContents) {
+    const ipcMain = web.ipc;
+    this.feed.register(web);
     ipcMain.handle('ext:providers:provide', ({ sender, senderFrame }, query: ProviderQuery) => {
       if (senderFrame !== sender.mainFrame || !BrowserWindow.fromWebContents(sender)) return null;
       if (!this.watched.has(sender)) {

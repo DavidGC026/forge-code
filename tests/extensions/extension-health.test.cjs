@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ExtensionHealth } = require('../../dist-electron/extensions/application/extension-health.js');
+const { ExtensionHealth, IncidentHistory } = require('../../dist-electron/extensions/application/extension-health.js');
 const { healthReport } = require('../../dist-electron/extensions/application/health-report.js');
 
 const owner = { id: 'forge-tests.test', version: '1.0.0' };
@@ -107,4 +107,25 @@ test('la exportación de una extensión contiene métricas sin texto libre ni id
   assert.doesNotMatch(JSON.stringify(summary), /PRIVATE|other.test/);
   assert.throws(() => healthReport(h.snapshot(), context, 'gone.extension'));
   assert.equal(healthReport(h.snapshot(), context).packages.length, 2);
+});
+
+test('dos ventanas comparten los incidentes y conservan registros independientes', () => {
+  let saved = [];
+  const ports = { read: () => saved, write: value => { saved = value; }, changed() {} };
+  const incidents = new IncidentHistory(ports);
+  const first = new ExtensionHealth(ports, incidents), second = new ExtensionHealth(ports, incidents);
+  for (const current of [first, second]) {
+    current.observe(state('starting'));
+    current.begin([owner]);
+    current.observe(state('running'));
+  }
+  first.observe(logs(['solo primera']));
+  first.observe(state('restarting'));
+  second.observe(state('disabled'));
+  assert.deepEqual(saved.map(item => item.kind), ['restart', 'disabled']);
+  assert.deepEqual(first.snapshot().incidents, saved);
+  assert.deepEqual(second.snapshot().logs, []);
+  second.clear();
+  assert.deepEqual(first.snapshot().incidents, []);
+  assert.equal(first.snapshot().logs[0].message, 'solo primera');
 });

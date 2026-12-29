@@ -239,7 +239,7 @@ export class ClaudeIdeServer {
   private currentSelection: ClaudeIdeSelection | null = null;
   private latestSelection: ClaudeIdeSelection | null = null;
 
-  constructor(private readonly runRendererCommand: RendererCommand) {}
+  constructor(private readonly runRendererCommand: RendererCommand, private readonly version: string) {}
 
   async start(): Promise<void> {
     if (this.server && this.port != null) return;
@@ -417,7 +417,7 @@ export class ClaudeIdeServer {
       return {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: 'Forge Code', version: '1.0.0' },
+        serverInfo: { name: 'Forge Code', version: this.version },
       };
     }
     if (method === 'ping') return {};

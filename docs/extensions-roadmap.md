@@ -382,6 +382,7 @@ Trabajo:
 - [Verificación de descargas, validación de ZIP y recuperación de la instalación](./extensions-phase10-progress.md).
 - [Matriz de verificación por plataforma, entorno y API objetivo](./extensions-security-and-testing.md).
 - [Entradas generadas y pruebas de carga de VSIX, JSONC y RPC](./extensions-security-and-testing.md).
+- [Aislamiento de entornos y documentos por ventana](./extensions-phase10-progress.md).
 - Revisiones periódicas de aislamiento, permisos y límites de recursos.
 
 Criterios de salida:

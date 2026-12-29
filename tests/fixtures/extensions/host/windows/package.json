@@ -1,0 +1,15 @@
+{
+  "name": "windows",
+  "displayName": "Forge · Ventanas independientes",
+  "publisher": "forge-tests",
+  "version": "1.0.0",
+  "main": "./extension.js",
+  "engines": { "vscode": "^1.85.0" },
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "contributes": {
+    "commands": [
+      { "command": "fixture.windows.report", "title": "Consultar ventana" },
+      { "command": "fixture.windows.message", "title": "Preguntar en esta ventana" }
+    ]
+  }
+}

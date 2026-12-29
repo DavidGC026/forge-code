@@ -1,29 +1,32 @@
-import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 import { ProfileConfig } from '../../profile-config';
-import { ExtensionHealth } from '../application/extension-health';
+import { ExtensionHealth, IncidentHistory } from '../application/extension-health';
 import { healthReport, type ReportContext } from '../application/health-report';
+
+let incidents: IncidentHistory | undefined;
 
 export function bindExtensionHealth() {
   const history = new ProfileConfig(() => path.join(app.getPath('userData'), 'extension-incidents.json'));
-  let enabled = false;
+  let owner: Electron.WebContents | undefined;
   let notifying = false;
-  const health = new ExtensionHealth({
+  const storage = {
     read: () => history.read().incidents,
-    write: incidents => history.write({ incidents }),
+    write: (incidents: unknown) => history.write({ incidents }),
+  };
+  const health = new ExtensionHealth({
+    ...storage,
     changed: () => {
-      if (!enabled || notifying) return;
+      if (!owner || notifying) return;
       notifying = true;
       setTimeout(() => {
         notifying = false;
-        for (const window of BrowserWindow.getAllWindows()) {
-          if (!window.webContents.isDestroyed()) window.webContents.send('ext:health:changed');
-        }
+        if (owner && !owner.isDestroyed()) owner.send('ext:health:changed');
       }, 250).unref();
     },
-  });
+  }, incidents ??= new IncidentHistory(storage));
   const validate = (event: IpcMainInvokeEvent) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (!window || event.senderFrame !== event.sender.mainFrame) throw new Error('Se requiere una ventana de Forge.');
@@ -31,8 +34,9 @@ export function bindExtensionHealth() {
   };
   return {
     health,
-    register(context: () => ReportContext) {
-      enabled = true;
+    register(web: Electron.WebContents, context: () => ReportContext) {
+      owner = web;
+      const ipcMain = web.ipc;
       ipcMain.handle('ext:health:snapshot', event => {
         validate(event);
         return health.snapshot();

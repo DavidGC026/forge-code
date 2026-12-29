@@ -1,6 +1,6 @@
 import { NotebookBridge } from './notebooks';
 import type { NotebookOwner } from '../application/notebooks/service';
-import { BrowserWindow, ipcMain, shell, webContents } from 'electron';
+import { BrowserWindow, shell, webContents } from 'electron';
 import { WebviewBridge } from './webviews/bridge';
 import type { WebOwner } from '../application/webview-service';
 import type { WebUpdate } from '../domain/webviews';
@@ -48,8 +48,8 @@ type Options = {
   fs: ExtensionFileSystemPort;
 };
 
-function control<T>(channel: string, handler: (query: T) => unknown) {
-  ipcMain.handle(channel + ':request', ({ sender, senderFrame }, query: T) => {
+function control<T>(web: Electron.WebContents, channel: string, handler: (query: T) => unknown) {
+  web.ipc.handle(channel + ':request', ({ sender, senderFrame }, query: T) => {
     if (!BrowserWindow.fromWebContents(sender) || senderFrame !== sender.mainFrame) return false;
     return handler(query);
   });
@@ -225,18 +225,19 @@ export class DesktopFeatures {
     void this.notebooks.service.restore(client.id);
   }
 
-  register() {
-    this.webviews.register();
-    this.notebooks.register();
-    this.debugFeed.register();
-    control<DebugRequest>('ext:debug', query => this.debug.request(query));
-    this.testFeed.register();
-    control<TestRequest>('ext:tests', query => this.tests.request(query));
-    this.taskFeed.register();
-    control<TaskRequest>('ext:tasks', query => this.tasks.request(query));
-    this.authFeed.register();
-    control<ManageAuth>('ext:auth', query => this.auth.manage(query));
-    this.scmFeed.register();
-    control<ScmRequest>('ext:scm', query => this.scm.request(query));
+  register(web: Electron.WebContents) {
+    this.consent.bind(web);
+    this.webviews.register(web);
+    this.notebooks.register(web);
+    this.debugFeed.register(web);
+    control<DebugRequest>(web, 'ext:debug', query => this.debug.request(query));
+    this.testFeed.register(web);
+    control<TestRequest>(web, 'ext:tests', query => this.tests.request(query));
+    this.taskFeed.register(web);
+    control<TaskRequest>(web, 'ext:tasks', query => this.tasks.request(query));
+    this.authFeed.register(web);
+    control<ManageAuth>(web, 'ext:auth', query => this.auth.manage(query));
+    this.scmFeed.register(web);
+    control<ScmRequest>(web, 'ext:scm', query => this.scm.request(query));
   }
 }
