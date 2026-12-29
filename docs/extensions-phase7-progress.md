@@ -193,3 +193,18 @@ pausa, reinicio y cierre, un hilo auxiliar, la segunda posición de la pila,
 una variable anidada, el historial de consola y ambos adaptadores de ensayo.
 Los puntos conservan su línea durante la generación del host. No se
 persisten tras recargar ni se reajustan al editar el archivo.
+
+## Verificación del ejecutable de Linux
+
+Después de `pnpm package`, ejecuta `pnpm test:desktop` con Node 22.12
+o posterior y una sesión gráfica. La prueba usa
+`release/linux-unpacked/forge-code`. Para otro ejecutable se puede pasar
+la ruta a `node tests/smoke/execution.cjs`.
+
+El ensayo crea un proyecto temporal y tres VSIX con las fuentes del
+repositorio. El instalador trabaja en un perfil nuevo. El editor se abre
+en una ventana real con los nombres externos bloqueados en Chromium
+y un puerto de inspección en la interfaz local. El ensayo recorre
+depuración, resultados y problemas y retira la confianza antes de
+repetir los comandos directos. Al finalizar cierra la ventana y elimina
+el perfil. Se verificaron tres ejecuciones consecutivas con Xvfb.

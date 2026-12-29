@@ -25,9 +25,7 @@ function joinPath(parent: string, name: string): string {
 async function detectPackageManager(workspacePath: string): Promise<'pnpm' | 'npm' | 'yarn' | 'bun'> {
   const exists = async (name: string) => {
     try {
-      // @ts-ignore
-      const content = await window.electronAPI.agent.readFileSafe(workspacePath, joinPath(workspacePath, name));
-      return content !== null;
+      return await window.electronAPI.agent.fileExists(workspacePath, name);
     } catch {
       return false;
     }
@@ -106,7 +104,7 @@ export default function RunDebugPanel() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!workspacePath) {
+    if (!workspacePath || !trusted) {
       setPackageScripts([]);
       setPackageError(null);
       return;
@@ -114,14 +112,14 @@ export default function RunDebugPanel() {
 
     const packagePath = joinPath(workspacePath, 'package.json');
     Promise.all([
-      // @ts-ignore
-      window.electronAPI.readFile(packagePath),
+      window.electronAPI.agent.fileExists(workspacePath, 'package.json')
+        .then(exists => exists ? window.electronAPI.readFile(packagePath) : null),
       detectPackageManager(workspacePath),
     ])
       .then(([text, pm]) => {
         if (cancelled) return;
         setPackageManager(pm);
-        const parsed = JSON.parse(text);
+        const parsed = text === null ? {} : JSON.parse(text);
         const scripts = parsed?.scripts && typeof parsed.scripts === 'object'
           ? Object.entries(parsed.scripts)
             .filter((entry): entry is [string, string] => (
@@ -135,11 +133,11 @@ export default function RunDebugPanel() {
       .catch(() => {
         if (cancelled) return;
         setPackageScripts([]);
-        setPackageError(null);
+        setPackageError('No se pudo leer el archivo package.json del proyecto.');
       });
 
     return () => { cancelled = true; };
-  }, [workspacePath]);
+  }, [workspacePath, trusted]);
 
   const beginEdit = (command: RunCommand) => {
     setEditingId(command.id);
