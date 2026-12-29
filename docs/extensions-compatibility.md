@@ -22,7 +22,10 @@ genérico “Active”.
 ## Estado real al 2026-12-29
 
 Actualizada durante el [Milestone 10](./extensions-phase10-progress.md).
-El motor declarativo cerró en el Milestone 2.
+El motor declarativo cerró en el Milestone 2. Los
+[resultados por área](./extensions-test-results.md) se generan desde
+las pruebas y una sesión de escritorio. Esta tabla describe el alcance
+de cada función, con los límites conocidos.
 
 | Área | Estado | Observaciones |
 | --- | --- | --- |

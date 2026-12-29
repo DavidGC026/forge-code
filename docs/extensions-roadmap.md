@@ -378,7 +378,7 @@ Trabajo:
 - [Recomendaciones de proyecto y paquetes de extensiones](./extensions-marketplace.md).
 - [Filtros locales y ficha sin red](./extensions-phase10-progress.md) con `@installed`, `@enabled`, `@disabled`, `@updates`, `@builtin`.
 - [Verificación de descargas, validación de ZIP y recuperación de la instalación](./extensions-phase10-progress.md).
-- Matriz CI por SO, arquitectura, local/remoto y versión de API objetivo.
+- [Matriz de verificación por plataforma, entorno y API objetivo](./extensions-security-and-testing.md).
 - [Entradas generadas y pruebas de carga de VSIX, JSONC y RPC](./extensions-security-and-testing.md).
 - Revisiones periódicas de aislamiento, permisos y límites de recursos.
 

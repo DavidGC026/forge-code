@@ -1,0 +1,69 @@
+name: Verificar extensiones de Forge
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORGE_TARGET_API: 1.85.0
+  pnpm_config_verify_deps_before_run: "false"
+
+jobs:
+  contracts:
+    name: API 1.85 · ${{ matrix.os }} · Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            node: 22
+            group: all
+          - os: ubuntu-24.04-arm
+            node: 24
+            group: all
+          - os: windows-2025
+            node: 24
+            group: portable
+          - os: macos-15
+            node: 24
+            group: portable
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.11.0 --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm typecheck
+      - run: pnpm run build:electron
+      - run: node scripts/verification/run.mjs ${{ matrix.group }}
+      - if: runner.os == 'Linux'
+        run: node scripts/verification/run.mjs remote
+      - if: runner.os == 'Linux'
+        run: node scripts/verification/run.mjs stress
+
+  desktop:
+    name: Escritorio · Linux x64 · Node 24
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.11.0 --ignore-scripts
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm rebuild:native
+      - run: pnpm run build
+      - run: node scripts/prepare-pack.mjs
+      - run: pnpm exec electron-builder --project .electron-pack --dir --publish never
+      - run: dbus-run-session -- xvfb-run -a --server-args="-screen 0 1660x1080x24" pnpm test:desktop

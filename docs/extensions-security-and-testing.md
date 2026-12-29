@@ -219,3 +219,57 @@ para los primeros 512 emisores y uno común para emisores adicionales.
 Las pruebas envían hasta 10 000 mensajes de 800 orígenes simulados, comprueban
 la cuota y verifican que se admiten nuevas solicitudes después de terminar
 las anteriores.
+
+### Informes y matriz de ejecución
+
+La API de destino se lee del código compilado. Si `FORGE_TARGET_API` está
+definida y no coincide, la ejecución se rechaza. El directorio ignorado
+`reports/` contiene un JSON y un resumen Markdown por grupo, plataforma,
+arquitectura y versión mayor de Node. La salida omite textos de las pruebas
+y no incluye rutas absolutas. El grupo completo también comprueba que
+todos los archivos contribuyan resultados.
+
+Para actualizar la [evidencia publicada](./extensions-test-results.md)
+desde una instalación con escritorio en Linux, ejecuta los siguientes
+comandos en la misma revisión y con la misma versión de Node.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm rebuild:native
+pnpm typecheck
+pnpm test
+pnpm package
+pnpm test:desktop
+pnpm test:report
+```
+
+El grupo de escritorio selecciona `release/linux-unpacked/forge-code`.
+También admite una ruta explícita, por ejemplo
+`pnpm test:desktop "release/Forge Code-1.0.0.AppImage"`. En entornos
+sin FUSE se puede usar `APPIMAGE_EXTRACT_AND_RUN=1`. La comprobación
+lee el marcador que se incluye en `resources/forge-build.json`.
+Los datos de cada escenario viven en un perfil temporal. La prueba de
+recuperación registra métricas de dos paquetes controlados y el número
+de incidentes del proceso. Una compilación antigua, un cambio de fuentes
+durante la prueba o la falta de una suite impiden regenerar la tabla.
+
+En GitHub abre **Actions → Verificar extensiones de Forge → Run workflow**.
+El [flujo manual](../.github/workflows/verify-extensions.yml) usa permisos
+de lectura, mantiene el catálogo fuera de las pruebas y escribe la matriz
+en el resumen de cada trabajo. No publica releases. Estas filas indican
+la configuración prevista. Los [resultados](./extensions-test-results.md)
+identifican el equipo que produjo la evidencia disponible.
+
+| Sistema | Arquitectura | Node | Selección |
+| --- | --- | --- | --- |
+| Ubuntu 22.04 | x64 | 22 | Completa, SSH y carga |
+| Ubuntu 24.04 | ARM64 | 24 | Completa, SSH y carga |
+| Windows 2025 | x64 | 24 | Contratos portables |
+| macOS 15 | ARM64 | 24 | Contratos portables |
+| Ubuntu 22.04 | x64 | 24 | Ejecutable de escritorio con Xvfb |
+
+Los grupos SSH, portables y de carga se pueden repetir mediante
+`pnpm test:remote`, `pnpm test:portable` y `pnpm test:stress`.
+Se prueban el adaptador y el servidor SSH contra un transporte de prueba.
+La integración con OpenSSH real se verifica por separado. La matriz
+no usa claves de producción ni ejecuta VSIX públicos.

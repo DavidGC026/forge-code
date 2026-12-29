@@ -29,6 +29,10 @@ async function run({ evaluate, wait, click, reload, insertText }) {
   await click('Diagnóstico de forge-tests.unsupported');
   await wait('el detalle de API', text + '?.includes("vscode.window.createInputBox")');
   await wait('el registro de sesión', snapshot + '.then(s => s.logs.some(l => l.id === "forge-tests.unsupported" && l.level === "error"))');
+  const duration = await evaluate('electronAPI.ext.activationReport().then(s => s.metrics.find(m => m.id === "forge-tests.status")?.durationMs)');
+  const count = await evaluate(snapshot + '.then(s => s.entries.find(e => e.id === "forge-tests.unsupported").missing.find(m => m.api === "window.createInputBox").calls)');
+  assert.ok(Number.isFinite(duration) && duration >= 0 && count > 0);
+  console.log('FORGE_TEST_HEALTH ' + JSON.stringify({ duration, count, incidents: incidents.length }));
   await reload();
   await evaluate('if (!document.querySelector("input[aria-label=\'Buscar extensiones\']")) document.querySelector("[title=Extensiones]").click()');
   assert.deepEqual(await evaluate(snapshot + '.then(s => s.incidents)'), incidents);

@@ -116,6 +116,10 @@ PTY no arranca, vuelve a ejecutar `rebuild:native`.
 | `pnpm test` | Pruebas de editor y extensiones |
 | `pnpm typecheck` | TypeScript del editor y de Electron |
 | `pnpm test:desktop` | Prueba de interfaz con el ejecutable empaquetado de Linux y un perfil temporal |
+| `pnpm test:portable` | Contratos sin dependencia del escritorio para la matriz multiplataforma |
+| `pnpm test:remote` | Contratos de integración SSH con transporte de prueba |
+| `pnpm test:stress` | Entradas generadas y carga del proceso de extensiones |
+| `pnpm test:report` | Actualiza la matriz a partir de las pruebas completas y del ejecutable actual |
 | `pnpm test:extensions` | Suite `node:test` de `tests/extensions/` |
 | `pnpm package` | AppImage Linux en `release/` |
 | `pnpm rebuild:native` | Rebuild de `node-pty` contra la ABI de Electron |
@@ -130,6 +134,12 @@ las [extensiones de navegador y los documentos virtuales](./docs/extensions-phas
 la [tienda y la recuperación en modo seguro](./docs/extensions-phase10-progress.md)
 en una sesión gráfica de Linux. Se puede usar `xvfb-run -a pnpm test:desktop`
 cuando no haya una pantalla física.
+
+Los informes JSON y Markdown se guardan en `reports/`. Después de ejecutar
+`pnpm test`, `pnpm package` y `pnpm test:desktop`, usa `pnpm test:report`
+para regenerar los [resultados publicados](./docs/extensions-test-results.md).
+La [guía de verificación](./docs/extensions-security-and-testing.md) detalla
+cómo comprobar otro binario o ejecutar la matriz de GitHub bajo demanda.
 
 Repositorios, publicación y descargas: [repositories-and-releases.md](./docs/repositories-and-releases.md).
 

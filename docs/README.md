@@ -41,6 +41,7 @@ El trabajo grande del proyecto. Se lee en este orden:
 | [extensions-architecture.md](./extensions-architecture.md) | Arquitectura objetivo: capas, lifecycle, RPC, API `vscode`, seguridad. |
 | [extensions-roadmap.md](./extensions-roadmap.md) | Milestones 0–10. **Fuente de verdad del plan.** |
 | [extensions-compatibility.md](./extensions-compatibility.md) | Matriz por capability. **Fuente de verdad de qué funciona.** |
+| [extensions-test-results.md](./extensions-test-results.md) | Resultados generados de contratos y pruebas con el ejecutable. |
 | [extensions-security-and-testing.md](./extensions-security-and-testing.md) | Amenazas, trust, controles de install/runtime y el gate antes de ejecutar código de terceros. |
 | [extensions-marketplace.md](./extensions-marketplace.md) | Tienda tal como está: búsqueda, install, updates, badges y lo que falta. |
 

@@ -5,17 +5,21 @@
   "main": "dist-electron/main.js",
   "type": "module",
   "scripts": {
-    "prep:electron": "shx mkdir -p dist-electron/assets && shx cp -R electron/assets/* dist-electron/assets/ && shx cp electron/dist-package.json dist-electron/package.json",
+    "prep:electron": "shx mkdir -p dist-electron/assets && shx cp -R electron/assets/* dist-electron/assets/ && shx cp electron/dist-package.json dist-electron/package.json && node scripts/verification/stamp.mjs",
     "build:electron": "tsc -p tsconfig.electron.json && node scripts/build-web-host.mjs && node scripts/build-ssh-host.mjs && pnpm run prep:electron",
     "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && pnpm run build:electron && electron .\"",
     "build": "pnpm run build:electron && vite build",
-    "test:desktop": "node tests/smoke/execution.cjs && node tests/smoke/webviews.cjs && node tests/smoke/recovery.cjs && node tests/smoke/editors.cjs && node tests/smoke/notebooks.cjs && node tests/smoke/browser.cjs && node tests/smoke/virtual.cjs && node tests/smoke/marketplace.cjs && node tests/smoke/health.cjs",
-    "test:extensions": "pnpm run build:electron && node --test tests/extensions/*.test.cjs",
+    "test:report": "node scripts/verification/render-doc.mjs",
+    "test:desktop": "node scripts/verification/run.mjs desktop",
+    "test:extensions": "pnpm run build:electron && node scripts/verification/run.mjs extensions",
+    "test:portable": "pnpm run build:electron && node scripts/verification/run.mjs portable",
+    "test:remote": "pnpm run build:electron && node scripts/verification/run.mjs remote",
+    "test:stress": "pnpm run build:electron && node scripts/verification/run.mjs stress",
     "package": "pnpm run build && node scripts/prepare-pack.mjs && electron-builder --project .electron-pack --publish never",
     "postinstall": "electron-builder install-app-deps",
     "rebuild:native": "electron-rebuild -f -w node-pty",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
-    "test": "pnpm run build:electron && node --test tests/extensions/*.test.cjs tests/editor/*.test.cjs"
+    "test": "pnpm run build:electron && node scripts/verification/run.mjs all"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.6.0",
@@ -61,6 +65,7 @@
     "directories": {
       "output": "release"
     },
+    "extraResources": [{ "from": "dist-electron/forge-build.json", "to": "forge-build.json" }],
     "asarUnpack": [
       "**/node_modules/node-pty/**/*"
     ],

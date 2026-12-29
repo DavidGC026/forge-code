@@ -281,3 +281,18 @@ La [guía de pruebas](./extensions-security-and-testing.md) explica cómo
 repetir los casos generados y los límites del canal. La suite incluye
 secuencias de respuestas en orden inverso, consumidores ocupados, cierre
 del canal, cargas simultáneas y recuperación tras la saturación.
+
+## M10.13 · Evidencia reproducible
+
+Las pruebas de contratos emiten resultados JSON y Markdown por área a
+partir de los eventos de `node:test`. Se comprueba que cada archivo de
+la selección produjo resultados. El ejecutable lleva la huella de sus
+fuentes y de la configuración de compilación. Se rechaza una compilación
+que ya no corresponde al proyecto. Una segunda huella incluye las pruebas
+y evita combinar informes de revisiones distintas.
+
+La [matriz generada](./extensions-test-results.md) incorpora observaciones
+del proceso de extensiones durante la recuperación. La
+[matriz de GitHub](./extensions-security-and-testing.md) se puede ejecutar
+bajo demanda. La ejecución local se verificó en Linux x64. No se ha
+verificado el resto de plataformas con sus respectivos equipos.
