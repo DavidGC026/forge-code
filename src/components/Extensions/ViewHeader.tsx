@@ -17,7 +17,7 @@ export function ViewHeader({ view, opened, toggle, children }: {
         className="group flex flex-1 min-w-0 items-center gap-1.5 py-1 text-left text-forge-text-dim hover:text-forge-text-strong"
         onClick={toggle}>
         <Chevron size={14} className="shrink-0" />
-        <span className="truncate text-[11px] uppercase tracking-wide font-semibold">{title}</span>
+        <span className="truncate text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold">{title}</span>
         {view.description && <span className={'truncate text-[11px] font-normal ' + (menu.length && opened ? 'tree-view-subtitle' : '')}>{view.description}</span>}
         {view.badge && <span className="shrink-0 text-[10px] tabular-nums text-forge-gold bg-forge-gold/10 rounded-full px-1.5"
           title={view.badge.tooltip}>{view.badge.value}</span>}

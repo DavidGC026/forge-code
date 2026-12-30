@@ -28,10 +28,10 @@ export default function StatusBar() {
   const isTextFile = activeTab && !activeTab.extension && !activeTab.notebook && !activeTab.webview && !activeTab.imageDataUrl && !activeTab.gitDiff;
   const errorCount = problems.filter((problem) => problem.severity === 1).length;
   const warningCount = problems.filter((problem) => problem.severity === 2).length;
-  const buttonClass = 'inline-flex h-full shrink-0 items-center gap-1.5 px-2 hover:bg-white/[0.06] hover:text-forge-text-strong transition-colors';
+  const buttonClass = 'inline-flex h-full shrink-0 items-center gap-1.5 px-2 hover:bg-forge-accent/10 hover:text-forge-accent transition-colors';
 
   return (
-    <footer aria-label="Estado del editor" className="h-[22px] flex items-center justify-between border-t border-forge-border/70 bg-forge-statusbar text-forge-text-dim text-[10px] select-none overflow-hidden">
+    <footer aria-label="Estado del editor" className="h-[22px] flex items-center justify-between border-t border-forge-border/70 bg-forge-statusbar text-forge-text-dim text-[11px] tabular-nums select-none overflow-hidden">
       <div className="flex items-center h-full min-w-0">
         {chord && <span role="status" className="shrink-0 pl-2 text-forge-gold">{chord} · Esperando otra tecla · Esc para cancelar</span>}
         <button className={`${buttonClass} text-forge-gold`} title="Abrir terminal" aria-label="Abrir terminal" onClick={() => setBottomTab('terminal')}><TerminalSquare size={12} /></button>

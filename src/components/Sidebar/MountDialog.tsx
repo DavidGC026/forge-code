@@ -61,7 +61,7 @@ export default function MountDialog({ close }: { close: () => void }) {
         {item?.readonly ? ' El proveedor solo admite lectura.' : writable ?
           ' También podrán modificar y eliminar archivos.' : ' La escritura está desactivada.'}
       </p>
-      {error && <p role="alert" className="text-rose-300 break-words">{error}</p>}
+      {error && <p role="alert" className="text-forge-danger break-words">{error}</p>}
     </form>
   </Modal>;
 }

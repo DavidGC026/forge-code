@@ -9,7 +9,7 @@ type Props = {
   run?(): void; running?: boolean; pending?: boolean;
   select(): void; change(value: string): void; move(by: number): void; remove(): void;
 };
-export const icon = 'inline-flex h-6 min-w-6 items-center justify-center rounded text-forge-text-dim hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-forge-gold disabled:pointer-events-none disabled:opacity-30';
+export const icon = 'inline-flex h-6 min-w-6 items-center justify-center rounded text-forge-text-dim hover:bg-forge-accent/10 hover:text-forge-accent focus-visible:outline focus-visible:outline-1 focus-visible:outline-forge-gold disabled:pointer-events-none disabled:opacity-30';
 
 export default function CellEditor({ model, cell, index, total, selected, locked, fontSize, select, change, move, remove, run, running, pending }: Props) {
   const area = useRef<HTMLTextAreaElement>(null);
@@ -61,7 +61,7 @@ export default function CellEditor({ model, cell, index, total, selected, locked
             <span className="truncate font-mono">{code ? cell.languageId : 'Markdown'}</span>
             {!pending && summary?.success !== undefined && (
               <span className="flex items-center gap-1" aria-label={summary.success ? 'Ejecución correcta' : 'Error de ejecución'}>
-                {summary.success ? <Check size={13} className="text-[#83c797]" /> : <X size={13} className="text-forge-accent" />}
+                {summary.success ? <Check size={13} className="text-forge-success" /> : <X size={13} className="text-forge-danger" />}
                 {summary.timing && (summary.timing.endTime - summary.timing.startTime) + ' ms'}
               </span>
             )}
@@ -72,7 +72,7 @@ export default function CellEditor({ model, cell, index, total, selected, locked
               title="Subir celda" onClick={() => move(-1)}><ArrowUp size={14} /></button>
             <button className={icon} disabled={locked || index === total - 1} aria-label={'Bajar celda ' + number}
               title="Bajar celda" onClick={() => move(1)}><ArrowDown size={14} /></button>
-            <button className={icon + ' hover:text-forge-accent'} disabled={locked} aria-label={'Eliminar celda ' + number}
+            <button className={icon + ' hover:text-forge-danger'} disabled={locked} aria-label={'Eliminar celda ' + number}
               title="Eliminar celda" onClick={remove}><Trash2 size={13} /></button>
           </div>
         </div>

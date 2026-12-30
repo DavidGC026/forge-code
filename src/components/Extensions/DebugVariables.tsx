@@ -26,7 +26,7 @@ function Variable({ row, level = 0, initial }: { row: DebugValue; level?: number
       aria-label={expandable ? (open ? 'Contraer ' : 'Expandir ') + row.name : undefined}
       title={[row.name, row.type, row.value].filter(Boolean).join(' · ')}
       onClick={expandable ? () => void toggle() : undefined}
-      className="flex items-center gap-1 min-w-0 w-full text-left py-0.5 rounded enabled:hover:bg-white/5"
+      className="flex items-center gap-1 min-w-0 w-full text-left py-0.5 rounded enabled:hover:bg-forge-wash/5"
       style={{ paddingLeft: Math.min(level, 8) * 9 }}>
       {expandable ? <Arrow size={12} className="shrink-0" /> : <span className="w-3 shrink-0" />}
       <span className={'truncate ' + (level ? 'font-mono text-forge-gold' : 'text-forge-text-strong')}>{row.name}</span>

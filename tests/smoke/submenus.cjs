@@ -27,8 +27,15 @@ async function run({ evaluate, wait, key, click, pointerClick, secondWindow }, w
   await focused(leaf);
   await key('Enter');
   await calls(1);
+  // Focus and scroll events close menus, and some arrive late. Monaco takes focus and scrolls its
+  // input after its model exists. When another window closes, the compositor may give focus, take
+  // it away and give it back. Open a menu only once the window has been quiet for a moment.
+  await evaluate('window.__lastShift = 0; for (const type of ["focus", "blur", "scroll"]) ' +
+    'window.addEventListener(type, () => { window.__lastShift = performance.now(); }, true); void 0');
+  const settle = () => wait('el foco estable de la ventana', 'document.hasFocus() && performance.now() - window.__lastShift >= 120');
   await evaluate(node + '.click()');
-  await wait('Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel()');
+  await wait('Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel() && !!document.activeElement?.closest(".monaco-editor")');
+  await settle();
   await click('Acciones de extensiones');
   await focused(title);
   await key('ArrowRight');
@@ -42,6 +49,7 @@ async function run({ evaluate, wait, key, click, pointerClick, secondWindow }, w
   const native = 'document.activeElement?.shadowRoot?.querySelector(".monaco-menu")';
   const action = '[...(' + native + '?.querySelectorAll(".action-label") ?? [])].find(el=>el.innerText.includes("Herramientas del archivo"))';
   const open = async () => {
+    await settle();
     await evaluate('monaco.editor.getEditors()[0].focus()');
     await key('F10', true);
     await wait('el menú de Monaco', '!!' + native);
@@ -59,7 +67,8 @@ async function run({ evaluate, wait, key, click, pointerClick, secondWindow }, w
   const other = await secondWindow();
   try {
     await other.evaluate(api + 'setEnabled("forge-tests.menus",false)');
-    await other.evaluate('electronAPI.close()');
+    // The window may close before its reply arrives.
+    await other.evaluate('electronAPI.close(); void 0').catch(() => undefined);
   } finally { other.close(); }
   await wait('la retirada de la acción', `!document.querySelector('button[aria-label="Acciones de extensiones"]')`);
   await open();

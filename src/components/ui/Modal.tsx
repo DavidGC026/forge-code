@@ -41,35 +41,35 @@ export default function Modal({
 
   return (
     <dialog ref={ref} aria-label={title}
-      className="m-auto max-w-[calc(100vw-24px)] border-0 bg-transparent p-0 text-forge-text backdrop:bg-black/55"
+      className="m-auto max-w-[calc(100vw-24px)] border-0 bg-transparent p-0 text-forge-text backdrop:bg-[#080406]/70"
       onCancel={event => { event.preventDefault(); close(); }}
       onClick={close}
     >
       <div
-        className={`${widthClass} max-w-full max-h-[80vh] bg-forge-sidebar border border-forge-border rounded-md shadow-2xl flex flex-col`}
+        className={`${widthClass} max-w-full max-h-[80vh] forge-dialog overflow-hidden flex flex-col`}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-forge-border">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-forge-gold/20">
           <div className="flex items-center gap-2">
             {icon}
-            <h2 className="text-forge-text-strong text-sm font-medium">{title}</h2>
+            <h2 className="text-forge-text-strong text-[15px] font-semibold">{title}</h2>
           </div>
           <button
             onClick={close}
-            className="text-forge-text hover:text-forge-text-strong"
+            className="forge-toolbar-button"
             title="Cerrar" aria-label="Cerrar" disabled={closeDisabled}
           >
             <X size={16} />
           </button>
         </div>
 
-        <div className="p-4 overflow-y-auto space-y-4 sidebar-scroll">
+        <div className="p-5 overflow-y-auto space-y-4 sidebar-scroll">
           {children}
         </div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-forge-border">
+          <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-forge-gold/20">
             {footer}
           </div>
         )}

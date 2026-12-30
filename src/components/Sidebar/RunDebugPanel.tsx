@@ -178,7 +178,7 @@ export default function RunDebugPanel() {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="h-[35px] flex items-center justify-between px-4 text-[11px] uppercase tracking-wide text-forge-text/70 flex-shrink-0">
+      <div className="h-[35px] flex items-center justify-between px-4 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold flex-shrink-0">
         <span>Ejecutar y depurar</span>
         <span className="flex items-center gap-1">
           <button
@@ -200,7 +200,7 @@ export default function RunDebugPanel() {
 
       {!workspacePath ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 px-4 text-center text-forge-text">
-          <Bug size={36} className="text-forge-text/50" />
+          <Bug size={36} className="text-forge-text-dim/90" />
           <p className="text-sm">Abre una carpeta para ejecutar comandos</p>
         </div>
       ) : (
@@ -214,9 +214,9 @@ export default function RunDebugPanel() {
           ) : <div className="mb-3"><WorkspaceTrustBanner /></div>}
           {trusted && packageScripts.length > 0 && (
             <>
-              <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-1.5">
                 <span>Scripts del proyecto</span>
-                <span className="text-forge-text/35 normal-case">{packageManager}</span>
+                <span className="text-forge-text-dim/75 normal-case">{packageManager}</span>
                 <span>{packageScripts.length}</span>
               </div>
               <div className="space-y-1 mb-4">
@@ -224,7 +224,7 @@ export default function RunDebugPanel() {
                   <button
                     key={script.name}
                     onClick={() => runCommandInTerminal(script.command)}
-                    className="w-full flex items-center gap-2 rounded px-2 py-2 text-left hover:bg-white/5 transition-colors"
+                    className="w-full flex items-center gap-2 rounded px-2 py-2 text-left hover:bg-forge-wash/5 transition-colors"
                   >
                     <span className="w-7 h-7 rounded bg-forge-accent/10 text-forge-accent border border-forge-accent/20 flex items-center justify-center flex-shrink-0">
                       <Package size={14} />
@@ -233,7 +233,7 @@ export default function RunDebugPanel() {
                       <span className="block text-[12px] text-forge-text-strong truncate">
                         {script.name}
                       </span>
-                      <span className="block text-[10px] text-forge-text/45 truncate">
+                      <span className="block text-[10px] text-forge-text-dim/75 truncate">
                         {script.command}
                       </span>
                     </span>
@@ -243,10 +243,10 @@ export default function RunDebugPanel() {
             </>
           )}
           {packageError && (
-            <p className="mb-3 text-[11px] text-red-400/90">{packageError}</p>
+            <p className="mb-3 text-[11px] text-forge-danger/90">{packageError}</p>
           )}
 
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
+          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-1.5">
             <span>Comandos personales</span>
             <span>{commands.length}</span>
           </div>
@@ -278,7 +278,7 @@ export default function RunDebugPanel() {
                     <div className="mt-2 flex items-center justify-end gap-1">
                       <button
                         onClick={() => setEditingId(null)}
-                        className="w-7 h-6 flex items-center justify-center rounded text-forge-text hover:bg-white/5"
+                        className="w-7 h-6 flex items-center justify-center rounded text-forge-text hover:bg-forge-wash/5"
                         title="Cancelar"
                       >
                         <XCircle size={13} />
@@ -299,7 +299,7 @@ export default function RunDebugPanel() {
               return (
                 <div
                   key={cmd.id}
-                  className="group flex items-center gap-2 rounded px-2 py-2 hover:bg-white/5 transition-colors"
+                  className="group flex items-center gap-2 rounded px-2 py-2 hover:bg-forge-wash/5 transition-colors"
                 >
                   <button
                     onClick={() => runCommandInTerminal(cmd.command)}
@@ -326,7 +326,7 @@ export default function RunDebugPanel() {
                   </button>
                   <button
                     onClick={() => deleteCommand(cmd.id)}
-                    className="opacity-0 group-hover:opacity-100 text-forge-text hover:text-red-400"
+                    className="opacity-0 group-hover:opacity-100 text-forge-text hover:text-forge-danger"
                     title="Eliminar comando"
                   >
                     <Trash2 size={13} />
@@ -336,7 +336,7 @@ export default function RunDebugPanel() {
             })}
           </div>
 
-          <div className="mt-4 text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
+          <div className="mt-4 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-1.5">
             Agentes
           </div>
           <div className="space-y-1">
@@ -349,7 +349,7 @@ export default function RunDebugPanel() {
               <button
                 key={command}
                 onClick={() => runAgentInTerminal(command as import('../../types').AgentTerminalId)}
-                className="w-full flex items-center gap-2 rounded px-2 py-2 text-left hover:bg-white/5 transition-colors"
+                className="w-full flex items-center gap-2 rounded px-2 py-2 text-left hover:bg-forge-wash/5 transition-colors"
               >
                 <span className="w-7 h-7 rounded bg-forge-input border border-forge-border/60 text-forge-accent flex items-center justify-center flex-shrink-0">
                   <TerminalIcon size={14} />
@@ -358,7 +358,7 @@ export default function RunDebugPanel() {
                   <span className="block text-[12px] text-forge-text-strong truncate">
                     {label}
                   </span>
-                  <span className="block text-[10px] text-forge-text/45 truncate">
+                  <span className="block text-[10px] text-forge-text-dim/75 truncate">
                     {command}
                   </span>
                 </span>

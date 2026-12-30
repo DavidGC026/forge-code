@@ -46,7 +46,7 @@ export function EditorToolbar() {
               <span className={`truncate max-w-[180px] ${isLast ? 'text-forge-text font-medium' : ''}`}>
                 {crumb}
               </span>
-              {!isLast && <ChevronRight size={13} className="mx-1 text-forge-text/28 flex-shrink-0" />}
+              {!isLast && <ChevronRight size={13} className="mx-1 text-forge-text-dim/75 flex-shrink-0" />}
             </span>
           );
         })}
@@ -60,7 +60,7 @@ export function EditorToolbar() {
           {fileProblems.length > 0 && (
             <>
               <span className="w-1 h-1 rounded-full bg-forge-text/30" />
-              <span className={errorCount > 0 ? 'text-[#FF6B6B]' : 'text-[#F3C969]'}>
+              <span className={errorCount > 0 ? 'text-forge-danger' : 'text-forge-warning'}>
                 {errorCount}E {warningCount}W
               </span>
             </>
@@ -189,7 +189,7 @@ export function TabBar() {
   if (openTabs.length === 0) return null;
 
   return (
-    <div role="tablist" aria-label="Archivos abiertos" className="h-[36px] shrink-0 bg-forge-tabbar border-b border-forge-border/70 flex items-end overflow-x-auto sidebar-scroll select-none">
+    <div role="tablist" aria-label="Archivos abiertos" className="h-[36px] shrink-0 bg-forge-tabbar border-b border-forge-border/70 flex items-end gap-1 px-1.5 overflow-x-auto sidebar-scroll select-none">
       {lock && <button className="sticky left-0 z-10 shrink-0 h-full px-2 text-forge-gold bg-forge-tabbar hover:text-forge-text"
         aria-label="Desbloquear grupo de editores" title={'Bloqueado por ' + lock + '. Desbloquear grupo de editores'}
         onClick={() => useStore.setState({ groupLock: null })}><LockKeyhole size={14} /></button>}
@@ -237,15 +237,15 @@ export function TabBar() {
               e.preventDefault();
               setCtxMenu({ x: e.clientX, y: e.clientY, tab });
             }}
-            className={`group flex shrink-0 items-center h-[35px] pl-3 pr-2 gap-2 cursor-pointer min-w-[110px] max-w-[220px] border-r border-forge-border/70 border-t-2 transition-colors
+            className={`group flex shrink-0 items-center h-[32px] pl-3 pr-2 gap-2 cursor-pointer min-w-[110px] max-w-[220px] rounded-t-[11px] border border-b-0 transition-colors
               ${isActive
-                ? 'bg-forge-tab-active border-t-forge-accent text-forge-text-strong'
-                : 'border-t-transparent bg-forge-tabbar text-forge-text-tab hover:bg-white/[0.03]'}
-              ${isDragTarget ? 'shadow-[inset_2px_0_0_0_#E05A68]' : ''}
+                ? 'forge-tab-active bg-forge-tab-active border-forge-gold/30 text-forge-text-strong font-medium'
+                : 'border-transparent text-forge-text-tab hover:bg-forge-accent/5 hover:text-forge-text'}
+              ${isDragTarget ? 'shadow-[inset_2px_0_0_0_theme(colors.forge-ember)]' : ''}
             `}
           >
             {tab.isUnsaved && !tab.gitDiff && (
-              <div className="w-[7px] h-[7px] rounded-full bg-forge-text/70 flex-shrink-0" />
+              <div className="w-[7px] h-[7px] rounded-full bg-forge-accent flex-shrink-0" />
             )}
             {tab.notebook && <NotebookText size={13} className="shrink-0 text-forge-gold" />}
             {!tab.notebook && !tab.extension && !tab.webview && !tab.gitDiff && <ResourceIcon name={tab.name} language={tab.language}

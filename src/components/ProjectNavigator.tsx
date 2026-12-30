@@ -132,14 +132,14 @@ export default function ProjectNavigator({ mode }: { mode: ProjectKind }) {
   return (
     <div className="command-palette-overlay fixed inset-0 z-50 flex justify-center items-start pt-[72px]"
       onMouseDown={close} onKeyDown={keydown}>
-      <div className="w-[min(660px,94vw)] max-h-[70vh] bg-forge-sidebar border border-forge-border rounded-md shadow-2xl overflow-hidden flex flex-col"
+      <div className="w-[min(660px,94vw)] max-h-[70vh] forge-dialog overflow-hidden flex flex-col"
         role="dialog" aria-label={labels[mode]} onMouseDown={e => e.stopPropagation()}>
         <div className="px-3 pt-3 pb-2 flex items-center gap-2 text-xs text-forge-text">
           <Icon size={15} className="text-forge-accent" />
           <strong className="mr-auto">{labels[mode]}</strong>
           {busy && <Loader2 size={14} className="animate-spin" />}
           {!search && choices.map(value => <button key={value} aria-pressed={direction === value}
-            className={`px-2 py-1 rounded ${value === direction ? 'text-forge-accent bg-forge-accent/15' : 'text-forge-text/65 hover:bg-white/5'}`}
+            className={`px-2 py-1 rounded ${value === direction ? 'text-forge-accent bg-forge-accent/15' : 'text-forge-text/65 hover:bg-forge-wash/5'}`}
             onClick={() => { setDirection(value); field.current?.focus(); }}>{directions[value]}</button>)}
         </div>
         {!!expanded && <div className="px-3 pb-2 flex gap-1 text-xs items-center text-forge-text/75">
@@ -148,14 +148,14 @@ export default function ProjectNavigator({ mode }: { mode: ProjectKind }) {
             onClick={() => void open(row)} key={i}><ChevronRight size={12} />{row.item.name}</button>)}
         </div>}
         <div className="px-3 pb-2 border-b border-forge-border/50">
-          <input ref={field} className="w-full bg-forge-input text-forge-text text-sm px-3 py-1.5 rounded outline-none border border-forge-accent/50 focus:border-forge-accent"
+          <input ref={field} className="forge-search-field text-sm px-4 py-2"
             role="combobox" aria-controls="project-results" aria-expanded aria-label={labels[mode]} aria-autocomplete="list"
             aria-activedescendant={visible[selected] ? 'symbol-' + selected : undefined}
             placeholder={search ? 'Nombre de clase, función o variable…' : 'Filtrar resultados…'}
             maxLength={512} value={query} onChange={event => { setQuery(event.target.value); setSelected(0); }} />
         </div>
         {error && <div role="alert" className="px-4 py-2 text-xs text-forge-text">{error}</div>}
-        <div className="overflow-y-auto sidebar-scroll" id="project-results" role="listbox" aria-busy={busy}>
+        <div className="overflow-y-auto sidebar-scroll p-1" id="project-results" role="listbox" aria-busy={busy}>
           {!error && !visible.length && <div className="px-4 py-7 text-center text-forge-text/60 text-sm" role="status">
             {busy ? 'Buscando…' : search ? 'Sin símbolos coincidentes en el proyecto.' :
               expanded ? 'Sin relaciones en esta dirección.' : 'Sin jerarquía disponible en la posición actual.'}
@@ -167,16 +167,16 @@ export default function ProjectNavigator({ mode }: { mode: ProjectKind }) {
             const Kind = [4, 5, 10, 11].includes(item.kind) ? Braces : FileCode2;
             return <div role="option" aria-selected={selected === i} id={'symbol-' + i} key={i}
               ref={i === selected ? current : undefined} onMouseMove={() => setSelected(i)}
-              className={`flex items-center px-3 text-[13px] gap-2 ${i === selected ? 'bg-forge-accent/15 text-forge-accent' : 'text-forge-text'}`}>
+              className={`flex items-center rounded-md px-2 text-[13px] gap-2 ${i === selected ? 'forge-option-active' : 'text-forge-text'}`}>
               <button tabIndex={-1} className="min-w-0 flex flex-1 gap-2 items-center py-2" title={source.owner + ' · ' + item.uri}
                 onClick={() => void open(row)}>
                 <Kind size={14} className="shrink-0" />
                 <span className={`truncate ${item.deprecated ? 'line-through' : ''}`}>{item.name}</span>
-                {item.detail && <span className="text-xs text-forge-text/55 truncate">{item.detail}</span>}
+                {item.detail && <span className="text-xs text-forge-text-dim/90 truncate">{item.detail}</span>}
                 {!!item.fromRanges?.length && <span className="text-xs opacity-70">×{item.fromRanges.length}</span>}
                 <span dir="rtl" className="ml-auto text-[11px] text-forge-text/60 truncate max-w-[48%]"><bdi>{path}:{line}</bdi></span>
               </button>
-              {!search && <button className="shrink-0 p-1 hover:bg-white/10" onClick={() => move(row)}
+              {!search && <button className="shrink-0 p-1 hover:bg-forge-wash/10" onClick={() => move(row)}
                 title={'Explorar ' + item.name} aria-label={'Explorar ' + item.name}><ArrowRight size={15} /></button>}
             </div>;
           })}

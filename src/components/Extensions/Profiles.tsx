@@ -17,7 +17,7 @@ export function ProfileButton() {
   }, []);
   if (!window.electronAPI?.profiles) return null;
   return <button title={'Perfiles · ' + (profile?.name ?? 'Forge Code')} aria-label="Perfiles de Forge"
-    onClick={showProfiles} className="flex h-6 items-center gap-1.5 px-2 mr-1 rounded text-[11px] text-forge-text-dim hover:bg-white/5 hover:text-forge-text-strong">
+    onClick={showProfiles} className="flex h-6 items-center gap-1.5 px-2 mr-1 rounded text-[11px] text-forge-text-dim hover:bg-forge-wash/5 hover:text-forge-text-strong">
     <UserCircle size={14}/>
     {profile && profile.id !== 'default' && <span className="max-w-[124px] truncate text-forge-gold">{profile.name}</span>}
     <ChevronDown size={10}/>
@@ -70,14 +70,14 @@ function ProfileSelector() {
         <Plus size={13}/> Crear perfil
       </button>
     </form>
-    {error && <p role="alert" className="text-[12px] text-rose-300 break-words">{error}</p>}
+    {error && <p role="alert" className="text-[12px] text-forge-danger break-words">{error}</p>}
     <ul className="divide-y divide-forge-border/70 border-t border-forge-border/70 text-[12px]">
       {data?.profiles.slice().sort((a, b) => Number(b.id === created) - Number(a.id === created))
         .map(p => <li key={p.id} className="flex gap-2 items-center min-h-11 py-1">
           <span className="truncate" title={p.name}>{p.name}</span>
           {created === p.id && <span role="status" className="text-[11px] text-forge-gold">Nuevo</span>}
           {p.id === data.current.id
-            ? <span className="ml-auto flex shrink-0 gap-1.5 items-center text-[11px] text-emerald-300"><Check size={13}/>En uso</span>
+            ? <span className="ml-auto flex shrink-0 gap-1.5 items-center text-[11px] text-forge-success"><Check size={13}/>En uso</span>
             : <button className={action + ' ml-auto shrink-0'} aria-label={'Abrir perfil ' + p.name} disabled={busy}
               onClick={() => void run(p.id)}>Abrir <ArrowUpRight size={13}/></button>}
         </li>)}

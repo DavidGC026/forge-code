@@ -27,6 +27,8 @@ export interface EditorRevealRequest {
     endLineNumber: number;
     endColumn: number;
   };
+  /** Another control has the keyboard: show the location without focusing the editor. */
+  preserveFocus?: boolean;
 }
 
 export interface OpenFilePathOptions {
@@ -38,6 +40,9 @@ export interface OpenFilePathOptions {
   /** Prefer the identifier when a symbol server returned the entire declaration. */
   symbolName?: string;
   makeFrontmost?: boolean;
+  /** Do not take the keyboard from another control. An editor that already
+   *  has it passes it on to the one that replaces it. */
+  preserveFocus?: boolean;
   /** 1-based line to reveal and select (search results, git jumps). Takes
    *  precedence over startText/endText. */
   line?: number;

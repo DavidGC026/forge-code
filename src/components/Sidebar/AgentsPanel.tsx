@@ -34,7 +34,7 @@ export default function AgentsPanel() {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="h-[35px] flex items-center justify-between px-4 text-[11px] uppercase tracking-wide text-forge-text/70 flex-shrink-0">
+      <div className="h-[35px] flex items-center justify-between px-4 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold flex-shrink-0">
         <span>Agents</span>
         <button
           onClick={() => setAgentTerminalDock(agentTerminalDock === 'right' ? 'bottom' : 'right')}
@@ -57,7 +57,7 @@ export default function AgentsPanel() {
                 <span className="text-forge-accent">{agent.icon}</span>
                 <span className="truncate">{agent.label}</span>
               </span>
-              <span className="block mt-1 text-[10px] text-forge-text/45 truncate">
+              <span className="block mt-1 text-[10px] text-forge-text-dim/75 truncate">
                 {agent.command}
               </span>
             </button>
@@ -94,23 +94,23 @@ export default function AgentsPanel() {
             empty={
               <div className="px-4 text-center leading-snug">
                 <div className="text-forge-text/60">No agent terminal running.</div>
-                <div className="mt-1 text-forge-text/35">Start Codex, Claude, Cursor or Antigravity.</div>
+                <div className="mt-1 text-forge-text-dim/75">Start Codex, Claude, Cursor or Antigravity.</div>
               </div>
             }
           />
         ) : agentTerminalDock === 'right' ? (
-          <div className="h-full flex flex-col items-center justify-center gap-2 px-4 text-center text-forge-text/55 text-[12px]">
+          <div className="h-full flex flex-col items-center justify-center gap-2 px-4 text-center text-forge-text-dim/90 text-[12px]">
             <TerminalIcon size={28} />
             <p>Agent terminals are docked on the right side.</p>
-            <p className="text-[11px] text-forge-text/35">
+            <p className="text-[11px] text-forge-text-dim/75">
               Active agent sessions: {agentSessions.length}
             </p>
           </div>
         ) : (
-          <div className="h-full flex flex-col items-center justify-center gap-2 px-4 text-center text-forge-text/55 text-[12px]">
+          <div className="h-full flex flex-col items-center justify-center gap-2 px-4 text-center text-forge-text-dim/90 text-[12px]">
             <TerminalIcon size={28} />
             <p>Agent terminals are docked in the bottom panel.</p>
-            <p className="text-[11px] text-forge-text/35">
+            <p className="text-[11px] text-forge-text-dim/75">
               Active agent sessions: {agentSessions.length}
             </p>
           </div>

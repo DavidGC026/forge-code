@@ -30,11 +30,11 @@ export function Label({ text }: { text: string }) {
 }
 
 function style(item: UiStatus) {
-  if (item.background === 'statusBarItem.errorBackground') return { color: '#fff', backgroundColor: '#932c3b' };
+  if (item.background === 'statusBarItem.errorBackground') return { color: '#fff', backgroundColor: '#98142E' };
   if (item.background === 'statusBarItem.warningBackground') return { color: '#fff', backgroundColor: '#805421' };
   if (item.color && /^#[0-9a-f]{3,8}$/i.test(item.color)) return { color: item.color };
-  if (item.color === 'errorForeground') return { color: '#f1848b' };
-  if (item.color === 'editorWarning.foreground') return { color: '#efc77e' };
+  if (item.color === 'errorForeground') return { color: '#FF8896' };
+  if (item.color === 'editorWarning.foreground') return { color: '#FFCA70' };
 }
 
 function Status({ item }: { item: UiStatus }) {
@@ -51,7 +51,7 @@ function Status({ item }: { item: UiStatus }) {
     const result = await submit({ key: item.key, action: 'run', stamp: item.stamp });
     setFailed(!result.ok);
     setPending(false);
-  }} className={base + ' hover:bg-white/[0.06] hover:text-forge-text-strong focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 disabled:opacity-70'}>
+  }} className={base + ' hover:bg-forge-wash/[0.06] hover:text-forge-text-strong focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 disabled:opacity-70'}>
     {failed && <AlertTriangle size={12} className="mr-1 shrink-0 text-forge-gold" />}
     <Label text={item.label} />
   </button>;

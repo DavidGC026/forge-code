@@ -60,7 +60,7 @@ function InputBox({ id, question: q }: { id: number; question: InputRequest }) {
         }} />
       <div className="flex items-center gap-3 pt-2">
         <p id="extension-validation" aria-live="polite"
-          className={`flex-1 text-xs break-words ${hint?.ok === false ? 'text-rose-300' : hint?.severity === 2 ? 'text-forge-gold' : 'text-forge-text-dim'}`}>
+          className={`flex-1 text-xs break-words ${hint?.ok === false ? 'text-forge-danger' : hint?.severity === 2 ? 'text-forge-gold' : 'text-forge-text-dim'}`}>
           {hint?.message || (q.password ? 'La extensión recibirá el valor que escribas.' : '')}
         </p>
         <button className="forge-primary-button" disabled={busy || quick?.enabled === false || (quick && hint?.ok === false)} type="submit">
@@ -105,7 +105,7 @@ function ExtensionPrompt({ item }: { item: UiPrompt }) {
         if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); cancel(); }
       }}
       className="fixed left-1/2 -translate-x-1/2 top-10 z-[80] w-[520px] max-w-[calc(100vw-2rem)] max-h-[80vh] overflow-y-auto
-        rounded-lg border border-forge-border bg-forge-editor shadow-2xl shadow-black/50 px-3 pb-3">
+        forge-dialog px-3 pb-3">
       <header className="flex items-start py-3 gap-2.5">
         <Icon className="text-forge-gold mt-0.5 shrink-0" size={16} aria-hidden />
         <div className="min-w-0 flex-1">
@@ -145,7 +145,7 @@ export default function ExtensionUi() {
       {!!progress.length && (
         <div className="fixed bottom-8 right-4 z-40 w-[350px] max-w-[calc(100vw-2rem)] max-h-[34vh] overflow-auto flex flex-col gap-2">
           {progress.map(item => (
-            <div key={item.key} className="rounded-md border border-forge-border bg-forge-editor shadow-xl p-3">
+            <div key={item.key} className="forge-dialog p-3">
               <div className="flex gap-2 items-center">
                 <Loader2 size={15} className="motion-safe:animate-spin text-forge-accent shrink-0" />
                 <div className="flex-1 min-w-0">

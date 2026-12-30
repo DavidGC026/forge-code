@@ -63,8 +63,8 @@ function ProjectList({ workspace, query }: { workspace: string; query: string })
               className="flex-1 min-w-0 text-left rounded focus-visible:outline-forge-accent group">
               <span className="block font-mono break-all text-forge-text-strong group-hover:underline">{id}</span>
               <span className="block my-1 break-words">{reasons.join(' · ')}</span>
-              {local ? <span className="inline-flex gap-1 items-center text-emerald-300"><Check size={12}/> Instalada · {local.version}</span>
-                : <span className="inline-flex items-center gap-1 text-rose-300">Ver en Open VSX <ArrowUpRight size={12}/></span>}
+              {local ? <span className="inline-flex gap-1 items-center text-forge-success"><Check size={12}/> Instalada · {local.version}</span>
+                : <span className="inline-flex items-center gap-1 text-forge-accent">Ver en Open VSX <ArrowUpRight size={12}/></span>}
             </button>
             <button className={tool} aria-label={change} title={change + ' en este perfil'} onClick={() => toggle(id)}>
               {ignored ? <Eye size={13}/> : <EyeOff size={13}/>}

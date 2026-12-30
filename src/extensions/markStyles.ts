@@ -3,21 +3,21 @@ import type { Attachment, Mark, MarkColor, MarkGroup, MarkStyle } from '../../el
 
 export type MarkPalette = { light: boolean; colors: Record<string, string> };
 const standard: Record<string, string> = {
-  'editorError.foreground': '#f1848b', 'editorWarning.foreground': '#efc77e',
-  'editorInfo.foreground': '#65b9ee', 'editorHint.foreground': '#95a6bc',
-  'editorCodeLens.foreground': '#9299a6', 'descriptionForeground': '#a2a7b3',
-  'editor.findMatchHighlightBackground': '#c5a57247', 'editor.wordHighlightBackground': '#80899c40',
-  'editor.selectionBackground': '#42628e80', 'editor.lineHighlightBackground': '#8b96ae16',
-  'editorInlayHint.foreground': '#bbc0cd', 'editorInlayHint.background': '#343740',
-  'gitDecoration.addedResourceForeground': '#7ec699', 'gitDecoration.deletedResourceForeground': '#e05a68',
-  'gitDecoration.modifiedResourceForeground': '#c5a572', 'focusBorder': '#e05a68',
+  'editorError.foreground': '#ff8896', 'editorWarning.foreground': '#ffca70',
+  'editorInfo.foreground': '#88dcff', 'editorHint.foreground': '#bda79e',
+  'editorCodeLens.foreground': '#a38f88', 'descriptionForeground': '#bda79e',
+  'editor.findMatchHighlightBackground': '#ee234738', 'editor.wordHighlightBackground': '#80899c40',
+  'editor.selectionBackground': '#c79a3c55', 'editor.lineHighlightBackground': '#8b96ae16',
+  'editorInlayHint.foreground': '#d9c3b8', 'editorInlayHint.background': '#35252a',
+  'gitDecoration.addedResourceForeground': '#7ce8bd', 'gitDecoration.deletedResourceForeground': '#ff8896',
+  'gitDecoration.modifiedResourceForeground': '#ffca70', 'focusBorder': '#ffd881',
 };
 function color(value: MarkColor | undefined, palette: MarkPalette): string | undefined {
   if (!value || typeof value === 'string') return value;
   const id = value.id;
   const candidate = palette.colors[id];
   if (typeof candidate === 'string' && /^#[a-f\d]{3,8}$/i.test(candidate)) return candidate;
-  if (id === 'foreground' || id === 'editor.foreground') return palette.light ? '#222222' : '#d9dce3';
+  if (id === 'foreground' || id === 'editor.foreground') return palette.light ? '#222222' : '#efdfd7';
   return Object.prototype.hasOwnProperty.call(standard, id) ? standard[id] : undefined;
 }
 

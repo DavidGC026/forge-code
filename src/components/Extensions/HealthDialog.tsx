@@ -78,7 +78,7 @@ function Inspector({ initial }: { initial?: string }) {
       {host?.status === 'running' && <HostResources generation={host.generation}/>}
       <div className="grid sm:grid-cols-[minmax(240px,2fr)_minmax(0,3fr)] border-y border-forge-border">
         <div className="min-w-0 sm:border-r border-forge-border py-3 sm:pr-4 space-y-2">
-          <label className="flex items-center gap-2 px-2 rounded bg-forge-input border border-forge-border focus-within:border-forge-accent">
+          <label className="flex items-center gap-2 px-2 forge-field">
             <Search size={12} className="text-forge-text-dim"/>
             <input className="flex-1 text-[12px] py-1.5 min-w-0 bg-transparent outline-none" value={query}
               maxLength={128} onChange={e => search(e.target.value)} aria-label="Filtrar diagnóstico" placeholder="Extensión o API"/>
@@ -87,11 +87,11 @@ function Inspector({ initial }: { initial?: string }) {
             <input className="accent-forge-accent" type="checkbox" checked={issues} onChange={e => showIssues(e.target.checked)}/>
             Solo con avisos
           </label>
-          <button aria-pressed={!row} className="w-full text-left px-2 py-1.5 text-[12px] rounded hover:bg-white/5 aria-pressed:bg-white/10"
+          <button aria-pressed={!row} className="w-full text-left px-2 py-1.5 text-[12px] rounded hover:bg-forge-wash/5 aria-pressed:bg-forge-wash/10"
             onClick={() => select(undefined)}>Resumen del perfil · {rows.length}</button>
           <ul className="max-h-[34vh] overflow-y-auto sidebar-scroll space-y-0.5">
             {filtered.map(r => <li key={r.item.id}>
-              <button className="block w-full px-2 py-1.5 rounded text-left hover:bg-white/5 aria-pressed:bg-white/10"
+              <button className="block w-full px-2 py-1.5 rounded text-left hover:bg-forge-wash/5 aria-pressed:bg-forge-wash/10"
                 onClick={() => select(r.item.id)} aria-pressed={r === row} aria-label={'Diagnóstico de ' + r.item.id}>
                 <span className="block truncate text-[12px]" title={r.item.id}>{r.item.id}</span>
                 <span className={'block text-[11px] ' + (r.attention ? 'text-forge-gold' : 'text-forge-text-dim')}>

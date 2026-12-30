@@ -71,11 +71,11 @@ function TreeSection({ view }: { view: TreeViewInfo }) {
       <ViewHeader view={view} opened={opened} toggle={() => setOpened(value => !value)}>
         {opened && view.ready && <>
           {view.collapseAll && <button title="Contraer todo" aria-label="Contraer todo"
-            onClick={() => model?.collapseAll()} className="p-1 rounded text-forge-text-dim hover:bg-white/10">
+            onClick={() => model?.collapseAll()} className="p-1 rounded text-forge-text-dim hover:bg-forge-wash/10">
             <ChevronsDownUp size={14} /></button>}
           <button title="Actualizar" aria-label={'Actualizar ' + title}
             onClick={() => void treeRequest(view, { action: 'refresh' })}
-            className="p-1 rounded text-forge-text-dim hover:bg-white/10"><RefreshCw size={13} /></button>
+            className="p-1 rounded text-forge-text-dim hover:bg-forge-wash/10"><RefreshCw size={13} /></button>
         </>}
       </ViewHeader>
       {opened && <div className="pb-1">

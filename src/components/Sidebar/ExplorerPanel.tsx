@@ -85,9 +85,9 @@ function folderHasChanges(changes: GitChange[], workspacePath: string | null, fo
 
 function gitBadgeClass(change: GitChange): string {
   const label = gitStatusLabel(change);
-  if (label === 'D') return 'text-red-400';
-  if (label === 'U' || label === 'A') return 'text-forge-accent';
-  return 'text-[#FFCB6B]';
+  if (label === 'D') return 'text-forge-danger';
+  if (label === 'U' || label === 'A') return 'text-forge-success';
+  return 'text-forge-warning';
 }
 
 
@@ -294,9 +294,9 @@ function TreeItem({
   };
 
   // Color logic
-  let textColor = '#D0D3DA';
-  if (isDirectory && isActiveFolder) textColor = '#E52E3D';
-  else if (!isDirectory && isActiveFile) textColor = '#FFFFFF';
+  let textColor = '#EFDFD7';
+  if (isDirectory && isActiveFolder) textColor = '#FFD881';
+  else if (!isDirectory && isActiveFile) textColor = '#FFD881';
 
   const isRenaming = renameNodeId === node.id;
   const showInlineCreate = inlineCreate && inlineCreate.parentPath === node.path && isDirectory && isExpanded;
@@ -315,7 +315,7 @@ function TreeItem({
           style={{
             paddingLeft: `${depth * 14 + 8}px`,
             color: textColor,
-            backgroundColor: isSelected ? 'rgba(229, 46, 61, 0.1)' : 'transparent',
+            backgroundColor: isSelected ? 'rgba(255, 216, 129, 0.1)' : 'transparent',
           }}
         >
           {!theme?.hidesExplorerArrows && (
@@ -624,7 +624,7 @@ function AddDropdown({
     >
       <button
         className="block w-full text-left px-3 py-1.5 text-[13px] transition-colors"
-        style={{ color: hover === 'file' ? '#E52E3D' : '#D3D5DE' }}
+        style={{ color: hover === 'file' ? '#FFD881' : '#EFDFD7' }}
         onMouseEnter={() => setHover('file')}
         onMouseLeave={() => setHover(null)}
         onClick={() => onPick('file')}
@@ -633,7 +633,7 @@ function AddDropdown({
       </button>
       <button
         className="block w-full text-left px-3 py-1.5 text-[13px] transition-colors"
-        style={{ color: hover === 'folder' ? '#E52E3D' : '#D3D5DE' }}
+        style={{ color: hover === 'folder' ? '#FFD881' : '#EFDFD7' }}
         onMouseEnter={() => setHover('folder')}
         onMouseLeave={() => setHover(null)}
         onClick={() => onPick('folder')}
@@ -859,13 +859,13 @@ export default function ExplorerPanel() {
         <p className="text-sm text-center">No hay una carpeta abierta</p>
         <button
           onClick={() => openFolder()}
-          className="px-4 py-1.5 bg-forge-accent text-[#1F2025] text-sm font-semibold rounded hover:opacity-90 transition-opacity"
+          className="px-4 py-1.5 bg-forge-accent text-forge-ink text-sm font-semibold rounded-full hover:bg-forge-wash transition-opacity"
         >
           Abrir carpeta
         </button>
         <button
           onClick={() => openRemoteWorkspace()}
-          className="px-4 py-1.5 border border-forge-border text-forge-text text-sm font-semibold rounded hover:bg-white/5 transition-colors"
+          className="px-4 py-1.5 border border-forge-border text-forge-text text-sm font-semibold rounded hover:bg-forge-wash/5 transition-colors"
         >
           Conectar por SSH
         </button>
@@ -884,7 +884,7 @@ export default function ExplorerPanel() {
             e.stopPropagation();
             setHeaderCtxMenu({ x: e.clientX, y: e.clientY });
           }}
-          className="flex items-center gap-1 text-forge-accent text-[13px] font-semibold uppercase tracking-wide truncate"
+          className="flex items-center gap-1 text-forge-gold text-[12px] font-semibold uppercase tracking-[0.13em] truncate"
         >
           <ResourceIcon name={folderDisplayName} root expanded />
           <span className="truncate">{folderDisplayName}</span>
@@ -894,7 +894,7 @@ export default function ExplorerPanel() {
         <button
           onClick={() => setDropdownOpen((v) => !v)}
           title="Nuevo…"
-          className="p-1 rounded hover:bg-white/5 transition-colors"
+          className="p-1 rounded hover:bg-forge-wash/5 transition-colors"
         >
           <Plus size={16} className="text-forge-accent" />
         </button>
@@ -1002,7 +1002,7 @@ function CollapsibleSection({
     <div className="border-t border-forge-border/40">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center gap-1 px-3 h-[28px] text-[11px] font-semibold uppercase tracking-wider text-forge-text hover:text-forge-text-strong transition-colors"
+        className="w-full flex items-center gap-1 px-3 h-[28px] text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold hover:text-forge-accent transition-colors"
       >
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         <span className="ml-1 inline-flex items-center gap-1.5">
@@ -1092,7 +1092,7 @@ function TimelineSection() {
           <Loader2 size={12} className="animate-spin" /> Cargando commits…
         </p>
       ) : error ? (
-        <p className="text-red-400/80">{error}</p>
+        <p className="text-forge-danger/80">{error}</p>
       ) : entries.length === 0 ? (
         <p className="italic">Este archivo aún no tiene commits.</p>
       ) : (
@@ -1101,16 +1101,16 @@ function TimelineSection() {
             <button
               key={entry.hash}
               onClick={() => void openGitCommitDiff(relPath, entry)}
-              className="w-full text-left rounded px-1 py-1 hover:bg-white/5 hover:text-forge-accent transition-colors"
+              className="w-full text-left rounded px-1 py-1 hover:bg-forge-wash/5 hover:text-forge-accent transition-colors"
               title={`${entry.author} · ${entry.date}\n${entry.hash}`}
             >
               <div className="flex items-center gap-1.5">
                 <GitCommit size={11} className="text-forge-accent/80 flex-shrink-0" />
                 <span className="font-mono text-[10px] text-forge-accent/90">{entry.shortHash}</span>
-                <span className="text-[10px] text-forge-text/40">{entry.date}</span>
+                <span className="text-[10px] text-forge-text-dim/75">{entry.date}</span>
               </div>
               <div className="truncate text-[11px] mt-0.5">{entry.subject}</div>
-              <div className="truncate text-[10px] text-forge-text/40">{entry.author}</div>
+              <div className="truncate text-[10px] text-forge-text-dim/75">{entry.author}</div>
             </button>
           ))}
         </div>

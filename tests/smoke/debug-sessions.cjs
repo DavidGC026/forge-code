@@ -32,7 +32,12 @@ async function parallel({ evaluate, wait, click, key, insertText }) {
   await key('Enter');
   await wait('la evaluación', output + '.includes("> línea")');
   await wait('la entrada libre', '!' + input + '.readOnly');
-  await insertText('borrador');
+  await insertText('borra');
+  // Monaco mounts after the pause. Showing the line must not redirect the keyboard to the file.
+  await wait('la línea en pausa', '!!document.querySelector(".forge-debug-position")');
+  await insertText('dor');
+  assert.equal(await evaluate(input + '.value'), 'borrador');
+  assert.equal(await evaluate('monaco.editor.getEditors()[0].getModel().getValue()'), 'uno\ndos\ntres\n');
   await choose('Configuración de depuración', 'option.textContent.startsWith("Proceso Node")');
   await click('Iniciar otra sesión');
   await wait('la segunda pausa', paused(2));
@@ -56,7 +61,8 @@ async function run(page) {
   const selectFile = async () => {
     await wait('tareas.txt', '[...document.querySelectorAll("aside *")].some(node => node.textContent === "tareas.txt")');
     await evaluate('[...document.querySelectorAll("aside *")].reverse().find(node => node.textContent === "tareas.txt").click()');
-    await wait('Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel()');
+    // Forge tracks the cursor, and F9 uses it, only once Monaco has mounted and taken focus.
+    await wait('Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel() && !!document.activeElement?.closest(".monaco-editor")');
     await evaluate('window.editor=monaco.editor.getEditors()[0];editor.focus();editor.setPosition({lineNumber:2,column:1});void 0');
     await openPanel(page);
   };

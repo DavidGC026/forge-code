@@ -60,12 +60,12 @@ export default function XTermView({ sessionId, visible }: XTermViewProps) {
       cols: 80,
       rows: 24,
       theme: {
-        background: '#1F2025', foreground: '#B1B4BC', cursor: '#E52E3D',
-        cursorAccent: '#1F2025', selectionBackground: '#E52E3D44', black: '#1F2025',
-        brightBlack: '#5A5F6E', red: '#FF5370', brightRed: '#FF8B98', green: '#73C6A5',
-        brightGreen: '#9AE7C5', yellow: '#FFCB6B', brightYellow: '#FFE082', blue: '#82AAFF',
-        brightBlue: '#A8C5FF', magenta: '#C792EA', brightMagenta: '#DDB3F2', cyan: '#89DDFF',
-        brightCyan: '#A8E5FF', white: '#D0D3DA', brightWhite: '#FFFFFF',
+        background: '#100A0E', foreground: '#F2DFC0', cursor: '#FFD881',
+        cursorAccent: '#100A0E', selectionBackground: '#FFD88140', black: '#3A2F2A',
+        brightBlack: '#8F7C75', red: '#FF667B', brightRed: '#FF8896', green: '#7CE8BD',
+        brightGreen: '#A9F3D5', yellow: '#E7C66A', brightYellow: '#FFD881', blue: '#8DB4FF',
+        brightBlue: '#B5CEFF', magenta: '#D5B1FF', brightMagenta: '#E6CFFF', cyan: '#88DCFF',
+        brightCyan: '#B6E9FF', white: '#E2D8C6', brightWhite: '#FFF5E6',
       },
     });
     const fit = new FitAddon();
@@ -179,14 +179,14 @@ export default function XTermView({ sessionId, visible }: XTermViewProps) {
   }, [editorFontSize]);
 
   return (
-    <div className="w-full h-full bg-[#1F2025] relative overflow-hidden">
+    <div className="w-full h-full bg-forge-terminal relative overflow-hidden">
       {error && (
-        <div className="absolute top-2 left-2 right-2 text-[12px] text-[#FF5370] bg-[#2A1A1F] border border-[#FF5370]/30 px-2 py-1 rounded z-10">
+        <div className="absolute top-2 left-2 right-2 text-[12px] text-forge-danger bg-forge-raised border border-forge-danger/30 px-2 py-1 rounded z-10">
           {error}
         </div>
       )}
       <div className="absolute inset-0 px-2 py-1">
-        <div ref={containerRef} className="w-full h-full text-[#B1B4BC] bg-[#1F2025]" />
+        <div ref={containerRef} className="w-full h-full text-forge-text-term bg-forge-terminal" />
       </div>
     </div>
   );

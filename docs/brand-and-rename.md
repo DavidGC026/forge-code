@@ -14,7 +14,7 @@ con ese nombre genérico.
 | Nombre interno de Electron y título inicial de ventana | `Forge Code` |
 | Título HTML | `Forge Code` |
 | Identificador instalable (`build.appId`) | `com.forge.app` (conservado) |
-| Icono | `electron/assets/forge-logo.svg` y PNG de 512 px (barras de la nueva identidad) |
+| Icono | `electron/assets/forge-logo.svg` y PNG de 512 px (marco DVG, tres barras y órbita) |
 
 `scripts/prepare-pack.mjs` copia los metadatos del paquete raíz a
 `.electron-pack/package.json`. Por eso el nuevo nombre también llega a

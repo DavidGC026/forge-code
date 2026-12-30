@@ -41,7 +41,7 @@ export function UpdateOptions() {
       {status.checking ? <Loader2 size={12} className="animate-spin"/> : <RefreshCw size={12}/>} Comprobar ahora
     </button>
     <p role="status">{result(status)}</p>
-    {status.applied.map(item => <p className="flex items-center gap-1.5 text-emerald-300 break-all" key={item.id}>
+    {status.applied.map(item => <p className="flex items-center gap-1.5 text-forge-success break-all" key={item.id}>
       <CheckCircle2 size={12} className="shrink-0"/>{item.id} · {item.latestVersion}
     </p>)}
     {status.problems.length > 0 && <details className="text-forge-gold">
@@ -75,7 +75,7 @@ export function PackageUpdates({ id }: { id: string }) {
         Pausar la actualización automática de esta extensión
       </label>
     </div>
-    {staged && <p className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-300">
+    {staged && <p className="mt-2 flex items-center gap-1.5 text-[11px] text-forge-success">
       <Clock size={12}/> Versión {staged.latestVersion} preparada para el próximo inicio.
     </p>}
   </div>;

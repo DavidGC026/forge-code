@@ -122,7 +122,7 @@ export default function NotebookEditor({ tab, model }: Props) {
           </select>
           {model.run ? (
             <button className={tool} onClick={() => void notebookAction({ action: 'interrupt', key })}>
-              <Square className="text-forge-accent" fill="currentColor" size={12} />Detener ejecución
+              <Square className="text-forge-danger" fill="currentColor" size={12} />Detener ejecución
             </button>
           ) : (
             <button className={tool} disabled={locked || !runnable} aria-label="Ejecutar celdas compatibles"
@@ -136,7 +136,7 @@ export default function NotebookEditor({ tab, model }: Props) {
           </span>}
         </div>
       )}
-      {model.notice && <div role="status" className="bg-forge-accent/10 px-4 py-2 text-xs text-[#ffa6ae]">{model.notice}</div>}
+      {model.notice && <div role="status" className="bg-forge-danger/10 px-4 py-2 text-xs text-forge-danger">{model.notice}</div>}
       {!model.online && <div role="status"  className="bg-forge-gold/10 px-4 py-2 text-xs text-forge-gold">
         El serializador está desconectado. Se conservan tus cambios mientras la pestaña siga abierta.
       </div>}

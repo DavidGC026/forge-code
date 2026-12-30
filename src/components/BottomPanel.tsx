@@ -35,10 +35,10 @@ function severityLabel(problem: Problem): string {
 }
 
 function severityColor(problem: Problem): string {
-  if (problem.severity === 1) return '#FF5370';
-  if (problem.severity === 2) return '#FFCB6B';
-  if (problem.severity === 3) return '#89DDFF';
-  return '#A1A3AF';
+  if (problem.severity === 1) return '#FF8896';
+  if (problem.severity === 2) return '#FFCA70';
+  if (problem.severity === 3) return '#88DCFF';
+  return '#BDA79E';
 }
 
 function ProblemsView() {
@@ -63,7 +63,7 @@ function ProblemsView() {
           onClick={() => void openFilePath(problem.filePath, {
             line: problem.startLine, column: problem.startColumn, endLine: problem.endLine, endColumn: problem.endColumn,
           })}
-          className="w-full flex items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-white/5 transition-colors"
+          className="w-full flex items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-forge-wash/5 transition-colors"
         >
           <AlertTriangle
             size={13}
@@ -102,16 +102,16 @@ function TerminalSessionTabs({
   showNew?: boolean;
 }) {
   return (
-    <div className="h-[28px] flex items-center gap-0.5 px-1 border-b border-forge-border/30 bg-[#1A1B20] overflow-x-auto sidebar-scroll flex-shrink-0">
+    <div className="h-[28px] flex items-center gap-0.5 px-2 border-b border-forge-border/50 bg-forge-terminal overflow-x-auto sidebar-scroll flex-shrink-0">
       {sessions.map((session) => {
         const isActive = session.id === activeSessionId;
         return (
           <div
             key={session.id}
-            className={`group flex items-center gap-1 h-[24px] px-2 rounded text-[11px] cursor-pointer flex-shrink-0 transition-colors
+            className={`group forge-chip h-[22px] px-2.5 !gap-1 !rounded-full text-[12px] cursor-pointer
               ${isActive
-                ? 'bg-forge-accent/15 text-forge-accent'
-                : 'text-forge-text/60 hover:bg-white/5 hover:text-forge-text'}
+                ? 'forge-chip-active'
+                : ''}
             `}
             onClick={() => onSelect(session.id)}
           >
@@ -137,7 +137,7 @@ function TerminalSessionTabs({
         <button
           onClick={onNew}
           title="Nueva terminal"
-          className="h-[24px] w-[24px] flex items-center justify-center rounded text-forge-text/50 hover:text-forge-accent hover:bg-white/5 flex-shrink-0"
+          className="h-[24px] w-[24px] flex items-center justify-center rounded text-forge-text-dim/90 hover:text-forge-accent hover:bg-forge-wash/5 flex-shrink-0"
         >
           <Plus size={13} />
         </button>
@@ -186,7 +186,7 @@ export function TerminalsPanel({
   const active = sessions.find(session => session.id === activeSessionId);
   if (sessions.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center text-forge-text/50 text-[12px]">
+      <div className="flex-1 flex items-center justify-center text-forge-text-dim/90 text-[12px]">
         {empty ?? 'Iniciando terminal…'}
       </div>
     );
@@ -237,21 +237,21 @@ export default function BottomPanel() {
 
   return (
     <div
-      className="min-h-[100px] max-h-[calc(100%_-_126px)] flex-shrink-0 border-t border-forge-border/50 bg-forge-terminal flex flex-col"
+      className="min-h-[100px] max-h-[calc(100%_-_126px)] flex-shrink-0 border-t border-forge-border bg-forge-terminal flex flex-col"
       style={{ height: `${bottomPanelHeight}px` }}
     >
       <div className="h-[32px] flex items-center justify-between px-2 bg-forge-titlebar border-b border-forge-border/40 select-none">
-        <div className="flex items-center gap-0">
+        <div className="flex items-center gap-1 min-w-0 overflow-x-auto sidebar-scroll">
           {tabs.map((tab) => {
             const isActive = tab.id === activeBottomTab;
             return (
               <button
                 key={tab.id}
                 onClick={() => setBottomTab(tab.id)}
-                className={`flex items-center gap-1.5 px-3 h-[32px] text-[11px] uppercase tracking-wider border-b-2 transition-colors
+                className={`forge-chip px-2.5 h-[24px] !gap-1.5 text-[11px] font-medium uppercase tracking-[0.09em]
                   ${isActive
-                    ? 'text-forge-text-strong border-forge-accent'
-                    : 'text-forge-text border-transparent hover:text-forge-text-strong'}
+                    ? 'forge-chip-active'
+                    : ''}
                 `}
               >
                 {tab.icon}
@@ -262,10 +262,10 @@ export default function BottomPanel() {
         </div>
         <button
           onClick={togglePanel}
-          className="p-1 hover:bg-white/10 rounded transition-colors"
+          className="forge-toolbar-button"
           title="Cerrar panel"
         >
-          <X size={15} className="text-forge-text" />
+          <X size={15} />
         </button>
       </div>
 

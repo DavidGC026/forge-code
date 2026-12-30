@@ -9,9 +9,9 @@ import type { ActiveDebug } from '../../../electron/extensions/domain/debug';
 import { debugLimits, type DebugStep } from '../../../electron/extensions/domain/debug-session';
 import DebugVariables from './DebugVariables';
 
-const tool = 'shrink-0 p-1 rounded text-forge-text/85 hover:text-forge-accent hover:bg-white/5 disabled:opacity-40';
-const select = 'min-w-0 flex-1 border border-forge-border bg-forge-input py-1 px-1 rounded text-[11px]';
-const header = 'flex items-center gap-1.5 h-7 text-[11px] uppercase tracking-wide text-forge-text/75';
+const tool = 'shrink-0 p-1 rounded text-forge-text/85 hover:text-forge-accent hover:bg-forge-wash/5 disabled:opacity-40';
+const select = 'min-w-0 flex-1 border border-forge-border bg-forge-input py-1 px-1 rounded text-[11px] font-normal normal-case tracking-normal';
+const header = 'flex items-center gap-1.5 h-7 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold';
 const sources = { project: 'Proyecto', extension: 'Extensión', provider: 'Proveedor' };
 const status = { starting: 'Iniciando', stopping: 'Finalizando', running: 'En curso', paused: 'En pausa' };
 const reasons = new Map([
@@ -26,7 +26,7 @@ function Session({ session }: { session: ActiveDebug }) {
     : session.reason && reasons.get(session.reason) || status[session.phase];
   const button = (action: DebugStep, title: string, Icon: typeof Play) =>
     <button className={tool} aria-label={title} title={title} onClick={() => void debugControl({ action })}>
-      <Icon size={14} className={action === 'stop' ? 'text-forge-accent' : action === 'continue' ? 'text-emerald-400' : ''} />
+      <Icon size={14} className={action === 'stop' ? 'text-forge-danger' : action === 'continue' ? 'text-forge-success' : ''} />
     </button>;
   return <div>
     <p className="truncate text-xs text-forge-text-strong" title={session.owner}>{session.name}</p>
@@ -55,7 +55,7 @@ function Session({ session }: { session: ActiveDebug }) {
       </div>
       {session.frames.map(frame => <button key={frame.id} title={frame.name} aria-pressed={session.frame === frame.id}
         className={'flex w-full items-center gap-1 px-1.5 py-1 rounded text-[11px] ' +
-          (session.frame === frame.id ? 'bg-forge-gold/10 text-forge-gold' : 'hover:bg-white/5')}
+          (session.frame === frame.id ? 'bg-forge-gold/10 text-forge-gold' : 'hover:bg-forge-wash/5')}
         onClick={() => void debugControl({ action: 'frame', id: frame.id })}>
         <span className="truncate">{frame.name}</span>
         <span className="ml-auto truncate text-forge-text/75">{frame.source}{frame.source && ':' + frame.line}</span>
@@ -87,7 +87,7 @@ export default function ExtensionDebug() {
     </div>
     <div className="flex items-center gap-1">
       <button disabled={loading || pending || !choice || full} aria-label={start} title={start}
-        onClick={() => void startDebugging()} className={tool}><Play className="text-emerald-400" size={15} /></button>
+        onClick={() => void startDebugging()} className={tool}><Play className="text-forge-success" size={15} /></button>
       <select className={select} title={choice?.owner} aria-label="Configuración de depuración"
         disabled={loading || pending || !choices.length} value={choice?.key ?? ''}
         onChange={e => useDebug.setState({ choice: choices.find(row => row.key === Number(e.target.value)), error: undefined })}>
@@ -119,7 +119,7 @@ export default function ExtensionDebug() {
           onClick={() => void debugRequest({ action: 'removeAll' })}><Trash2 size={12} /></button>
       </div>
       {points.map(point => <div key={point.path + '/' + point.line} className="flex items-center gap-1.5 text-[11px]">
-        <CircleDot size={11} className={point.verified === false ? 'text-forge-text/50' : 'text-forge-accent'} />
+        <CircleDot size={11} className={point.verified === false ? 'text-forge-text-dim/90' : 'text-forge-ember'} />
         <button className="flex-1 min-w-0 truncate text-left hover:underline" title={point.path}
           onClick={() => void useStore.getState().openFilePath(point.path, { line: point.line, column: 1, endColumn: 1 })}>
           {point.path.split(/[\\/]/).pop()}:{point.line}

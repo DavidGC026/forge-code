@@ -8,24 +8,24 @@ import { useSnapshot } from '../../extensions/useSnapshot';
 import TestCoverage from './TestCoverage';
 import { useStore } from '../../store';
 
-const actionStyle = 'p-1 rounded text-forge-text/80 hover:text-forge-accent hover:bg-white/5 disabled:opacity-40 shrink-0';
+const actionStyle = 'p-1 rounded text-forge-text/80 hover:text-forge-accent hover:bg-forge-wash/5 disabled:opacity-40 shrink-0';
 const states: Record<TestState, [string, typeof Circle, string]> = {
-  idle: ['Sin ejecutar', Circle, 'text-forge-text/50'],
+  idle: ['Sin ejecutar', Circle, 'text-forge-text-dim/90'],
   queued: ['En cola', Loader2, 'text-forge-gold'],
   running: ['En curso', Loader2, 'text-forge-gold animate-spin'],
   skipped: ['Omitida', SkipForward, 'text-forge-text/70'],
   cancelled: ['Cancelada', CircleSlash, 'text-forge-text/70'],
-  errored: ['Error', XCircle, 'text-red-400'],
-  failed: ['Falló', XCircle, 'text-red-400'],
-  passed: ['Aprobada', CheckCircle2, 'text-emerald-400'],
+  errored: ['Error', XCircle, 'text-forge-danger'],
+  failed: ['Falló', XCircle, 'text-forge-danger'],
+  passed: ['Aprobada', CheckCircle2, 'text-forge-success'],
 };
 function Failure({ item }: { item: TestNode }) {
   return <div className="pl-6 text-[11px] break-words whitespace-pre-wrap">
-    {item.error && <div className="text-red-400">{item.error}</div>}
+    {item.error && <div className="text-forge-danger">{item.error}</div>}
     {item.messages.map((msg, i) => <div className="mb-1.5" key={i}>
-      <p className="text-red-300">{msg.text}</p>
-      {msg.expected !== undefined && <p>Esperado <code className="text-emerald-300">{msg.expected}</code></p>}
-      {msg.actual !== undefined && <p>Recibido <code className="text-red-300">{msg.actual}</code></p>}
+      <p className="text-forge-danger">{msg.text}</p>
+      {msg.expected !== undefined && <p>Esperado <code className="text-forge-success">{msg.expected}</code></p>}
+      {msg.actual !== undefined && <p>Recibido <code className="text-forge-danger">{msg.actual}</code></p>}
     </div>)}
   </div>;
 }
@@ -80,7 +80,7 @@ function TestSuite({ view }: { view: Controller }) {
       if (!expanded && !children && item.expandable) void request({ action: 'resolve', item: item.key });
     };
     return <li key={item.key}>
-      <div className="flex items-center gap-1 py-0.5 hover:bg-white/5 rounded" style={{ paddingLeft: Math.min(level, 6) * 10 }}>
+      <div className="flex items-center gap-1 py-0.5 hover:bg-forge-wash/5 rounded" style={{ paddingLeft: Math.min(level, 6) * 10 }}>
         {branch && <button onClick={toggle} aria-expanded={expanded} aria-label={(expanded ? 'Contraer ' : 'Expandir ') + item.label}
           className="shrink-0" disabled={!children && loading}><Arrow size={13} /></button>}
         <span title={name} aria-label={name} className={'shrink-0 ' + color}>
@@ -151,7 +151,7 @@ export default function ExtensionTests() {
   const state = useSnapshot(window.electronAPI.ext.tests);
   if (!state?.controllers.length) return null;
   return <section className="border-b border-forge-border/70 mb-3" aria-label="Pruebas">
-    <h3 className="flex gap-1.5 items-center text-[11px] uppercase tracking-wide text-forge-text/75 h-7">
+    <h3 className="flex gap-1.5 items-center text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold h-7">
       <FlaskConical size={14} /> Pruebas
     </h3>
     {state.controllers.map(view => <TestSuite key={view.key} view={view} />)}

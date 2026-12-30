@@ -9,7 +9,7 @@ type GroupProps = {
 
 function Group({ label, icon: Icon, value, options, select }: GroupProps) {
   return <section aria-label={label} className="px-3 py-2.5 border-t border-forge-border/60">
-    <h3 className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-forge-text-dim mb-1.5">
+    <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-1.5">
       <Icon size={12} aria-hidden />{label}
     </h3>
     {options.map((option, i) => {
@@ -18,7 +18,7 @@ function Group({ label, icon: Icon, value, options, select }: GroupProps) {
         <button key={i} aria-pressed={selected} title={option.label + ' · ' + option.source}
           onClick={() => select(option.id)}
           className={'w-full flex items-center justify-between gap-2 px-2 py-1 rounded text-[12px] transition-colors ' +
-            (selected ? 'bg-forge-accent/15 text-forge-accent' : 'text-forge-text hover:bg-white/5')}>
+            (selected ? 'forge-option-active' : 'text-forge-text hover:bg-forge-wash/5')}>
           <span className="truncate">{option.label}</span>
           <span className="flex items-center gap-1.5 shrink-0 max-w-[45%]">
             <span className="text-[10px] truncate text-forge-text-dim">{option.source}</span>

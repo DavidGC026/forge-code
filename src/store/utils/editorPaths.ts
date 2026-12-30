@@ -55,6 +55,12 @@ function indexToEditorPosition(content: string, index: number) {
   return { lineNumber, column };
 }
 
+/** Read this right before switching tabs, while the previous editor still
+ * exists. Files can take seconds to load over SSH. */
+export function keepsFocus(options?: OpenFilePathOptions): boolean {
+  return !!options?.preserveFocus && !document.activeElement?.closest('.monaco-editor');
+}
+
 export function findTextReveal(
   content: string,
   options?: OpenFilePathOptions,

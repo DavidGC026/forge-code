@@ -5,16 +5,38 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Fonts ──────────────────────────────────────────────────────────── */
+/* Unmodified OFL files served from the package: the editor works offline. */
+@font-face {
+  font-family: 'Fira Sans';
+  src: url('./assets/fonts/FiraSans-Regular.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Fira Sans';
+  src: url('./assets/fonts/FiraSans-Medium.ttf') format('truetype');
+  font-weight: 500;
+}
+@font-face {
+  font-family: 'Fira Sans';
+  src: url('./assets/fonts/FiraSans-SemiBold.ttf') format('truetype');
+  font-weight: 600 700;
+}
+@font-face {
+  font-family: Orbitron;
+  src: url('./assets/fonts/Orbitron.ttf') format('truetype');
+  font-weight: 400 900;
+}
+
 /* ── Global Styles ──────────────────────────────────────────────────── */
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  font-family: theme('fontFamily.sans');
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
   overflow: hidden;
-  background-color: #202228;
-  color: #D9DCE3;
+  background-color: theme('colors.forge-bg');
+  color: theme('colors.forge-text');
 }
 
 button:disabled {
@@ -22,7 +44,7 @@ button:disabled {
 }
 
 ::selection {
-  background: rgba(229, 46, 61, 0.28);
+  background: theme('colors.forge-accent / 28%');
 }
 
 /* ── Title Bar Drag ─────────────────────────────────────────────────── */
@@ -39,37 +61,46 @@ button:disabled {
   transition: background-color 0.08s ease;
 }
 .tree-item:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: theme('colors.forge-wash / 6%');
 }
 
 /* ── Context Menu ───────────────────────────────────────────────────── */
+.context-menu,
+.dropdown-menu {
+  background: linear-gradient(theme('colors.forge-raised'), theme('colors.forge-sidebar') 70%);
+  border: 1px solid theme('colors.forge-gold / 34%');
+  border-radius: 13px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  animation: forge-open 150ms cubic-bezier(0.05, 0.9, 0.1, 1.05);
+}
 .context-menu {
-  background-color: #22252C;
-  border: 1px solid #343740;
-  border-radius: 6px;
-  padding: 4px 0;
-  min-width: 170px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  padding: 5px;
+  min-width: 190px;
   z-index: 1000;
 }
+.dropdown-menu > button,
+.context-menu-item {
+  border-radius: 8px;
+}
+.dropdown-menu > button { width: calc(100% - 10px); margin-inline: 5px; padding-inline: 9px; }
 
 .context-menu-item {
-  padding: 6px 16px;
+  padding: 6px 11px;
   font-size: 13px;
-  color: #D3D5DE;
+  color: theme('colors.forge-text-menu');
   cursor: pointer;
-  transition: background-color 0.08s ease, color 0.08s ease;
+  transition: background-color 0.1s ease, color 0.1s ease;
 }
 
 .context-menu-item:hover {
-  background-color: rgba(229, 46, 61, 0.15);
-  color: #E05A68;
+  background-color: theme('colors.forge-accent / 11%');
+  color: theme('colors.forge-accent');
 }
 
 .context-menu-divider {
   height: 1px;
-  margin: 4px 0;
-  background-color: #343740;
+  margin: 5px 8px;
+  background-color: theme('colors.forge-border');
 }
 
 /* ── Monaco Editor Container ────────────────────────────────────────── */
@@ -109,13 +140,14 @@ button:disabled {
 
 /* ── Tabs ────────────────────────────────────────────────────────────── */
 .tab-close:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
+  background-color: theme('colors.forge-accent / 16%');
+  color: theme('colors.forge-accent');
+  border-radius: 6px;
 }
 
 /* ── Command Palette ────────────────────────────────────────────────── */
 .command-palette-overlay {
-  background-color: rgba(0, 0, 0, 0.55);
+  background-color: rgba(8, 4, 6, 0.66);
 }
 
 /* ── Scrollbar for sidebar ──────────────────────────────────────────── */
@@ -129,42 +161,34 @@ button:disabled {
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
+  background: theme('colors.forge-gold / 16%');
   border-radius: 4px;
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: theme('colors.forge-gold / 34%');
 }
 
 /* ── Terminal styling overrides ─────────────────────────────────────── */
 .xterm-viewport {
-  background-color: #191B20 !important;
+  background-color: theme('colors.forge-terminal') !important;
 }
 .xterm .xterm-viewport::-webkit-scrollbar {
   width: 10px;
 }
 .xterm .xterm-viewport::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: theme('colors.forge-gold / 20%');
   border-radius: 5px;
-}
-
-/* ── Dropdown ───────────────────────────────────────────────────────── */
-.dropdown-menu {
-  background-color: #22252C;
-  border: 1px solid #343740;
-  border-radius: 6px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 
 /* ── Generic input ──────────────────────────────────────────────────── */
 .forge-input {
-  background-color: #191B20;
-  border: 1px solid #E05A68;
-  color: #D9DCE3;
+  background-color: theme('colors.forge-input');
+  border: 1px solid theme('colors.forge-accent');
+  color: theme('colors.forge-text');
   outline: none;
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: 7px;
   font-size: 13px;
 }
 
@@ -184,41 +208,125 @@ button:disabled {
 }
 
 @layer components {
+  /* Letterspaced gold label. The hairline runs to the edge of its row. */
   .forge-section-label {
-    @apply text-[10px] font-semibold uppercase tracking-[0.13em] text-forge-text-dim;
+    @apply flex min-w-0 flex-1 items-center gap-3 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold;
+  }
+  .forge-section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: theme('colors.forge-gold / 24%');
   }
   .forge-primary-button, .forge-secondary-button {
-    @apply inline-flex min-h-[35px] items-center justify-center gap-2 rounded-md border px-3 text-[12px] font-medium transition-colors;
+    @apply inline-flex min-h-[36px] items-center justify-center gap-2 rounded-full border px-4 text-[13px] font-medium transition;
   }
   .forge-primary-button {
-    @apply border-forge-accent/40 bg-forge-accent/15 text-forge-text-strong hover:bg-forge-accent/25 hover:border-forge-accent/70;
+    @apply border-transparent bg-forge-accent font-semibold text-forge-ink enabled:hover:bg-forge-wash;
   }
   .forge-secondary-button {
-    @apply border-forge-border bg-white/[0.025] text-forge-text hover:bg-white/[0.06] hover:border-forge-text-dim/40;
+    @apply border-forge-gold/30 bg-forge-raised/70 text-forge-text enabled:hover:border-forge-accent/60 enabled:hover:bg-forge-accent/10 enabled:hover:text-forge-accent;
+  }
+  .forge-primary-button:active:enabled, .forge-secondary-button:active:enabled { transform: scale(.97); }
+  /* A gold ring disappears on a gold button. */
+  .forge-primary-button:focus-visible, .bg-forge-accent:focus-visible {
+    outline-color: theme('colors.forge-text-strong');
+    outline-offset: 2px;
   }
   .forge-toolbar-button {
-    @apply inline-flex h-6 w-7 items-center justify-center rounded text-forge-text-dim transition-colors hover:bg-white/[0.06] hover:text-forge-text-strong;
+    @apply inline-flex h-6 w-7 items-center justify-center rounded text-forge-text-dim transition-colors hover:bg-forge-accent/10 hover:text-forge-accent;
   }
   .forge-home-action {
-    @apply flex min-h-[39px] w-full items-center gap-3 rounded-md px-2 text-[12px] text-forge-text transition-colors enabled:hover:bg-white/[0.045] enabled:hover:text-forge-text-strong;
+    @apply flex min-h-[40px] w-full items-center gap-3 rounded-md border border-transparent px-3 text-[13px] text-forge-text transition-colors enabled:hover:border-forge-gold/25 enabled:hover:bg-forge-accent/5 enabled:hover:text-forge-accent;
   }
   .forge-project-file {
-    @apply flex min-h-[37px] w-full items-center gap-3 px-4 text-left text-[12px] text-forge-text transition-colors hover:bg-white/[0.045];
+    @apply flex min-h-[37px] w-full items-center gap-3 px-4 text-left text-[13px] text-forge-text transition-colors hover:bg-forge-accent/5 hover:text-forge-accent;
   }
   .forge-kbd {
-    @apply rounded border border-forge-border bg-white/[0.025] px-1.5 py-0.5 font-sans text-[10px] text-forge-text-dim whitespace-nowrap;
+    @apply rounded-sm border border-forge-gold/25 bg-forge-gold/5 px-1.5 py-0.5 font-sans text-[11px] text-forge-gold whitespace-nowrap;
+  }
+  /* Tools, bottom panels and terminal sessions share one chip. */
+  .forge-chip {
+    @apply inline-flex shrink-0 items-center justify-center gap-2 rounded-[11px] border border-transparent text-forge-text-dim transition-colors hover:bg-forge-accent/10 hover:text-forge-accent;
+  }
+  .forge-chip-active {
+    @apply border-forge-accent/40 bg-forge-accent/10 text-forge-accent;
+  }
+  /* A field drawn around an icon, a bare input and its buttons: one ring for the whole. */
+  .forge-field {
+    @apply rounded border border-forge-border bg-forge-input;
+  }
+  .forge-field:has(> :is(input, textarea):focus-visible) {
+    @apply border-forge-accent;
+    outline: 1px solid theme('colors.forge-accent');
+  }
+  .forge-field > :is(input, textarea):focus-visible { outline: none; }
+  /* The chosen row in palettes, pickers and menus. */
+  .forge-option-active {
+    @apply bg-forge-accent/10 text-forge-accent;
+    box-shadow: inset 0 0 0 1px theme('colors.forge-accent / 40%');
+  }
+  .forge-dialog {
+    @apply rounded-xl border border-forge-gold/40 text-forge-text;
+    background: linear-gradient(theme('colors.forge-raised'), theme('colors.forge-sidebar') 180px);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, .7);
+    animation: forge-open 160ms cubic-bezier(.05, .9, .1, 1.05);
+  }
+  .forge-search-field {
+    @apply w-full rounded-full border border-forge-gold/40 bg-forge-input text-forge-text outline-none transition-colors placeholder:text-forge-text-dim focus:border-forge-accent;
   }
 }
 
-.forge-home { container-type: inline-size; background: theme('colors.forge-editor'); }
+@keyframes forge-open {
+  from { opacity: 0; transform: translateY(-5px) scale(.985); }
+}
+
+/* ── Identity ───────────────────────────────────────────────────────── */
+.forge-titlebar {
+  background: linear-gradient(theme('colors.forge-titlebar'), theme('colors.forge-tabbar'));
+  border-bottom: 1px solid #705033;
+}
+/* Carmine to gold fillet on the open file. */
+.forge-tab-active { position: relative; }
+.forge-tab-active::before {
+  content: '';
+  position: absolute;
+  inset: 0 10px auto;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, theme('colors.forge-ember'), theme('colors.forge-accent'));
+}
+.forge-home {
+  container-type: inline-size;
+  background:
+    radial-gradient(90% 460px at 82% 0, rgba(166, 27, 36, .17), transparent 70%),
+    theme('colors.forge-editor');
+}
+/* Dial, bars and orbit. One settling movement, then no more frames. */
+.forge-instrument { width: clamp(190px, 24cqw, 238px); flex-shrink: 0; margin-right: 4%; overflow: visible; }
+.forge-instrument-ember { fill: none; stroke: theme('colors.forge-ember'); stroke-width: 3; }
+.forge-instrument-dial { animation: forge-dial 900ms cubic-bezier(.2, .8, .2, 1) backwards; }
+.forge-instrument-bar { transform-box: fill-box; transform-origin: bottom; animation: forge-bar 620ms cubic-bezier(.3, 1.5, .5, 1) 160ms backwards; }
+.forge-instrument-bar:nth-child(2) { animation-delay: 240ms; }
+.forge-instrument-bar:nth-child(3) { animation-delay: 320ms; }
+.forge-instrument-orbit { stroke-dasharray: 1; animation: forge-orbit 700ms ease-out 260ms backwards; }
+.forge-instrument-node { animation: forge-node 200ms ease-out 820ms backwards; }
+@keyframes forge-dial { from { opacity: 0; transform: rotate(-32deg); } }
+@keyframes forge-bar { from { transform: scaleY(.12); } }
+@keyframes forge-orbit { from { stroke-dashoffset: 1; } }
+@keyframes forge-node { from { opacity: 0; } }
+
 .forge-welcome-columns { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); }
 .forge-brand-mark { display: inline-flex; width: 23px; height: 22px; align-items: center; gap: 3px; }
 .forge-brand-mark span { width: 4px; background: currentColor; transform: skew(-15deg); border-radius: 1px; }
 .forge-brand-mark span:nth-child(1) { height: 12px; }
 .forge-brand-mark span:nth-child(2) { height: 22px; }
-.forge-brand-mark span:nth-child(3) { height: 16px; }
+.forge-brand-mark span:nth-child(3) { height: 16px; background: theme('colors.forge-ember'); }
 
 /* Container queries also work when the sidebars leave a narrow editor. */
+@container (max-width: 760px) {
+  .forge-instrument { display: none; }
+}
 @container (max-width: 590px) {
   .forge-welcome { padding: 28px 24px; }
   .forge-welcome-columns { grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -227,7 +335,7 @@ button:disabled {
   .forge-welcome { padding: 24px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }
 }
 
 @container (max-width: 300px) {

@@ -56,17 +56,17 @@ export default function TestCoverage({ controller, files }: { controller: number
       <span className="text-forge-text/80 tabular-nums" title={stat('Instrucciones', total)}>
         {files.length === 1 ? '1 archivo' : label(total)}
       </span>
-      {selected && <button className="rounded p-1 hover:bg-white/10" aria-label="Quitar marcas de cobertura"
+      {selected && <button className="rounded p-1 hover:bg-forge-wash/10" aria-label="Quitar marcas de cobertura"
         title="Quitar marcas de cobertura" onClick={() => hideCoverage(controller)}><X size={12}/></button>}
     </div>
     <ul className="max-h-48 overflow-auto sidebar-scroll">
       {files.map(item => {
         const progress = percent(item.statements);
-        const color = progress === 100 ? 'bg-emerald-400' : progress ? 'bg-forge-gold' : 'bg-forge-accent';
+        const color = progress === 100 ? 'bg-forge-success' : progress ? 'bg-forge-gold' : 'bg-forge-danger';
         const active = selected?.file === item.key;
         return <li key={item.key}>
           <button onClick={() => void open(item)} aria-label={'Ver cobertura de ' + item.label} aria-current={active || undefined}
-            className={'text-left block px-2 py-1.5 w-full hover:bg-white/5 ' + (active ? 'bg-white/5' : '')}>
+            className={'text-left block px-2 py-1.5 w-full hover:bg-forge-wash/5 ' + (active ? 'bg-forge-wash/5' : '')}>
             <span className="flex gap-1.5 items-center text-forge-text-strong">
               {loading === item.key && <Loader2 size={12} className="animate-spin"/>}
               <span className="flex-1 truncate">{item.label}</span>
@@ -86,7 +86,7 @@ export default function TestCoverage({ controller, files }: { controller: number
     </ul>
     {selected && <p className="px-2 py-1 text-forge-text/80">
       {!selected.points.length ? 'El perfil solo ofrece totales.' : <>
-        <span className="text-emerald-300">Cubierta</span> · <span className="text-forge-gold">Parcial</span> · <span className="text-rose-300">Sin cubrir</span>
+        <span className="text-forge-success">Cubierta</span> · <span className="text-forge-gold">Parcial</span> · <span className="text-forge-danger">Sin cubrir</span>
         {selected.truncated && <span className="block">Se muestran los primeros resultados.</span>}
       </>}
     </p>}

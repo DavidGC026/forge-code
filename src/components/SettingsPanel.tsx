@@ -55,12 +55,12 @@ function Toggle({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={`relative w-10 h-5 rounded-full transition-colors ${
-        checked ? 'bg-forge-accent' : 'bg-forge-input border border-forge-border/60'
+        checked ? 'bg-forge-accent' : 'bg-[#503E44]'
       }`}
     >
       <span
-        className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-          checked ? 'translate-x-5' : 'translate-x-0'
+        className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform ${
+          checked ? 'translate-x-5 bg-forge-ink' : 'translate-x-0 bg-forge-text'
         }`}
       />
     </button>
@@ -80,11 +80,11 @@ function Section({
     <section className="mb-5">
       <div className="flex items-center gap-2 mb-2 px-1">
         <span className="text-forge-accent">{icon}</span>
-        <h3 className="text-[11px] uppercase tracking-wider text-forge-text/60 font-semibold">
+        <h3 className="forge-section-label">
           {title}
         </h3>
       </div>
-      <div className="rounded-md border border-forge-border/40 bg-forge-input/20 px-3">
+      <div className="rounded-lg border border-forge-border bg-forge-raised/40 px-3">
         {children}
       </div>
     </section>
@@ -142,7 +142,7 @@ export default function SettingsPanel() {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="h-[35px] flex items-center px-4 text-[11px] uppercase tracking-wide text-forge-text/70 flex-shrink-0">
+      <div className="h-[35px] flex items-center px-4 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold flex-shrink-0">
         <Settings size={13} className="mr-2 text-forge-accent" />
         Preferencias
       </div>
@@ -166,7 +166,7 @@ export default function SettingsPanel() {
             <div className="flex items-center gap-1">
               <button
                 onClick={zoomOut}
-                className="w-7 h-7 flex items-center justify-center rounded hover:bg-white/5 text-forge-text"
+                className="w-7 h-7 flex items-center justify-center rounded hover:bg-forge-wash/5 text-forge-text"
                 title="Reducir"
               >
                 <Minus size={14} />
@@ -181,14 +181,14 @@ export default function SettingsPanel() {
               />
               <button
                 onClick={zoomIn}
-                className="w-7 h-7 flex items-center justify-center rounded hover:bg-white/5 text-forge-text"
+                className="w-7 h-7 flex items-center justify-center rounded hover:bg-forge-wash/5 text-forge-text"
                 title="Aumentar"
               >
                 <Plus size={14} />
               </button>
               <button
                 onClick={resetZoom}
-                className="ml-1 px-2 py-1 text-[11px] rounded hover:bg-white/5 text-forge-text/60"
+                className="ml-1 px-2 py-1 text-[11px] rounded hover:bg-forge-wash/5 text-forge-text/60"
               >
                 Restaurar
               </button>
@@ -305,7 +305,7 @@ export default function SettingsPanel() {
           >
             <button
               onClick={() => setAIApiKeyModalOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[12px] bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-forge-accent/30 text-[12px] bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25"
             >
               <KeyRound size={13} />
               Configurar

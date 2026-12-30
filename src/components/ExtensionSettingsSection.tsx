@@ -70,7 +70,7 @@ function SettingRow({ original, language, scope }: { original: ExtensionConfigur
             <button
               title={editScope === 'workspace' ? 'Borrar valor de la carpeta' : 'Restablecer valor'}
               onClick={() => void submit(undefined)}
-              className="w-5 h-5 flex items-center justify-center rounded text-forge-text-dim hover:text-forge-text hover:bg-white/10"
+              className="w-5 h-5 flex items-center justify-center rounded text-forge-text-dim hover:text-forge-text hover:bg-forge-wash/10"
             >
               <RotateCcw size={11} />
             </button>
@@ -132,7 +132,7 @@ function SettingRow({ original, language, scope }: { original: ExtensionConfigur
               ? 'Valor definido por otra extensión'
               : 'Valor predeterminado'}
       </div>
-      {error && <p className="mt-1 text-[11px] text-red-400/90">{error}</p>}
+      {error && <p className="mt-1 text-[11px] text-forge-danger/90">{error}</p>}
     </div>
   );
 }
@@ -168,7 +168,7 @@ export default function ExtensionSettingsSection({ extensionId }: { extensionId:
 
   return (
     <div className="mb-5">
-      <div className="text-[11px] uppercase tracking-wide text-forge-text-dim mb-1">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-1">
         Configuración ({visible.length})
       </div>
       {!!supported.length && <div className="flex flex-wrap items-center gap-2 mt-2 mb-3">

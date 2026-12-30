@@ -60,14 +60,20 @@
     "protocols": [{ "name": "Enlaces de Forge Code", "schemes": ["forge"] }],
     "files": [
       "dist/**/*",
-      "dist-electron/**/*"
+      "dist-electron/**/*",
+      {
+        "from": "node_modules/typescript/lib",
+        "to": "node_modules/typescript/lib",
+        "filter": ["lib*.d.ts"]
+      }
     ],
     "directories": {
       "output": "release"
     },
     "extraResources": [{ "from": "dist-electron/forge-build.json", "to": "forge-build.json" }],
     "asarUnpack": [
-      "**/node_modules/node-pty/**/*"
+      "**/node_modules/node-pty/**/*",
+      "**/node_modules/typescript/**/*"
     ],
     "npmRebuild": false,
     "linux": {

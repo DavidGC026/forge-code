@@ -73,7 +73,7 @@ export default function ImageViewer({ fileName, dataUrl, fileSize }: ImageViewer
       {/* Image surface */}
       <div
         className="flex-1 flex items-center justify-center overflow-auto p-6"
-        style={{ background: `#2B2D35 ${checkerboard}` }}
+        style={{ background: `#181015 ${checkerboard}` }}
       >
         {errored ? (
           <div className="flex flex-col items-center gap-2 text-forge-text/60">
@@ -105,7 +105,7 @@ export default function ImageViewer({ fileName, dataUrl, fileSize }: ImageViewer
       {/* Info bar */}
       <div
         className="h-[28px] flex items-center px-3 gap-3 text-[12px] border-t border-forge-border/40 flex-shrink-0"
-        style={{ backgroundColor: '#27272F', color: '#A1A3AF' }}
+        style={{ backgroundColor: '#140C11', color: '#BDA79E' }}
       >
         <span className="flex items-center gap-1.5 text-forge-text">
           <ImageIcon size={12} className="text-forge-accent" />
@@ -116,7 +116,7 @@ export default function ImageViewer({ fileName, dataUrl, fileSize }: ImageViewer
 
         {dimensions && !errored && (
           <>
-            <span className="text-forge-text/40">·</span>
+            <span className="text-forge-text-dim/75">·</span>
             <span>
               {dimensions.width} × {dimensions.height} px
             </span>
@@ -125,7 +125,7 @@ export default function ImageViewer({ fileName, dataUrl, fileSize }: ImageViewer
 
         {fileSize !== undefined && (
           <>
-            <span className="text-forge-text/40">·</span>
+            <span className="text-forge-text-dim/75">·</span>
             <span>{formatBytes(fileSize)}</span>
           </>
         )}

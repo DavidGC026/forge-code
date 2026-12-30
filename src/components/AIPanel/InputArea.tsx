@@ -122,7 +122,7 @@ export default function InputArea() {
           <button
             onClick={() => setMenuOpen((v) => !v)}
             title="Comandos"
-            className="h-7 w-7 rounded flex items-center justify-center text-forge-text hover:text-forge-text-strong hover:bg-white/5"
+            className="h-7 w-7 rounded flex items-center justify-center text-forge-text hover:text-forge-text-strong hover:bg-forge-wash/5"
           >
             <Slash size={14} />
           </button>
@@ -176,7 +176,7 @@ export default function InputArea() {
             className={`h-7 w-7 rounded flex items-center justify-center transition-colors
               ${disabled || text.trim().length === 0
                 ? 'bg-forge-input text-forge-text-dim cursor-not-allowed'
-                : 'bg-forge-accent text-black hover:opacity-90'}
+                : 'bg-forge-accent text-forge-ink hover:opacity-90'}
             `}
           >
             <Send size={14} />

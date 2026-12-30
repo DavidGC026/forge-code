@@ -13,7 +13,7 @@ function Account({ provider }: { provider: AuthProviderView }) {
     setBusy(false);
     setStatus(!ok ? 'Sin cambios' : action === 'forget' ? 'Permisos retirados' : 'Sesión cerrada');
   };
-  const button = 'rounded hover:bg-white/5 focus-visible:outline px-1 py-0.5 disabled:opacity-60';
+  const button = 'rounded hover:bg-forge-wash/5 focus-visible:outline px-1 py-0.5 disabled:opacity-60';
   return <div className="my-1 px-2 text-[11px]" aria-label={provider.label}>
     <div className="flex items-center gap-1 px-1">
       <UserRound size={13} className="text-forge-gold shrink-0" />
@@ -34,7 +34,7 @@ export function ExtensionAccounts() {
   const snapshot = useSnapshot(window.electronAPI?.ext?.auth);
   if (!snapshot?.providers.length) return null;
   return <section className="border-t border-forge-border/60 pt-2">
-    <h3 className="text-[11px] text-forge-text-dim uppercase tracking-wide px-3">Cuentas de extensiones</h3>
+    <h3 className="text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold px-3">Cuentas de extensiones</h3>
     <div className="max-h-48 overflow-y-auto sidebar-scroll">
       {snapshot.providers.map(provider => <Account key={provider.key} provider={provider} />)}
     </div>

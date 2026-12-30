@@ -30,8 +30,8 @@ export default function DocumentDialogs() {
   }, []);
 
   if (!prompt) return error ? (
-    <div role="alert" className="fixed bottom-9 right-3 z-50 flex max-w-[min(420px,90vw)] items-start gap-3 rounded border border-forge-accent/60 bg-forge-sidebar p-3 shadow-lg">
-      <AlertCircle size={16} className="shrink-0 text-forge-accent" />
+    <div role="alert" className="fixed bottom-9 right-3 z-50 flex max-w-[min(420px,90vw)] items-start gap-3 forge-dialog border-forge-danger/50 p-3">
+      <AlertCircle size={16} className="shrink-0 text-forge-danger" />
       <span className="break-words min-w-0">{error}</span>
       <button onClick={dismiss} aria-label="Cerrar aviso"><X size={15} /></button>
     </div>

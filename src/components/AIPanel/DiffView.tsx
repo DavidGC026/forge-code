@@ -37,22 +37,22 @@ export default function DiffView() {
     <Modal title={pending.creating ? 'Revisar archivo nuevo' : 'Revisar cambios'}
       icon={<GitCompare size={16} className="text-forge-accent" />} onClose={reject} widthClass="w-[min(880px,92vw)]"
       footer={<>
-        <button onClick={reject} className="flex items-center gap-1.5 rounded border border-forge-border px-3 py-1.5 text-xs hover:bg-white/5">
+        <button onClick={reject} className="flex items-center gap-1.5 rounded border border-forge-border px-3 py-1.5 text-xs hover:bg-forge-wash/5">
           <X size={14} /> Rechazar
         </button>
-        <button onClick={() => answer?.(true)} className="flex items-center gap-1.5 rounded bg-forge-accent px-3 py-1.5 text-xs font-semibold text-black hover:opacity-90">
+        <button onClick={() => answer?.(true)} className="flex items-center gap-1.5 rounded-full bg-forge-accent px-3 py-1.5 text-xs font-semibold text-forge-ink hover:bg-forge-wash">
           <Check size={14} /> {pending.creating ? 'Crear archivo' : 'Aceptar y guardar'}
         </button>
       </>}>
       <div className="flex items-center gap-3 text-xs">
         <bdi dir="ltr" className="min-w-0 flex-1 break-all font-mono text-forge-text-strong">{pending.relPath}</bdi>
-        {review && <><span className="text-green-400">+{review.additions}</span><span className="text-red-400">−{review.deletions}</span></>}
+        {review && <><span className="text-forge-success">+{review.additions}</span><span className="text-forge-danger">−{review.deletions}</span></>}
       </div>
       {review ? <div className="overflow-auto rounded border border-forge-border bg-black/15 font-mono text-xs leading-5">
         <table className="w-full table-fixed border-collapse">
           <tbody>
             {review.rows.map((row, i) => (
-              <tr key={i} className={row.type === 'add' ? 'bg-emerald-400/10 text-emerald-200' : row.type === 'del' ? 'bg-red-400/10 text-red-200' : ''}>
+              <tr key={i} className={row.type === 'add' ? 'bg-forge-success/10 text-forge-success' : row.type === 'del' ? 'bg-forge-danger/10 text-forge-danger' : ''}>
                 <td className={numberStyle}>{row.old}</td>
                 <td className={numberStyle}>{row.next}</td>
                 <td className="whitespace-pre-wrap break-all px-2">
@@ -63,12 +63,12 @@ export default function DiffView() {
             ))}
           </tbody>
         </table>
-        {!pending.after.length && <p className="p-3 font-sans text-amber-200">Se guardará un archivo vacío.</p>}
+        {!pending.after.length && <p className="p-3 font-sans text-forge-warning">Se guardará un archivo vacío.</p>}
       </div> : <div className="space-y-2 text-xs">
         {!pending.creating && <><strong>Contenido actual</strong>
-          <pre className="max-h-48 overflow-auto bg-black/20 p-2 text-red-200">{pending.before}</pre></>}
+          <pre className="max-h-48 overflow-auto bg-black/20 p-2 text-forge-danger">{pending.before}</pre></>}
         <strong>Propuesta completa</strong>
-        <pre className="max-h-64 overflow-auto bg-black/20 p-2 text-emerald-200">{pending.after}</pre>
+        <pre className="max-h-64 overflow-auto bg-black/20 p-2 text-forge-success">{pending.after}</pre>
       </div>}
     </Modal>
   );

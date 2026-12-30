@@ -36,6 +36,12 @@ verifica que tanto ese binario como `typescript/lib/tsserver.js` y el
 cargador de Monaco estén presentes. La interfaz usa el Monaco local en el
 editor y los diffs, sin solicitar scripts al CDN.
 
+electron-builder descarta por defecto los `.d.ts` de `node_modules`. Un bloque
+propio en `build.files` añade los `lib*.d.ts` que declaran `Map`, `Promise` o
+`Math`. `tsserver` desactiva la lectura de archivos asar, así que TypeScript va
+en `asarUnpack` y `electron/lsp/initialize.ts` lo arranca desde
+`app.asar.unpacked`. Sin ambas partes aparecen errores falsos en el código.
+
 Mientras arranca el proceso, cada pestaña TS/JS conserva su última versión
 para `didOpen`. El cierre de la pestaña o el cambio de carpeta cancela esa
 entrega. Si falla el arranque, el cliente no marca el servicio como listo.
@@ -62,6 +68,9 @@ deshace la inserción. También verifica que los diagnósticos se actualicen sin
 escribir en disco. Otra ventana abre su propio proyecto mientras la primera
 edita y recibe avisos de disco en segundo plano. Tras cerrar la segunda,
 se vuelve a comprobar el diagnóstico y el árbol de la primera.
+Por último abre un archivo con `Map`, `Promise`, `Number` y `Math`, comprueba
+que un tipo incorrecto en `Math.max` sea el único error y que Problemas quede
+sin entradas de ese archivo al deshacerlo.
 El escenario forma parte de `pnpm test:desktop`.
 
 ## Remoto

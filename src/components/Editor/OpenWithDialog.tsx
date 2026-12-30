@@ -3,7 +3,7 @@ import { useOpenWith } from '../../extensions/openWith';
 import { isImageFile } from '../../types';
 import Modal from '../ui/Modal';
 
-const row = 'flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm hover:bg-white/5 focus-visible:bg-white/5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-forge-gold';
+const row = 'flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm hover:bg-forge-wash/5 focus-visible:bg-forge-wash/5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-forge-gold';
 
 export default function OpenWithDialog() {
   const prompt = useOpenWith(state => state.prompt);

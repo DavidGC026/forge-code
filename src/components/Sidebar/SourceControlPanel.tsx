@@ -62,12 +62,12 @@ function GithubAuthModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center"
+      className="fixed inset-0 z-50 bg-[#080406]/70 flex items-center justify-center"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div className="w-[380px] max-w-[90vw] bg-forge-sidebar border border-forge-border rounded-lg p-4 text-forge-text shadow-xl">
+      <div className="w-[380px] max-w-[90vw] forge-dialog p-5">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 text-[13px] font-semibold">
             <Github size={16} />
@@ -86,7 +86,7 @@ function GithubAuthModal({ onClose }: { onClose: () => void }) {
             </p>
             <button
               onClick={() => void logout()}
-              className="flex items-center gap-2 px-3 py-1.5 rounded bg-forge-accent/15 text-forge-accent text-[12px] hover:bg-forge-accent/25"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-forge-accent/30 bg-forge-accent/15 text-forge-accent text-[12px] hover:bg-forge-accent/25"
             >
               <LogOut size={13} />
               Cerrar sesión
@@ -109,7 +109,7 @@ function GithubAuthModal({ onClose }: { onClose: () => void }) {
             </div>
             <button
               onClick={() => void window.electronAPI.openExternal(flow.verificationUri)}
-              className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25"
+              className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-full border border-forge-accent/30 bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25"
             >
               <ExternalLink size={13} />
               Abrir {flow.verificationUri.replace('https://', '')}
@@ -147,7 +147,7 @@ function GithubAuthModal({ onClose }: { onClose: () => void }) {
             <button
               onClick={() => void startLogin()}
               disabled={busy || !clientIdInput.trim()}
-              className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25 disabled:opacity-40"
+              className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-full border border-forge-accent/30 bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25 disabled:opacity-40"
             >
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Github size={13} />}
               Conectar con GitHub
@@ -156,7 +156,7 @@ function GithubAuthModal({ onClose }: { onClose: () => void }) {
         )}
 
         {error && (
-          <p className="mt-3 text-[11px] leading-snug text-red-400/90 whitespace-pre-wrap">{error}</p>
+          <p className="mt-3 text-[11px] leading-snug text-forge-danger/90 whitespace-pre-wrap">{error}</p>
         )}
       </div>
     </div>
@@ -268,7 +268,7 @@ export default function SourceControlPanel() {
   const renderChange = (change: GitChange, mode: 'unstaged' | 'staged') => (
     <div
       key={`${mode}-${change.relPath}-${change.x}-${change.y}`}
-      className="group flex items-center gap-2 h-[28px] px-2 rounded hover:bg-white/5 text-[12px]"
+      className="group flex items-center gap-2 h-[28px] px-2 rounded hover:bg-forge-wash/5 text-[12px]"
     >
       <button
         onClick={() => openChangeDiff(change, mode)}
@@ -301,7 +301,7 @@ export default function SourceControlPanel() {
             }}
             disabled={gitBusy}
             title="Descartar cambios"
-            className="opacity-0 group-hover:opacity-100 text-forge-text hover:text-red-400 disabled:opacity-30"
+            className="opacity-0 group-hover:opacity-100 text-forge-text hover:text-forge-danger disabled:opacity-30"
           >
             <RotateCcw size={14} />
           </button>
@@ -339,7 +339,7 @@ export default function SourceControlPanel() {
   if (!gitIsRepo) {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="h-[35px] flex items-center justify-between px-4 text-[11px] uppercase tracking-wide text-forge-text/70 flex-shrink-0">
+        <div className="h-[35px] flex items-center justify-between px-4 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold flex-shrink-0">
           <span>Git</span>
           <button
             onClick={() => void refreshGitStatus()}
@@ -350,11 +350,11 @@ export default function SourceControlPanel() {
           </button>
         </div>
         <div className="flex-1 flex flex-col items-center justify-center gap-3 px-4 text-center text-forge-text">
-          <GitBranch size={36} className="text-forge-text/50" />
+          <GitBranch size={36} className="text-forge-text-dim/90" />
           <p className="text-sm">Esta carpeta no es un repositorio Git</p>
           <button
             onClick={() => runCommandInTerminal('git init')}
-            className="px-3 py-1.5 rounded bg-forge-accent/15 text-forge-accent text-[12px] hover:bg-forge-accent/25"
+            className="px-3 py-1.5 rounded-full border border-forge-accent/30 bg-forge-accent/15 text-forge-accent text-[12px] hover:bg-forge-accent/25"
           >
             Iniciar repositorio
           </button>
@@ -365,7 +365,7 @@ export default function SourceControlPanel() {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="h-[35px] flex items-center justify-between px-4 text-[11px] uppercase tracking-wide text-forge-text/70 flex-shrink-0">
+      <div className="h-[35px] flex items-center justify-between px-4 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold flex-shrink-0">
         <span>Git</span>
         <div className="flex items-center gap-2.5">
           <button
@@ -439,8 +439,8 @@ export default function SourceControlPanel() {
               )}
             </span>
           )}
-          <span className="text-forge-text/35">·</span>
-          <span className="text-forge-text/50">{gitChanges.length} {gitChanges.length === 1 ? 'cambio' : 'cambios'}</span>
+          <span className="text-forge-text-dim/75">·</span>
+          <span className="text-forge-text-dim/90">{gitChanges.length} {gitChanges.length === 1 ? 'cambio' : 'cambios'}</span>
         </div>
         <div className="mb-2 flex items-center gap-1">
           <input
@@ -459,7 +459,7 @@ export default function SourceControlPanel() {
             onClick={() => void createBranch()}
             disabled={anyBusy || !branchDraft.trim()}
             title="Crear rama y cambiar a ella"
-            className="w-7 h-6 flex items-center justify-center rounded text-forge-text hover:text-forge-accent hover:bg-white/5 disabled:opacity-30"
+            className="w-7 h-6 flex items-center justify-center rounded text-forge-text hover:text-forge-accent hover:bg-forge-wash/5 disabled:opacity-30"
           >
             <Plus size={13} />
           </button>
@@ -481,7 +481,7 @@ export default function SourceControlPanel() {
             onClick={() => void generateMessage()}
             disabled={aiMsgBusy || gitChanges.length === 0}
             title="Generar mensaje de commit con IA"
-            className="absolute top-1.5 right-1.5 text-forge-text/50 hover:text-forge-accent disabled:opacity-30"
+            className="absolute top-1.5 right-1.5 text-forge-text-dim/90 hover:text-forge-accent disabled:opacity-30"
           >
             {aiMsgBusy ? (
               <Loader2 size={14} className="animate-spin" />
@@ -491,12 +491,12 @@ export default function SourceControlPanel() {
           </button>
         </div>
         {aiMsgError && (
-          <p className="mt-1 text-[11px] leading-snug text-red-400/90">{aiMsgError}</p>
+          <p className="mt-1 text-[11px] leading-snug text-forge-danger/90">{aiMsgError}</p>
         )}
         <button
           onClick={() => void commit()}
           disabled={!canCommit}
-          className="mt-1.5 w-full flex items-center justify-center gap-2 rounded bg-forge-accent/15 text-forge-accent text-[12px] py-1.5 hover:bg-forge-accent/25 disabled:opacity-40 disabled:hover:bg-forge-accent/15"
+          className="mt-1.5 w-full flex items-center justify-center gap-2 rounded-full border border-forge-accent/30 bg-forge-accent/15 text-forge-accent text-[12px] py-1.5 hover:bg-forge-accent/25 disabled:opacity-40 disabled:hover:bg-forge-accent/15"
         >
           <GitCommit size={13} />
           {staged.length > 0 ? 'Confirmar preparados' : 'Confirmar todo'}
@@ -505,7 +505,7 @@ export default function SourceControlPanel() {
           <button
             onClick={() => void push()}
             disabled={anyBusy}
-            className="mt-1.5 w-full flex items-center justify-center gap-2 rounded bg-forge-accent/15 text-forge-accent text-[12px] py-1.5 hover:bg-forge-accent/25 disabled:opacity-40 disabled:hover:bg-forge-accent/15"
+            className="mt-1.5 w-full flex items-center justify-center gap-2 rounded-full border border-forge-accent/30 bg-forge-accent/15 text-forge-accent text-[12px] py-1.5 hover:bg-forge-accent/25 disabled:opacity-40 disabled:hover:bg-forge-accent/15"
           >
             {gitSyncBusy ? <Loader2 size={13} className="animate-spin" /> : <UploadCloud size={13} />}
             Publicar rama
@@ -524,7 +524,7 @@ export default function SourceControlPanel() {
             }}
             disabled={anyBusy}
             title={`Pull ${gitBehind} y push ${gitAhead}`}
-            className="mt-1.5 w-full flex items-center justify-center gap-2 rounded bg-forge-accent/15 text-forge-accent text-[12px] py-1.5 hover:bg-forge-accent/25 disabled:opacity-40 disabled:hover:bg-forge-accent/15"
+            className="mt-1.5 w-full flex items-center justify-center gap-2 rounded-full border border-forge-accent/30 bg-forge-accent/15 text-forge-accent text-[12px] py-1.5 hover:bg-forge-accent/25 disabled:opacity-40 disabled:hover:bg-forge-accent/15"
           >
             {gitSyncBusy ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
             Sincronizar cambios
@@ -537,7 +537,7 @@ export default function SourceControlPanel() {
           </button>
         )}
         {gitError && (
-          <p className="mt-2 text-[11px] leading-snug text-red-400/90">{gitError}</p>
+          <p className="mt-2 text-[11px] leading-snug text-forge-danger/90">{gitError}</p>
         )}
       </div>
 
@@ -545,7 +545,7 @@ export default function SourceControlPanel() {
 
       <div className="flex-1 overflow-y-auto sidebar-scroll px-3 pb-4">
         {gitChanges.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-8 text-forge-text/40">
+          <div className="flex flex-col items-center gap-2 py-8 text-forge-text-dim/75">
             <CheckCircle2 size={28} />
             <p className="text-[11px]">Sin cambios pendientes</p>
           </div>
@@ -553,7 +553,7 @@ export default function SourceControlPanel() {
           <>
             {unstaged.length > 0 && (
               <div className="mb-3">
-                <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-1.5">
                   <span>Cambios ({unstaged.length})</span>
                   <div className="flex items-center gap-2">
                     <button
@@ -564,7 +564,7 @@ export default function SourceControlPanel() {
                       }}
                       disabled={gitBusy}
                       title="Descartar todos los cambios"
-                      className="text-forge-text hover:text-red-400 disabled:opacity-30"
+                      className="text-forge-text hover:text-forge-danger disabled:opacity-30"
                     >
                       <RotateCcw size={13} />
                     </button>
@@ -583,7 +583,7 @@ export default function SourceControlPanel() {
             )}
             {staged.length > 0 && (
               <div>
-                <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-forge-text/50 mb-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-1.5">
                   <span>Preparados ({staged.length})</span>
                   <button
                     onClick={() => void gitUnstageFiles(staged.map((c) => c.relPath))}

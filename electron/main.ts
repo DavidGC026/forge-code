@@ -362,7 +362,7 @@ function createWindow(options: { restoreLastWorkspace?: boolean } = {}) {
     frame: false,
     title: windowTitle,
     titleBarStyle: 'hidden',
-    backgroundColor: '#323643',
+    backgroundColor: '#0F0A0D',
     icon,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

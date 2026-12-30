@@ -19,17 +19,17 @@ const SEVERITY = {
   info: {
     Icon: Info,
     accent: 'border-l-sky-400/70',
-    tint: 'text-sky-300',
+    tint: 'text-forge-info',
   },
   warn: {
     Icon: AlertTriangle,
     accent: 'border-l-amber-400/70',
-    tint: 'text-amber-300',
+    tint: 'text-forge-warning',
   },
   error: {
     Icon: XCircle,
     accent: 'border-l-red-400/70',
-    tint: 'text-red-300',
+    tint: 'text-forge-danger',
   },
 } as const;
 
@@ -72,7 +72,7 @@ export default function ExtensionNotifications() {
         return (
           <div
             key={message.id}
-            className={`rounded border border-forge-border/70 border-l-2 ${accent} bg-forge-editor shadow-lg shadow-black/30`}
+            className={`forge-dialog border-l-2 ${accent}`}
           >
             <div className="flex items-start gap-2 px-3 pt-2.5">
               <Icon size={14} className={`${tint} mt-0.5 flex-shrink-0`} />
@@ -83,7 +83,7 @@ export default function ExtensionNotifications() {
                 type="button"
                 onClick={() => answer(message, null)}
                 title="Descartar"
-                className="text-forge-text/40 hover:text-forge-text transition-colors flex-shrink-0"
+                className="text-forge-text-dim/75 hover:text-forge-text transition-colors flex-shrink-0"
               >
                 <X size={13} />
               </button>

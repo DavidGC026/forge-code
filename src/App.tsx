@@ -196,7 +196,7 @@ function RightWorkspace() {
               <button
                 onClick={() => runCommandInTerminalSession(selectedAgent.id, 'clear')}
                 title="Clear terminal"
-                className="h-7 w-7 rounded flex items-center justify-center text-forge-text/70 hover:text-forge-accent hover:bg-white/5"
+                className="h-7 w-7 rounded flex items-center justify-center text-forge-text/70 hover:text-forge-accent hover:bg-forge-wash/5"
               >
                 <Eraser size={14} />
               </button>
@@ -207,7 +207,7 @@ function RightWorkspace() {
                   if (agentId) window.setTimeout(() => runAgentInTerminal(agentId), 0);
                 }}
                 title="Restart agent"
-                className="h-7 w-7 rounded flex items-center justify-center text-forge-text/70 hover:text-forge-accent hover:bg-white/5"
+                className="h-7 w-7 rounded flex items-center justify-center text-forge-text/70 hover:text-forge-accent hover:bg-forge-wash/5"
               >
                 <RotateCcw size={14} />
               </button>
@@ -216,7 +216,7 @@ function RightWorkspace() {
           <button
             onClick={() => setRightPanelMaximized(!rightPanelMaximized)}
             title={rightPanelMaximized ? 'Restore panel width' : 'Maximize right panel'}
-            className="h-7 w-7 rounded flex items-center justify-center text-forge-text/70 hover:text-forge-accent hover:bg-white/5"
+            className="h-7 w-7 rounded flex items-center justify-center text-forge-text/70 hover:text-forge-accent hover:bg-forge-wash/5"
           >
             {rightPanelMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
@@ -226,7 +226,7 @@ function RightWorkspace() {
               else if (selectedAgent) closeTerminalSession(selectedAgent.id);
             }}
             title={localTab === 'chat' ? 'Hide chat' : 'Close agent terminal'}
-            className="h-7 w-7 rounded flex items-center justify-center text-forge-text/70 hover:text-forge-accent hover:bg-white/5"
+            className="h-7 w-7 rounded flex items-center justify-center text-forge-text/70 hover:text-forge-accent hover:bg-forge-wash/5"
           >
             <X size={14} />
           </button>
@@ -238,12 +238,12 @@ function RightWorkspace() {
           aiPanelVisible ? (
             <AIPanel compact />
           ) : (
-            <div className="h-full flex flex-col items-center justify-center gap-2 text-forge-text/50 text-[12px]">
+            <div className="h-full flex flex-col items-center justify-center gap-2 text-forge-text-dim/90 text-[12px]">
               <Bot size={28} />
               <p>AI chat is hidden.</p>
               <button
                 onClick={toggleAIPanel}
-                className="px-3 py-1.5 rounded bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25"
+                className="px-3 py-1.5 rounded-full border border-forge-accent/30 bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25"
               >
                 Show Chat
               </button>
@@ -258,7 +258,7 @@ function RightWorkspace() {
             showNew={false}
           />
         ) : (
-          <div className="h-full flex items-center justify-center text-forge-text/50 text-[12px]">
+          <div className="h-full flex items-center justify-center text-forge-text-dim/90 text-[12px]">
             No agent terminal selected.
           </div>
         )}

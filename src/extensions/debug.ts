@@ -116,6 +116,7 @@ export function watchDebug() {
       set({ position: { path, line: startLine + 1 } });
       return useStore.getState().openFilePath(path, {
         line: startLine + 1, column: startCharacter + 1, endLine: startLine + 1, endColumn: startCharacter + 1,
+        preserveFocus: true,
       });
     }).catch(() => undefined);
   };

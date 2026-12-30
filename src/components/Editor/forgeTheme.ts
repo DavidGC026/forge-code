@@ -1,190 +1,231 @@
 export function defineForgeTheme(monaco: typeof import('monaco-editor')) {
-  // Forge-dark theme — brick-red primary palette.
-  // Color reference:
-  //   Crimson  #E05A68 — primary accent / cursor / active editor chrome
-  //   Clay     #D06A55 — keywords / HTML tags / control flow
-  //   Rose     #C98575 — strings / attribute values / properties
-  //   Light    #ABB2BF — variables / identifiers / default text
-  //   Gray     #858B98 — comments
-  //   Teal     #73C6B6 — functions / methods (cool contrast)
-  //   Orange   #D19A66 — numbers / constants
-  //   Yellow-2 #E5C07B — types / classes (warm contrast)
-  //   White    #D0D3DA — operators / punctuation / delimiters
+  // The five lights of the Xiuhcóatl desktop become the syntax palette, on the
+  // black wine surface of the workbench. Violet comes from the Disaylix mark.
+  //   Carmine  #FF7085 — keywords / tags / control flow
+  //   Gold     #F0CF8B — strings / attribute values
+  //   Violet   #D5B1FF — functions / methods
+  //   Blue     #88DCFF — types / classes
+  //   Amber    #FFB175 — numbers / constants
+  //   Jade     #7CE8BD — regular expressions / escapes
+  //   Peach    #F7C3A3 — attributes / properties / parameters
+  //   Ivory    #EFDFD7 — identifiers / default text
+  //   Sand     #D9C3B8 — operators / punctuation
+  //   Ash      #A38F88 — comments
   monaco.editor.defineTheme('forge-dark', {
     base: 'vs-dark',
     inherit: true,
     rules: [
       // Default text
-      { token: '', foreground: 'ABB2BF', background: '252830' },
+      { token: '', foreground: 'EFDFD7', background: '181015' },
 
-      // Comments — gray (kept neutral for contrast)
-      { token: 'comment', foreground: '858B98', fontStyle: 'italic' },
-      { token: 'comment.html', foreground: '858B98', fontStyle: 'italic' },
-      { token: 'comment.block', foreground: '858B98', fontStyle: 'italic' },
-      { token: 'comment.line', foreground: '858B98', fontStyle: 'italic' },
+      // Comments — warm ash
+      { token: 'comment', foreground: 'A38F88', fontStyle: 'italic' },
+      { token: 'comment.html', foreground: 'A38F88', fontStyle: 'italic' },
+      { token: 'comment.block', foreground: 'A38F88', fontStyle: 'italic' },
+      { token: 'comment.line', foreground: 'A38F88', fontStyle: 'italic' },
 
-      // Keywords — clay red (control flow, declarations)
-      { token: 'keyword', foreground: 'D06A55' },
-      { token: 'keyword.control', foreground: 'D06A55' },
-      { token: 'keyword.operator', foreground: 'D0D3DA' },
-      { token: 'storage', foreground: 'D06A55' },
-      { token: 'storage.type', foreground: 'D06A55' },
-      { token: 'storage.modifier', foreground: 'D06A55' },
+      // Keywords — carmine (control flow, declarations)
+      { token: 'keyword', foreground: 'FF7085' },
+      { token: 'keyword.control', foreground: 'FF7085' },
+      { token: 'keyword.operator', foreground: 'D9C3B8' },
+      { token: 'storage', foreground: 'FF7085' },
+      { token: 'storage.type', foreground: 'FF7085' },
+      { token: 'storage.modifier', foreground: 'FF7085' },
 
-      // HTML / XML / template tags — clay red
-      { token: 'tag', foreground: 'D06A55' },
-      { token: 'tag.html', foreground: 'D06A55' },
-      { token: 'tag.xml', foreground: 'D06A55' },
-      { token: 'metatag', foreground: 'D06A55' },
-      { token: 'metatag.content.html', foreground: 'D06A55' },
-      { token: 'metatag.html', foreground: 'D06A55' },
-      { token: 'metatag.xml', foreground: 'D06A55' },
+      // HTML / XML / template tags — carmine
+      { token: 'tag', foreground: 'FF7085' },
+      { token: 'tag.html', foreground: 'FF7085' },
+      { token: 'tag.xml', foreground: 'FF7085' },
+      { token: 'metatag', foreground: 'FF7085' },
+      { token: 'metatag.content.html', foreground: 'FF7085' },
+      { token: 'metatag.html', foreground: 'FF7085' },
+      { token: 'metatag.xml', foreground: 'FF7085' },
 
-      // Attributes / properties / keys — softer rose brick
-      { token: 'attribute.name', foreground: 'C98575' },
-      { token: 'attribute.name.html', foreground: 'C98575' },
-      { token: 'tag.attribute.name', foreground: 'C98575' },
-      { token: 'attribute.name.css', foreground: 'C98575' },
-      { token: 'property', foreground: 'C98575' },
-      { token: 'property.json', foreground: 'C98575' },
-      { token: 'key', foreground: 'C98575' },
-      { token: 'key.json', foreground: 'C98575' },
+      // Attributes / properties / keys — peach
+      { token: 'attribute.name', foreground: 'F7C3A3' },
+      { token: 'attribute.name.html', foreground: 'F7C3A3' },
+      { token: 'tag.attribute.name', foreground: 'F7C3A3' },
+      { token: 'attribute.name.css', foreground: 'F7C3A3' },
+      { token: 'property', foreground: 'F7C3A3' },
+      { token: 'property.json', foreground: 'F7C3A3' },
+      { token: 'key', foreground: 'F7C3A3' },
+      { token: 'key.json', foreground: 'F7C3A3' },
 
-      // Strings / attribute values — softer rose brick
-      { token: 'string', foreground: 'C98575' },
-      { token: 'string.html', foreground: 'C98575' },
-      { token: 'string.value', foreground: 'C98575' },
-      { token: 'string.quote', foreground: 'C98575' },
-      { token: 'string.escape', foreground: 'C98575' },
-      { token: 'attribute.value', foreground: 'C98575' },
-      { token: 'attribute.value.html', foreground: 'C98575' },
-      { token: 'attribute.value.xml', foreground: 'C98575' },
-      { token: 'string.value.json', foreground: 'C98575' },
-      { token: 'regexp', foreground: 'C98575' },
+      // Strings / attribute values — gold
+      { token: 'string', foreground: 'F0CF8B' },
+      { token: 'string.html', foreground: 'F0CF8B' },
+      { token: 'string.value', foreground: 'F0CF8B' },
+      { token: 'string.quote', foreground: 'F0CF8B' },
+      { token: 'string.escape', foreground: '7CE8BD' },
+      { token: 'attribute.value', foreground: 'F0CF8B' },
+      { token: 'attribute.value.html', foreground: 'F0CF8B' },
+      { token: 'attribute.value.xml', foreground: 'F0CF8B' },
+      { token: 'string.value.json', foreground: 'F0CF8B' },
+      { token: 'regexp', foreground: '7CE8BD' },
 
-      // Template / delimiters — neutral white (so red tokens pop)
+      // Template / delimiters — sand (so carmine tokens pop)
       // (covers Liquid/Jinja {% %} {{ }} as well as generic delimiters)
-      { token: 'delimiter', foreground: 'D0D3DA' },
-      { token: 'delimiter.html', foreground: 'D0D3DA' },
-      { token: 'delimiter.xml', foreground: 'D0D3DA' },
-      { token: 'delimiter.bracket', foreground: 'D0D3DA' },
-      { token: 'delimiter.parenthesis', foreground: 'D0D3DA' },
-      { token: 'delimiter.square', foreground: 'D0D3DA' },
-      { token: 'delimiter.curly', foreground: 'D0D3DA' },
-      { token: 'delimiter.angle', foreground: 'D0D3DA' },
-      { token: 'delimiter.template', foreground: 'D06A55' },
-      { token: 'meta.tag.template', foreground: 'D06A55' },
-      { token: 'string.template', foreground: 'C98575' },
-      { token: 'punctuation.definition.template', foreground: 'D06A55' },
+      { token: 'delimiter', foreground: 'D9C3B8' },
+      { token: 'delimiter.html', foreground: 'D9C3B8' },
+      { token: 'delimiter.xml', foreground: 'D9C3B8' },
+      { token: 'delimiter.bracket', foreground: 'D9C3B8' },
+      { token: 'delimiter.parenthesis', foreground: 'D9C3B8' },
+      { token: 'delimiter.square', foreground: 'D9C3B8' },
+      { token: 'delimiter.curly', foreground: 'D9C3B8' },
+      { token: 'delimiter.angle', foreground: 'D9C3B8' },
+      { token: 'delimiter.template', foreground: 'FF7085' },
+      { token: 'meta.tag.template', foreground: 'FF7085' },
+      { token: 'string.template', foreground: 'F0CF8B' },
+      { token: 'punctuation.definition.template', foreground: 'FF7085' },
 
-      // Variables / identifiers — light (keep readable for contrast)
-      { token: 'identifier', foreground: 'ABB2BF' },
-      { token: 'variable', foreground: 'ABB2BF' },
-      { token: 'variable.parameter', foreground: 'ABB2BF' },
-      { token: 'variable.other', foreground: 'ABB2BF' },
-      { token: 'variable.predefined', foreground: 'ABB2BF' },
+      // Variables / identifiers — ivory
+      { token: 'identifier', foreground: 'EFDFD7' },
+      { token: 'variable', foreground: 'EFDFD7' },
+      { token: 'variable.parameter', foreground: 'EFDFD7' },
+      { token: 'variable.other', foreground: 'EFDFD7' },
+      { token: 'variable.predefined', foreground: 'EFDFD7' },
 
-      // Functions / methods — cool contrast against the brick palette
-      { token: 'function', foreground: '73C6B6' },
-      { token: 'function.declaration', foreground: '73C6B6', fontStyle: 'bold' },
-      { token: 'method.declaration', foreground: '73C6B6', fontStyle: 'bold' },
-      { token: 'variable.readonly', foreground: 'D19A66' },
-      { token: 'parameter', foreground: 'C98575' },
-      { token: 'enum', foreground: 'E5C07B' },
-      { token: 'interface', foreground: 'E5C07B' },
-      { token: 'struct', foreground: 'E5C07B' },
-      { token: 'enumMember', foreground: 'D19A66' },
-      { token: 'support.function', foreground: '73C6B6' },
-      { token: 'entity.name.function', foreground: '73C6B6' },
-      { token: 'method', foreground: '73C6B6' },
+      // Functions / methods — violet
+      { token: 'function', foreground: 'D5B1FF' },
+      { token: 'function.declaration', foreground: 'D5B1FF', fontStyle: 'bold' },
+      { token: 'method.declaration', foreground: 'D5B1FF', fontStyle: 'bold' },
+      { token: 'variable.readonly', foreground: 'FFB175' },
+      { token: 'parameter', foreground: 'F7C3A3' },
+      { token: 'enum', foreground: '88DCFF' },
+      { token: 'interface', foreground: '88DCFF' },
+      { token: 'struct', foreground: '88DCFF' },
+      { token: 'enumMember', foreground: 'FFB175' },
+      { token: 'support.function', foreground: 'D5B1FF' },
+      { token: 'entity.name.function', foreground: 'D5B1FF' },
+      { token: 'method', foreground: 'D5B1FF' },
 
-      // Numbers — orange (warm contrast)
-      { token: 'number', foreground: 'D19A66' },
-      { token: 'number.hex', foreground: 'D19A66' },
-      { token: 'number.float', foreground: 'D19A66' },
-      { token: 'constant.numeric', foreground: 'D19A66' },
-      { token: 'constant', foreground: 'D19A66' },
-      { token: 'constant.language', foreground: 'D19A66' },
+      // Numbers — amber
+      { token: 'number', foreground: 'FFB175' },
+      { token: 'number.hex', foreground: 'FFB175' },
+      { token: 'number.float', foreground: 'FFB175' },
+      { token: 'constant.numeric', foreground: 'FFB175' },
+      { token: 'constant', foreground: 'FFB175' },
+      { token: 'constant.language', foreground: 'FFB175' },
 
-      // Types / classes — warm yellow (contrast against red keywords)
-      { token: 'type', foreground: 'E5C07B' },
-      { token: 'type.identifier', foreground: 'E5C07B' },
-      { token: 'class', foreground: 'E5C07B' },
-      { token: 'entity.name.class', foreground: 'E5C07B' },
-      { token: 'entity.name.type', foreground: 'E5C07B' },
-      { token: 'support.class', foreground: 'E5C07B' },
-      { token: 'support.type', foreground: 'E5C07B' },
-      { token: 'namespace', foreground: 'E5C07B' },
+      // Types / classes — blue
+      { token: 'type', foreground: '88DCFF' },
+      { token: 'type.identifier', foreground: '88DCFF' },
+      { token: 'class', foreground: '88DCFF' },
+      { token: 'entity.name.class', foreground: '88DCFF' },
+      { token: 'entity.name.type', foreground: '88DCFF' },
+      { token: 'support.class', foreground: '88DCFF' },
+      { token: 'support.type', foreground: '88DCFF' },
+      { token: 'namespace', foreground: '88DCFF' },
 
-      // Operators — white
-      { token: 'operator', foreground: 'D0D3DA' },
-      { token: 'operator.sql', foreground: 'D0D3DA' },
+      // Operators — sand
+      { token: 'operator', foreground: 'D9C3B8' },
+      { token: 'operator.sql', foreground: 'D9C3B8' },
 
       // CSS-specific
-      { token: 'attribute.value.css', foreground: 'C98575' },
-      { token: 'attribute.value.unit.css', foreground: 'D19A66' },
-      { token: 'attribute.value.number.css', foreground: 'D19A66' },
-      { token: 'attribute.value.hex.css', foreground: 'D19A66' },
+      { token: 'attribute.value.css', foreground: 'F0CF8B' },
+      { token: 'attribute.value.unit.css', foreground: 'FFB175' },
+      { token: 'attribute.value.number.css', foreground: 'FFB175' },
+      { token: 'attribute.value.hex.css', foreground: 'FFB175' },
 
       // Markdown
       { token: 'emphasis', fontStyle: 'italic' },
       { token: 'strong', fontStyle: 'bold' },
 
       // Errors
-      { token: 'invalid', foreground: 'FF5370' },
+      { token: 'invalid', foreground: 'FF8896' },
     ],
     colors: {
       // Editor surface
-      'editor.background': '#252830',
-      'editor.foreground': '#ABB2BF',
+      'editor.background': '#181015',
+      'editor.foreground': '#EFDFD7',
+      'focusBorder': '#FFD881',
 
       // Cursor & selection
-      'editorCursor.foreground': '#E05A68',
-      'editor.selectionBackground': '#3E4451',
-      'editor.inactiveSelectionBackground': '#3E445199',
-      'editor.selectionHighlightBackground': '#3E445166',
-      'editor.wordHighlightBackground': '#3E445166',
-      'editor.wordHighlightStrongBackground': '#3E445188',
-      'editor.findMatchBackground': '#E05A6844',
-      'editor.findMatchHighlightBackground': '#E05A6822',
+      'editorCursor.foreground': '#FFD881',
+      'editor.selectionBackground': '#FFD88138',
+      'editor.inactiveSelectionBackground': '#FFD88120',
+      'editor.selectionHighlightBackground': '#FFD8811F',
+      'editor.wordHighlightBackground': '#FFD8811C',
+      'editor.wordHighlightStrongBackground': '#FFD8812E',
+      'editor.findMatchBackground': '#EE234766',
+      'editor.findMatchHighlightBackground': '#EE234738',
 
       // Line numbers / gutter
-      'editorLineNumber.foreground': '#636D83',
-      'editorLineNumber.activeForeground': '#ABB2BF',
-      'editorGutter.background': '#252830',
+      'editorLineNumber.foreground': '#8A756E',
+      'editorLineNumber.activeForeground': '#FFD881',
+      'editorGutter.background': '#181015',
 
       // Current line
-      'editor.lineHighlightBackground': '#FFFFFF08',
+      'editor.lineHighlightBackground': '#FFE3A30B',
       'editor.lineHighlightBorder': '#00000000',
 
       // Whitespace / indent guides
-      'editorWhitespace.foreground': '#3A3F4B',
-      'editorIndentGuide.background': '#3A3F4B',
-      'editorIndentGuide.activeBackground': '#E05A6866',
+      'editorWhitespace.foreground': '#4A3633',
+      'editorIndentGuide.background': '#35252A',
+      'editorIndentGuide.activeBackground': '#E7C66A70',
 
-      // Bracket matching
-      'editorBracketMatch.background': '#E05A6822',
-      'editorBracketMatch.border': '#E05A6888',
+      // Brackets
+      'editorBracketMatch.background': '#FFD88122',
+      'editorBracketMatch.border': '#FFD88188',
+      'editorBracketHighlight.foreground1': '#FFD881',
+      'editorBracketHighlight.foreground2': '#D5B1FF',
+      'editorBracketHighlight.foreground3': '#88DCFF',
+      'editorBracketHighlight.unexpectedBracket.foreground': '#FF8896',
 
-      // Widgets
-      'editorWidget.background': '#24282E',
-      'editorWidget.border': '#3A3F4B',
-      'editorSuggestWidget.background': '#24282E',
-      'editorSuggestWidget.border': '#3A3F4B',
-      'editorSuggestWidget.selectedBackground': '#3E4451',
-      'editorSuggestWidget.highlightForeground': '#E05A68',
-      'editorHoverWidget.background': '#24282E',
-      'editorHoverWidget.border': '#3A3F4B',
+      // Diagnostics
+      'editorError.foreground': '#FF667B',
+      'editorWarning.foreground': '#FFCA70',
+      'editorInfo.foreground': '#88DCFF',
+
+      // Widgets, menus and lists
+      'editorWidget.background': '#1E1318',
+      'editorWidget.border': '#6B5137',
+      'editorSuggestWidget.background': '#1E1318',
+      'editorSuggestWidget.border': '#6B5137',
+      'editorSuggestWidget.selectedBackground': '#46352F',
+      'editorSuggestWidget.selectedForeground': '#FFF5E6',
+      'editorSuggestWidget.highlightForeground': '#FFD881',
+      'editorSuggestWidget.focusHighlightForeground': '#FFD881',
+      'editorHoverWidget.background': '#1E1318',
+      'editorHoverWidget.border': '#6B5137',
+      'input.background': '#0D080B',
+      'input.border': '#6B5137',
+      'inputOption.activeBackground': '#FFD88133',
+      'inputOption.activeBorder': '#FFD881',
+      'menu.background': '#1E1318',
+      'menu.foreground': '#EFDFD7',
+      'menu.border': '#6B5137',
+      'menu.selectionBackground': '#46352F',
+      'menu.selectionForeground': '#FFD881',
+      'menu.separatorBackground': '#3E2C2B',
+      'list.hoverBackground': '#FFE3A312',
+      'list.focusHighlightForeground': '#FFD881',
+      'list.highlightForeground': '#FFD881',
+      'peekView.border': '#E7C66A',
+      'peekViewEditor.background': '#120B0F',
+      'peekViewResult.background': '#1E1318',
+      'peekViewTitle.background': '#221519',
 
       // Scrollbars
-      'scrollbarSlider.background': '#FFFFFF14',
-      'scrollbarSlider.hoverBackground': '#FFFFFF22',
-      'scrollbarSlider.activeBackground': '#FFFFFF33',
+      'scrollbarSlider.background': '#E7C66A1F',
+      'scrollbarSlider.hoverBackground': '#E7C66A45',
+      'scrollbarSlider.activeBackground': '#E7C66A66',
 
       // Minimap / overview
-      'minimap.background': '#252830',
-      'editorOverviewRuler.border': '#252830',
+      'minimap.background': '#181015',
+      'minimap.errorHighlight': '#FF8896A0',
+      'minimap.warningHighlight': '#FFCA70A0',
+      'editorOverviewRuler.border': '#181015',
+      'editorOverviewRuler.errorForeground': '#FF8896',
+      'editorOverviewRuler.warningForeground': '#FFCA70',
+      'editorOverviewRuler.infoForeground': '#88DCFF',
+
+      // Comparisons
+      'diffEditor.insertedTextBackground': '#7CE8BD2B',
+      'diffEditor.removedTextBackground': '#FF667B30',
+      'diffEditor.insertedLineBackground': '#7CE8BD14',
+      'diffEditor.removedLineBackground': '#FF667B17',
+      'diffEditor.diagonalFill': '#3E2C2B80',
     },
   });
 }
-

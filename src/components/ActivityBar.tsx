@@ -92,12 +92,12 @@ function MenuButton({
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center gap-2 px-3 py-2 text-left text-[12px] text-forge-text-menu hover:bg-forge-accent/10 hover:text-forge-accent transition-colors"
+      className="w-full flex items-center gap-2 px-3 py-2 text-left text-[13px] text-forge-text-menu hover:bg-forge-accent/10 hover:text-forge-accent transition-colors"
     >
       <span className="w-4 flex items-center justify-center flex-shrink-0">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate">{label}</span>
-        {detail && <span className="block text-[10px] text-forge-text-dim truncate">{detail}</span>}
+        {detail && <span className="block text-[11px] text-forge-text-dim truncate">{detail}</span>}
       </span>
     </button>
   );
@@ -129,9 +129,9 @@ export default function ActivityBar() {
   }));
 
   return (
-    <div className="h-[40px] w-full bg-forge-activitybar flex items-center justify-between px-2 border-b border-forge-border/50 select-none relative">
+    <div className="h-[40px] w-full bg-forge-activitybar flex items-center justify-between px-2 border-b border-forge-border select-none relative">
       {/* Left: panel icons (horizontal) */}
-      <div className="flex items-center h-full min-w-0 overflow-x-auto sidebar-scroll" role="navigation" aria-label="Herramientas del proyecto">
+      <div className="flex items-center gap-1 h-full min-w-0 overflow-x-auto sidebar-scroll" role="navigation" aria-label="Herramientas del proyecto">
         {items.concat(contributed).map((item) => {
           const isActive = activeSidebarPanel === item.id && sidebarVisible;
           return (
@@ -139,52 +139,45 @@ export default function ActivityBar() {
               key={item.id}
               onClick={() => setSidebarPanel(item.id)}
               title={item.title} aria-label={item.title} aria-pressed={isActive}
-              className={`relative h-full px-3 lg:px-3.5 gap-2 shrink-0 flex items-center justify-center text-[12px] transition-colors
+              className={`forge-chip h-[30px] px-3 text-[13px]
                 ${isActive
-                  ? 'text-forge-text-strong bg-white/[0.04]'
-                  : 'text-forge-text-dim hover:text-forge-text-strong hover:bg-white/[0.03]'}
+                  ? 'forge-chip-active font-medium'
+                  : ''}
               `}
             >
               {item.icon}
               <span className="hidden lg:inline max-w-[160px] truncate">{item.title}</span>
               {item.id === 'extensions' && updates > 0 && <span title={'Actualizaciones disponibles · ' + updates}
-                className="inline-flex items-center justify-center bg-forge-accent/20 text-rose-300 min-w-4 px-1 text-[10px] rounded">{updates}</span>}
-              {/* Active bottom border accent */}
-              {isActive && (
-                <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-forge-accent rounded-t" />
-              )}
+                className="inline-flex items-center justify-center bg-forge-accent/20 text-forge-accent min-w-4 px-1 text-[10px] rounded">{updates}</span>}
             </button>
           );
         })}
       </div>
 
       {/* Right: utility icons */}
-      <div className="flex items-center h-full shrink-0 border-l border-forge-border/60 pl-1 ml-1">
+      <div className="flex items-center gap-0.5 h-[22px] shrink-0 border-l border-forge-border pl-2 ml-2">
         <button
           onClick={toggleAIPanel}
           title="Asistente IA" aria-label="Mostrar u ocultar asistente IA" aria-pressed={aiPanelVisible}
-          className={`relative h-full px-3 flex items-center justify-center transition-colors
+          className={`forge-chip h-[30px] w-[38px]
             ${aiPanelVisible
-              ? 'text-forge-text-strong bg-white/[0.04]'
-              : 'text-forge-text-dim hover:text-forge-text-strong hover:bg-white/[0.03]'}
+              ? 'forge-chip-active'
+              : ''}
           `}
         >
           <Sparkles size={18} />
-          {aiPanelVisible && (
-            <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-forge-accent rounded-t" />
-          )}
         </button>
         <button
           title="Proveedores y agentes" aria-label="Proveedores y agentes" aria-expanded={openMenu === 'account'}
           onClick={() => setOpenMenu((cur) => cur === 'account' ? null : 'account')}
-          className="h-full px-3 flex items-center justify-center text-forge-text hover:text-forge-text-strong transition-colors"
+          className="forge-chip h-[30px] w-[38px] aria-expanded:bg-forge-accent/10 aria-expanded:text-forge-accent"
         >
           <UserCircle size={18} />
         </button>
         <button
           title="Preferencias" aria-label="Preferencias" aria-expanded={openMenu === 'settings'}
           onClick={() => setOpenMenu((cur) => cur === 'settings' ? null : 'settings')}
-          className="h-full px-3 flex items-center justify-center text-forge-text hover:text-forge-text-strong transition-colors"
+          className="forge-chip h-[30px] w-[38px] aria-expanded:bg-forge-accent/10 aria-expanded:text-forge-accent"
         >
           <Settings size={18} />
         </button>
@@ -193,13 +186,13 @@ export default function ActivityBar() {
       {openMenu === 'account' && (
         <UtilityMenu anchor="account" onClose={closeMenu}>
           <div className="px-3 py-2 border-b border-forge-border/60">
-            <div className="text-[11px] uppercase tracking-wide text-forge-text/50">
+            <div className="forge-section-label">
               Proveedores IA
             </div>
             <div className="mt-1 text-[12px] text-forge-text-strong truncate">
               {activeProvider && activeModel ? `${activeProvider} · ${activeModel}` : 'Sin proveedor IA activo'}
             </div>
-            <div className="text-[10px] text-forge-text-dim">
+            <div className="text-[11px] text-forge-text-dim">
               {configuredProviders.length} proveedor{configuredProviders.length === 1 ? '' : 'es'} configurado{configuredProviders.length === 1 ? '' : 's'}
             </div>
           </div>
@@ -265,7 +258,7 @@ export default function ActivityBar() {
       {openMenu === 'settings' && (
         <UtilityMenu anchor="settings" onClose={closeMenu}>
           <div className="px-3 py-2 border-b border-forge-border/60">
-            <div className="text-[11px] uppercase tracking-wide text-forge-text/50">
+            <div className="forge-section-label">
               Preferencias
             </div>
             <div className="mt-1 text-[12px] text-forge-text-strong">

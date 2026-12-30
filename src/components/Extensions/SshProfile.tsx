@@ -123,7 +123,7 @@ function SelectionDialog({ workspace, close }: { workspace: string; close(): voi
               <input type="checkbox" aria-label={label(item)} className="accent-forge-accent" checked={selected}
                 onChange={() => change({ ...draft, packages: selected ? draft.packages.filter(p => !same(p, item)) : [...draft.packages, item] })} />
               <span className="truncate" title={item.id}>{item.id}</span><span className="font-mono text-forge-text-dim">{item.version}</span>
-              {active && <span className="ml-auto text-emerald-300 inline-flex items-center gap-1"><Check size={12}/>Autorizada</span>}
+              {active && <span className="ml-auto text-forge-success inline-flex items-center gap-1"><Check size={12}/>Autorizada</span>}
             </label>;
           })}
           {!profile?.choices.length && <p className="py-2 text-forge-text-dim">
@@ -137,7 +137,7 @@ function SelectionDialog({ workspace, close }: { workspace: string; close(): voi
         Guardar solo recuerda la selección en este perfil y para esta carpeta. Los permisos caducan al desconectar.
       </p>
       {result && <p role="status" className="text-forge-gold">{result}</p>}
-      {error && <p role="alert" className="break-words text-rose-300">{error}</p>}
+      {error && <p role="alert" className="break-words text-forge-danger">{error}</p>}
     </div>
   </Modal>;
 }

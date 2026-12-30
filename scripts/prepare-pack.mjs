@@ -69,6 +69,7 @@ for (const asset of [
   'monaco-editor/min/vs/loader.js',
   'monaco-editor/min/vs/editor/editor.main.js',
   'typescript/lib/tsserver.js',
+  'typescript/lib/lib.d.ts',
   'typescript-language-server/lib/cli.mjs',
 ]) {
   if (!fs.existsSync(path.join(stagingNodeModules, asset))) {

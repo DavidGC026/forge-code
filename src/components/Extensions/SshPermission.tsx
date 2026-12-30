@@ -36,7 +36,7 @@ export function SshPermission({ extension }: { extension: InstalledExtension }) 
         </button>
         <span className="truncate font-mono text-forge-text-dim" title={host}>{host}</span>
       </div>
-      {error && <p className="mt-1 break-words text-red-300" role="alert">{error}</p>}
+      {error && <p className="mt-1 break-words text-forge-danger" role="alert">{error}</p>}
     </div>
   );
 }

@@ -51,7 +51,7 @@ export function InstalledActions({ item }: { item: InstalledExtension }) {
       <div className="px-5 py-4 text-[13px]">
         <p>Se eliminará <strong>{item.displayName}</strong> y su copia anterior si existe.</p>
         <code className="block text-[11px] text-forge-text-dim break-all mt-1">{item.id}</code>
-        {dependents.length > 0 && <p className="text-amber-200 mt-3">Estas extensiones dependen de ella y podrían dejar de funcionar. {dependents.map(ext => ext.displayName).join(', ')}.</p>}
+        {dependents.length > 0 && <p className="text-forge-warning mt-3">Estas extensiones dependen de ella y podrían dejar de funcionar. {dependents.map(ext => ext.displayName).join(', ')}.</p>}
       </div>
     </Modal>}
   </div>;

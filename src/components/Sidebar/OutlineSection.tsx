@@ -75,7 +75,7 @@ export function OutlineSection() {
               style={{ paddingLeft: `${sym.depth * 10}px` }}
               title={`${sym.name} · línea ${sym.startLine}`}
             >
-              <span className="text-[9px] uppercase text-forge-text/35 flex-shrink-0 w-8">
+              <span className="text-[9px] uppercase text-forge-text-dim/75 flex-shrink-0 w-8">
                 {symbolKindLabel(sym.kind)}
               </span>
               <span className="truncate">{sym.name}</span>

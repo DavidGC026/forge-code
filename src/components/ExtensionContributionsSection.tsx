@@ -37,7 +37,7 @@ export default function ExtensionContributionsSection({
 
   return (
     <div className="mb-5">
-      <div className="text-[11px] uppercase tracking-wide text-forge-text-dim mb-1">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-1">
         Comandos ({commands.length})
       </div>
       {commands.map((summary) => {
@@ -64,7 +64,7 @@ export default function ExtensionContributionsSection({
                       className={`flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] ${
                         binding.label
                           ? 'border-forge-border/60 bg-forge-input text-forge-text/75'
-                          : 'border-amber-400/25 bg-amber-400/10 text-amber-200/80'
+                          : 'border-forge-warning/25 bg-forge-warning/10 text-forge-warning/80'
                       }`}
                     >
                       <Keyboard size={9} />

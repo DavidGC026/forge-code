@@ -20,9 +20,9 @@ import type { HostTone } from '../extensions/hostStatus';
 
 const TONE: Record<HostTone, { border: string; text: string }> = {
   neutral: { border: 'border-forge-border/60', text: 'text-forge-text/60' },
-  busy: { border: 'border-sky-400/30', text: 'text-sky-300/90' },
-  warning: { border: 'border-amber-400/30', text: 'text-amber-200/90' },
-  danger: { border: 'border-red-400/35', text: 'text-red-300/90' },
+  busy: { border: 'border-forge-info/30', text: 'text-forge-info/90' },
+  warning: { border: 'border-forge-warning/30', text: 'text-forge-warning/90' },
+  danger: { border: 'border-forge-danger/35', text: 'text-forge-danger/90' },
 };
 
 export default function ExtensionHostStatus() {
@@ -58,10 +58,10 @@ export default function ExtensionHostStatus() {
   return (
     <div className="mt-2 space-y-1.5">
       {safeMode.active && (
-        <div className="rounded border border-amber-400/25 bg-amber-400/10 px-2 py-1.5">
-          <div className="flex items-center gap-1.5 text-[11px] text-amber-200/90">
+        <div className="rounded border border-forge-warning/25 bg-forge-warning/10 px-2 py-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] text-forge-warning/90">
             <ShieldOff size={12} className="flex-shrink-0" />
-            <span className="uppercase tracking-wide">Modo seguro</span>
+            <span className="font-semibold uppercase tracking-[0.13em]">Modo seguro</span>
           </div>
           <p className="mt-1 text-[11px] leading-snug text-forge-text/70">
             Ninguna extensión se está ejecutando.{safeMode.reason ? ` ${safeMode.reason}` : ''}
@@ -75,12 +75,12 @@ export default function ExtensionHostStatus() {
               {busy === 'safe-mode' ? 'Aplicando…' : stopped ? 'Salir y reiniciar el proceso' : 'Salir del modo seguro'}
             </button>
           ) : (
-            <p className="mt-1.5 text-[11px] leading-snug text-forge-text/45">
+            <p className="mt-1.5 text-[11px] leading-snug text-forge-text-dim/75">
               Reinicia Forge sin <code>--disable-extensions</code> para salir.
             </p>
           )}
           {safeModeError && (
-            <p className="mt-1.5 text-[11px] leading-snug text-red-400/90">{safeModeError}</p>
+            <p className="mt-1.5 text-[11px] leading-snug text-forge-danger/90">{safeModeError}</p>
           )}
         </div>
       )}
@@ -93,7 +93,7 @@ export default function ExtensionHostStatus() {
               : <Cpu size={12} className={`${tone.text} flex-shrink-0`} />}
             <span className={`text-[11px] ${tone.text}`}>Extension Host · {status.label}</span>
             {hostState.status === 'running' && (
-              <span className="ml-auto text-[10px] text-forge-text/30">
+              <span className="ml-auto text-[10px] text-forge-text-dim/75">
                 gen {hostState.generation}
               </span>
             )}
@@ -104,9 +104,9 @@ export default function ExtensionHostStatus() {
           )}
 
           {stopped && <>
-            <button className="mt-2 w-full rounded py-1.5 text-[11px] bg-forge-accent/15 text-rose-300 hover:bg-forge-accent/25"
+            <button className="mt-2 w-full rounded-full border border-forge-accent/30 py-1.5 text-[11px] bg-forge-accent/15 text-forge-accent hover:bg-forge-accent/25"
               disabled={busy !== null} onClick={() => void run('safe-mode', () => setSafeMode(true))}>Entrar en modo seguro</button>
-            {safeModeError && <p role="alert" className="text-[11px] text-rose-300">{safeModeError}</p>}
+            {safeModeError && <p role="alert" className="text-[11px] text-forge-danger">{safeModeError}</p>}
           </>}
           {(status.tone === 'danger' || (hostState.restartsInWindow > 0 && status.canRestart)) && (
             <button

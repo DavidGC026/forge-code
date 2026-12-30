@@ -1,11 +1,11 @@
 .forge-rename,
 .forge-rename-result {
-  background: #252830;
-  color: #d9dce3;
-  border: 1px solid #454954;
-  border-radius: 5px;
+  background: #1e1318;
+  color: #efdfd7;
+  border: 1px solid #6b5137;
+  border-radius: 10px;
   box-shadow: 0 5px 15px #0005;
-  font: 12px/1.5 system-ui, sans-serif;
+  font: 13px/1.5 'Fira Sans', system-ui, sans-serif;
   padding: 7px 9px;
 }
 
@@ -16,16 +16,16 @@
 .forge-rename input {
   width: 100%;
   padding: 3px 6px;
-  background: #191b20;
+  background: #0d080b;
   font: 13px/1.5 ui-monospace, monospace;
-  border-radius: 2px;
-  color: #f2f3f5;
-  outline: 1px solid #c5a572;
+  border-radius: 6px;
+  color: #fff5e6;
+  outline: 1px solid #ffd881;
 }
 
 .forge-rename-hint {
   padding-top: 5px;
-  color: #b9bec9;
+  color: #bda79e;
 }
 
 .forge-rename-result {

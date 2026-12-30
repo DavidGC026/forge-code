@@ -12,7 +12,7 @@ function Origin({ item }: { item: InstalledExtension }) {
   const fromStore = source?.kind === 'open-vsx';
   const Icon = fromStore && source.verification !== 'unverified' ? ShieldCheck : FileArchive;
   return <section className="min-w-0 mb-5 text-[12px]">
-    <h3 className="text-[11px] uppercase tracking-wider text-forge-text-dim mb-2">Paquete instalado</h3>
+    <h3 className="text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-2">Paquete instalado</h3>
     <div className="flex items-center gap-2"><Icon size={14} className="text-forge-gold shrink-0"/>
       {fromStore ? proof[source.verification] : source?.kind === 'local' ? 'VSIX local' : 'Origen sin registrar'}
     </div>
@@ -37,14 +37,14 @@ export default function InstalledOverview({ item }: { item: InstalledExtension }
     </div>
     {(supportedContributions.length + pendingContributions.length > 0 || failures.length > 0) &&
       <section className="mb-5 text-[12px]">
-        <h3 className="text-[11px] uppercase tracking-wider text-forge-text-dim mb-2">Contribuciones del manifiesto</h3>
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-2">Contribuciones del manifiesto</h3>
         {!!supportedContributions.length && <p className="mb-1 break-words">
-          <span className="text-emerald-300">Compatibles · </span>{supportedContributions.join(', ')}
+          <span className="text-forge-success">Compatibles · </span>{supportedContributions.join(', ')}
         </p>}
         {!!pendingContributions.length && <p className="mb-1 break-words">
-          <span className="text-amber-200">Pendientes · </span>{pendingContributions.join(', ')}
+          <span className="text-forge-warning">Pendientes · </span>{pendingContributions.join(', ')}
         </p>}
-        {failures.map(f => <p key={f.contribution} className="text-amber-200">{f.contribution} · {f.loaded} de {f.declared} disponibles.</p>)}
+        {failures.map(f => <p key={f.contribution} className="text-forge-warning">{f.contribution} · {f.loaded} de {f.declared} disponibles.</p>)}
       </section>}
     <PackageMembers title="Dependencias" members={item.extensionDependencies}/>
     <PackageMembers title="Incluidas en el paquete" members={item.extensionPack}/>

@@ -12,7 +12,7 @@ type Root = MountSnapshot['folders'][number];
 type Item = { uri: string; directory: boolean; name: string; depth: number };
 type Target = { root: Root; item: Item };
 type Action = 'menu' | 'file' | 'folder' | 'rename' | 'delete';
-const iconButton = 'shrink-0 p-1 rounded text-forge-text-dim hover:text-forge-text-strong hover:bg-white/10 focus-visible:outline-forge-accent';
+const iconButton = 'shrink-0 p-1 rounded text-forge-text-dim hover:text-forge-text-strong hover:bg-forge-wash/10 focus-visible:outline-forge-accent';
 const api = () => window.electronAPI.ext.mounts;
 const message = (error: unknown) => cleanIpcError((error as Error).message);
 
@@ -41,7 +41,7 @@ function Actions({ root, item, close, reload }: Target & { close(): void; reload
     finally { pending(false); }
   };
   const choice = (next: Action, label: string, Icon: typeof File) =>
-    <button className="flex w-full text-left items-center gap-2 px-2 py-1 rounded hover:bg-white/10"
+    <button className="flex w-full text-left items-center gap-2 px-2 py-1 rounded hover:bg-forge-wash/10"
       onClick={() => { set(next); if (next === 'rename') name(item.name); }}><Icon size={12}/>{label}</button>;
   const deleting = mode === 'delete';
   const label = mode === 'rename' ? 'Nuevo nombre' : mode === 'file' ? 'Nombre del archivo' : 'Nombre de la carpeta';
@@ -57,10 +57,10 @@ function Actions({ root, item, close, reload }: Target & { close(): void; reload
         <input autoFocus value={value} disabled={busy} maxLength={255} aria-label={label} placeholder={label}
           className="w-full rounded bg-forge-editor border border-forge-border focus:border-forge-accent outline-none px-2 py-1"
           onFocus={e => e.currentTarget.select()} onChange={e => { name(e.target.value); show(''); }}/>}
-      {error && <p role="alert" className="text-rose-300 break-words">{error}</p>}
+      {error && <p role="alert" className="text-forge-danger break-words">{error}</p>}
       <div className="flex justify-end flex-wrap gap-2 pt-1">
         <button type="button" className="text-forge-text-dim hover:text-forge-text" disabled={busy} onClick={close}>Cancelar</button>
-        <button className="rounded bg-forge-accent text-white px-2 py-0.5 disabled:opacity-50" type="submit"
+        <button className="rounded-full bg-forge-accent text-forge-ink px-2 py-0.5 disabled:opacity-50" type="submit"
           disabled={busy || (!deleting && (!mountName(value) || !value.trim()))}>{deleting ? 'Eliminar' : mode === 'rename' ? 'Renombrar' : 'Crear'}</button>
       </div>
     </form>}
@@ -102,7 +102,7 @@ function Node({ root, item, version, reload }: Target & { version: number; reloa
   const Caret = expanded ? ChevronDown : ChevronRight;
   const label = 'Acciones de ' + name;
   return <li className="min-w-0">
-    <div className={'group flex items-center pr-1 h-[25px] ' + (active ? 'bg-forge-accent/15 text-forge-text-strong' : 'hover:bg-white/5')}
+    <div className={'group flex items-center pr-1 h-[25px] ' + (active ? 'bg-forge-accent/15 text-forge-text-strong' : 'hover:bg-forge-wash/5')}
       style={{ paddingLeft: Math.min(8 + 12 * depth, 78) }}>
       <button className="flex flex-1 min-w-0 h-full items-center gap-1.5 text-left" aria-expanded={directory ? expanded : undefined}
         title={uri + (depth === 0 ? ' · ' + root.owner : '')} aria-label={name}
@@ -125,7 +125,7 @@ function Node({ root, item, version, reload }: Target & { version: number; reloa
     </div>
     {menu && root.writable && <Actions root={root} item={item} reload={() => { if (directory) expand(true); reload(); }}
       close={() => toggle(false)}/>}
-    {error && <p className="mx-3 my-1 text-[11px] text-rose-300 break-words" role="alert">{error}</p>}
+    {error && <p className="mx-3 my-1 text-[11px] text-forge-danger break-words" role="alert">{error}</p>}
     {directory && expanded && <ul>
       {!error && !items?.length && <li className="px-3 py-1 text-[11px] text-forge-text-dim"
         style={{ paddingLeft: Math.min(38 + depth * 12, 80) }}>{items ? 'Carpeta vacía' : 'Leyendo…'}</li>}
@@ -148,7 +148,7 @@ export default function VirtualFolders() {
   const Caret = expanded ? ChevronDown : ChevronRight;
   return <section aria-label="Carpetas virtuales" className="max-h-[55%] flex flex-col shrink-0 border-t border-forge-border">
     <div className="px-2 flex items-center gap-1 min-h-8 text-forge-text-dim">
-      <button aria-expanded={expanded} className="flex items-center gap-1.5 flex-1 min-w-0 text-[11px] font-semibold uppercase tracking-wide hover:text-forge-text"
+      <button aria-expanded={expanded} className="flex items-center gap-1.5 flex-1 min-w-0 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold hover:text-forge-accent"
         onClick={() => expand(!expanded)}>
         <Caret size={12} className="shrink-0"/><span className="truncate">Carpetas virtuales</span>
       </button>

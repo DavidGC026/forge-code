@@ -32,7 +32,7 @@ function PackageHealth({ row }: { row: HealthRow }) {
         <td className={'text-right ' + (a.failed ? 'text-forge-gold' : '')}>{a.failed}</td>
       </tr>)}</tbody>
     </table>}
-    {runtime.error && <p className="text-rose-300 break-words">{runtime.error.message}</p>}
+    {runtime.error && <p className="text-forge-danger break-words">{runtime.error.message}</p>}
     {!!entry?.timeouts && <p className="text-forge-gold">Solicitudes sin respuesta a tiempo · {entry.timeouts}</p>}
     <h4 className="mt-2 font-medium text-forge-text-strong">API sin implementar · {missing.length}</h4>
     {missing.length ? <ul className="divide-y divide-forge-border/60">
@@ -72,7 +72,7 @@ export function HealthDetails({ row, data }: { row?: HealthRow; data: HealthSnap
       <ul className="mt-2 max-h-44 overflow-auto sidebar-scroll select-text text-[11px] break-words">
         {logs.map((log, i) => <li key={i} className="border-t border-forge-border/50 py-1.5">
           <div className="text-forge-text-dim">{time(log.at)} · {log.level}{!row && ' · ' + (log.id ?? 'Proceso compartido')}</div>
-          <p className={log.level === 'error' ? 'text-rose-300' : ''}>{log.message}</p>
+          <p className={log.level === 'error' ? 'text-forge-danger' : ''}>{log.message}</p>
         </li>)}
       </ul>
     </section>

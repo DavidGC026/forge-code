@@ -114,7 +114,9 @@ export default function MonacoWrapper() {
       registerFormatActiveDocument(null);
       useStore.getState().registerRunEditorAction(null);
     });
-    editor.focus();
+    // The reveal is applied after mounting, so it still says who has the keyboard.
+    const reveal = useStore.getState().pendingEditorReveal;
+    if (!reveal?.preserveFocus || reveal.filePath !== activeTabRef.current?.path) editor.focus();
 
     registerFormatActiveDocument(activeTabRef.current?.virtual || activeTabRef.current?.mounted ? null : async () => {
       const action = editor.getAction('editor.action.formatDocument');
@@ -262,7 +264,7 @@ export default function MonacoWrapper() {
     if (pendingEditorReveal.selection) {
       editor.setSelection(pendingEditorReveal.selection);
       editor.revealRangeInCenter(pendingEditorReveal.selection);
-      editor.focus();
+      if (!pendingEditorReveal.preserveFocus) editor.focus();
     }
     clearPendingEditorReveal(pendingEditorReveal.id);
   }, [activeTab, mounted, pendingEditorReveal, clearPendingEditorReveal]);

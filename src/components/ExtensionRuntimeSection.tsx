@@ -33,7 +33,7 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
 
   return (
     <div className="mb-5">
-      <div className="text-[11px] uppercase tracking-wide text-forge-text/50 mb-1">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold mb-1">
         Entorno de ejecución
       </div>
 
@@ -47,7 +47,7 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
       </div>}
       {installed && placement?.ssh && <SshPermission key={installed.id} extension={installed} />}
       {placement?.target === 'blocked' || placement?.target === 'declarative' ? null : safeMode.active ? (
-        <div className="flex items-start gap-1.5 py-1 text-[12px] text-amber-200/80">
+        <div className="flex items-start gap-1.5 py-1 text-[12px] text-forge-warning/80">
           <Ban size={12} className="mt-0.5 flex-shrink-0" />
           <span>Ejecución bloqueada por el modo seguro.</span>
         </div>
@@ -55,11 +55,11 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
         <p className="text-[12px] text-forge-gold">Proceso detenido tras varios fallos. Revisa las extensiones en modo seguro.</p>
       ) : runtime.state === 'active' ? (
         <div className="flex items-start gap-1.5 py-1 text-[12px] text-forge-text-strong">
-          <CheckCircle2 size={12} className="mt-0.5 flex-shrink-0 text-emerald-400/80" />
+          <CheckCircle2 size={12} className="mt-0.5 flex-shrink-0 text-forge-success/80" />
           <span>
             Activa{reason ? `, ${reason}` : ''}
             {runtime.durationMs !== null && (
-              <span className="text-forge-text/45">
+              <span className="text-forge-text-dim/75">
                 {' · '}
                 {formatDuration(runtime.durationMs)}
               </span>
@@ -68,7 +68,7 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
         </div>
       ) : runtime.state === 'failed' ? (
         <div className="py-1">
-          <div className="flex items-start gap-1.5 text-[12px] text-red-300/90">
+          <div className="flex items-start gap-1.5 text-[12px] text-forge-danger/90">
             <AlertTriangle size={12} className="mt-0.5 flex-shrink-0" />
             <span>Falló al activarse{reason ? ` ${reason}` : ''}.</span>
           </div>
@@ -80,14 +80,14 @@ export default function ExtensionRuntimeSection({ extensionId }: { extensionId: 
         </div>
       ) : (
         <div className="flex items-start gap-1.5 py-1 text-[12px] text-forge-text/60">
-          <Activity size={12} className="mt-0.5 flex-shrink-0 text-forge-text/35" />
+          <Activity size={12} className="mt-0.5 flex-shrink-0 text-forge-text-dim/75" />
           <span>
             En espera de un evento de activación.
           </span>
         </div>
       )}
       {window.electronAPI?.ext?.health && <button onClick={() => showHealth(extensionId)}
-        className="mt-2 text-[12px] text-rose-300 hover:underline">Diagnóstico y registros</button>}
+        className="mt-2 text-[12px] text-forge-accent hover:underline">Diagnóstico y registros</button>}
     </div>
   );
 }

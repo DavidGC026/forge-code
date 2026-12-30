@@ -21,10 +21,10 @@ function render(item: BookItem) {
     try {
       const data = JSON.parse(decode(item));
       return mime === 'application/json' ? JSON.stringify(data, null, 2) :
-        <span className="text-[#ff9fa7]">{[data.name, data.message].filter(Boolean).join(' · ') || 'Error'}</span>;
+        <span className="text-forge-danger">{[data.name, data.message].filter(Boolean).join(' · ') || 'Error'}</span>;
     } catch { return decode(item); }
   }
-  if (mime === stream + 'stderr') return <span className="text-[#ff9fa7]">{decode(item)}</span>;
+  if (mime === stream + 'stderr') return <span className="text-forge-danger">{decode(item)}</span>;
   if (mime === stream + 'stdout' || mime.startsWith('text/')) return decode(item);
   return <span className="text-forge-text-dim">Salida en {mime}</span>;
 }
@@ -61,7 +61,7 @@ export default function CellOutput({ model, cell, index, output }: Props) {
   const { key, renderers } = model;
   const view = model.view?.cell === cell && model.view.index === index ? model.view : undefined;
   const providers = renderers.filter(provider => output.items.some(item => provider.mimeTypes.includes(item.mime)));
-  const button = 'flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-forge-text hover:bg-white/10 disabled:opacity-50';
+  const button = 'flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-forge-text hover:bg-forge-wash/10 disabled:opacity-50';
   return <>
     {view ? (
       <div className="flex min-h-8 items-center gap-2 border-t border-forge-border bg-forge-bg px-3 text-xs text-forge-text-dim">
@@ -86,7 +86,7 @@ export default function CellOutput({ model, cell, index, output }: Props) {
         ))}
       </div>
     )}
-    {view?.error && <div role="status" className="px-3 py-2 text-xs text-[#ff9fa7]">{view.error}</div>}
+    {view?.error && <div role="status" className="px-3 py-2 text-xs text-forge-danger">{view.error}</div>}
     {view && !view.error ? <InteractiveOutput book={key} view={view} /> : <BuiltinOutput output={output} />}
   </>;
 }

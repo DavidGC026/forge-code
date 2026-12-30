@@ -55,25 +55,25 @@ function ToolCallView({ tool }: { tool: AIToolCall }) {
   const workspacePath = useStore((s) => s.workspacePath);
 
   let icon: React.ReactNode;
-  let textColor = '#D0D3DA';
-  let bg = 'rgba(255,255,255,0.03)';
+  let textColor = '#EFDFD7';
+  let bg = 'rgba(255, 227, 163, 0.04)';
   let statusText = tool.statusLabel;
 
   if (!tool.done) {
     icon = <Loader2 size={13} className="animate-spin text-forge-accent" />;
   } else if (tool.rejected) {
-    icon = <Ban size={13} className="text-red-400" />;
-    textColor = '#FFB3B3';
-    bg = 'rgba(255, 107, 107, 0.07)';
+    icon = <Ban size={13} className="text-forge-danger" />;
+    textColor = '#FF8896';
+    bg = 'rgba(255, 136, 150, 0.08)';
     statusText = `Cambios rechazados por el usuario.`;
   } else if (tool.error) {
-    icon = <AlertCircle size={13} className="text-red-400" />;
-    textColor = '#FFB3B3';
-    bg = 'rgba(255, 107, 107, 0.07)';
+    icon = <AlertCircle size={13} className="text-forge-danger" />;
+    textColor = '#FF8896';
+    bg = 'rgba(255, 136, 150, 0.08)';
     statusText = tool.error;
   } else {
     icon = <Check size={13} className="text-forge-accent" />;
-    bg = 'rgba(229, 46, 61, 0.06)';
+    bg = 'rgba(255, 216, 129, 0.06)';
     if (tool.name === 'escribir_archivo') {
       const path = tool.paths?.[0] || (typeof tool.args.ruta === 'string' ? tool.args.ruta : '');
       statusText = `Guardado · ${relativize(workspacePath, path)}`;
@@ -120,7 +120,7 @@ function MessageBubble({ message }: { message: AIMessage }) {
         </div>
         <div
           className="max-w-[90%] px-3 py-2 rounded-md text-[13px] text-forge-text-strong border border-forge-border"
-          style={{ background: 'rgba(229, 46, 61, 0.08)' }}
+          style={{ background: 'rgba(166, 27, 36, 0.2)' }}
         >
           <p className="whitespace-pre-wrap break-words leading-relaxed">
             {message.content}
@@ -160,7 +160,7 @@ function MessageBubble({ message }: { message: AIMessage }) {
         </div>
       )}
       {message.error && (
-        <div className="text-[12px] text-red-400 bg-red-500/10 border border-red-500/30 rounded px-3 py-2">
+        <div className="text-[12px] text-forge-danger bg-forge-danger/10 border border-forge-danger/30 rounded px-3 py-2">
           {message.error}
         </div>
       )}

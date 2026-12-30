@@ -26,11 +26,13 @@ export function resolveLspCliPath(): string | null {
 
 // Resolve the path to the typescript package (lib/), used so the LSP picks
 // up a known-good TS version regardless of what's in the user's workspace.
+// tsserver sets `process.noAsar`, so in the packaged app it can only read its
+// lib.*.d.ts files from the copy that `asarUnpack` leaves outside the archive.
 function resolveTypeScriptLibPath(): string | null {
   try {
     const tsPkgPath = require.resolve('typescript/package.json');
     const tsDir = path.dirname(tsPkgPath);
-    const libDir = path.join(tsDir, 'lib');
+    const libDir = path.join(tsDir, 'lib').replace(/([\\/]app\.asar)(?=[\\/])/, '$1.unpacked');
     if (fs.existsSync(libDir)) return libDir;
   } catch {
     /* noop */

@@ -100,7 +100,7 @@ export default function QuickPick({ id, question: q }: { id: number; question: P
                 if (quick && i !== index) quickAction(id, quick, { kind: 'active', index: i });
                 toggle(i);
               }}
-              className={`flex items-start gap-2 rounded px-2.5 py-1.5 cursor-pointer ${i === index ? 'bg-forge-accent/20 text-white' : 'hover:bg-white/5'}`}>
+              className={`flex items-start gap-2 rounded px-2.5 py-1.5 cursor-pointer ${i === index ? 'forge-option-active' : 'hover:bg-forge-wash/5'}`}>
               {q.many && <span className="mt-0.5 h-4 w-4 shrink-0 rounded border border-forge-text-dim/60 text-forge-accent">
                 {checked.has(i) && <Check size={14} strokeWidth={3} />}</span>}
               <div className="min-w-0 flex-1">

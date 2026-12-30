@@ -114,18 +114,18 @@ function Files() {
       onClick={close}
     >
       <div
-        className="w-[620px] max-h-[430px] bg-forge-sidebar border border-forge-border rounded-md shadow-2xl overflow-hidden flex flex-col"
+        className="w-[620px] max-h-[430px] forge-dialog overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-2 border-b border-forge-border/50 relative">
+        <div className="p-3 border-b border-forge-gold/20 relative">
           <Search
             size={15}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-forge-text/45"
+            className="absolute left-6 top-1/2 -translate-y-1/2 text-forge-gold"
           />
           <input
             ref={inputRef}
             type="text"
-            className="w-full bg-forge-input text-forge-text text-[14px] pl-9 pr-3 py-1.5 rounded outline-none border border-forge-accent/50 focus:border-forge-accent"
+            className="forge-search-field text-[14px] pl-10 pr-4 py-2"
             placeholder="Go to file...  ·  # Símbolos del proyecto"
             value={query}
             onChange={(e) => e.target.value === '#' ? setQuickOpenOpen(true, 'workspaceSymbols') : setQuery(e.target.value)}
@@ -133,7 +133,7 @@ function Files() {
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto sidebar-scroll">
+        <div className="flex-1 overflow-y-auto sidebar-scroll p-1">
           {filtered.length === 0 ? (
             <div className="px-4 py-8 text-center text-forge-text/60 text-sm">
               {workspacePath ? 'No matching files' : 'Open a folder to use Quick Open'}
@@ -146,15 +146,15 @@ function Files() {
                   void openFilePath(entry.path);
                   close();
                 }}
-                className={`w-full flex items-center gap-2 px-4 py-2 text-left text-[13px] transition-colors
+                className={`w-full flex items-center gap-2 rounded-md px-3 py-2 text-left text-[13px] transition-colors
                   ${idx === selectedIndex
-                    ? 'bg-forge-accent/15 text-forge-accent'
-                    : 'text-forge-text hover:bg-white/5'}
+                    ? 'forge-option-active'
+                    : 'text-forge-text hover:bg-forge-wash/5'}
                 `}
               >
                 <File size={14} className="flex-shrink-0" />
                 <span className="truncate flex-1">{entry.name}</span>
-                <span className="text-[11px] text-forge-text/45 truncate max-w-[360px]">
+                <span className="text-[11px] text-forge-text-dim truncate max-w-[360px]">
                   {entry.displayPath}
                 </span>
               </button>

@@ -13,7 +13,7 @@ type Menu = {
   group: number; file?: number; items: ResolvedMenuItem[]; revision: number; x: number; y: number;
 };
 const toggle = 'flex gap-1.5 min-w-0 items-center text-left flex-1 hover:text-forge-text-strong';
-const shortcut = 'text-forge-text-dim hover:text-forge-text-strong hover:bg-white/5 disabled:opacity-50 rounded p-1';
+const shortcut = 'text-forge-text-dim hover:text-forge-text-strong hover:bg-forge-wash/5 disabled:opacity-50 rounded p-1';
 const Arrow = ({ open }: { open: boolean }) => open ? <ChevronDown size={13} /> : <ChevronRight size={13} />;
 
 function Changes({ source, trusted }: Props) {
@@ -65,7 +65,7 @@ function Changes({ source, trusted }: Props) {
     </div>
     {expanded && <>
       {!trusted && <p className="px-3 pb-2 text-forge-gold">Acciones desactivadas en modo restringido</p>}
-      {trusted && input.visible && <div className="flex items-start mx-2 mb-1.5 p-1 gap-1 bg-forge-input rounded border border-forge-border focus-within:border-forge-accent">
+      {trusted && input.visible && <div className="flex items-start mx-2 mb-1.5 p-1 gap-1 forge-field">
         <textarea rows={2} spellCheck={false} disabled={!input.enabled || busy}
           placeholder={input.placeholder || 'Mensaje'} aria-label={'Mensaje de ' + source.label}
           className="w-full min-w-0 p-0.5 bg-transparent text-forge-text resize-y outline-none placeholder:text-forge-text-dim"
@@ -100,7 +100,7 @@ function Changes({ source, trusted }: Props) {
           </div>
           {open && group.files.map((file, j) => {
             const items = matchingMenu(files, { ...groupKeys, scmResourceState: file.context });
-            return <div key={j} className="flex items-center gap-1 h-7 pl-7 pr-2 hover:bg-white/5"
+            return <div key={j} className="flex items-center gap-1 h-7 pl-7 pr-2 hover:bg-forge-wash/5"
               onContextMenu={context(items, i, j)}>
               <button className={toggle + (file.faded ? ' opacity-60' : '')} title={file.tooltip || file.label}
                 disabled={busy || !trusted} onClick={() => void run({ action: 'open', group: i, file: j })}>

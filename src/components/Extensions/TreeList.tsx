@@ -95,7 +95,7 @@ export function TreeList({ model, title, id, multi, view }: Props) {
               title={row.tooltip || [row.label, row.description].filter(Boolean).join(' · ')}
               onContextMenu={e => { e.preventDefault(); openMenu(row, e.clientX, e.clientY); }}
               className={'group/row h-[26px] flex gap-1.5 items-center pr-3 cursor-pointer select-none ' +
-                (chosen.has(row.handle) ? 'bg-forge-accent/15 text-forge-text-strong ' : 'hover:bg-white/5 ') +
+                (chosen.has(row.handle) ? 'bg-forge-accent/15 text-forge-text-strong ' : 'hover:bg-forge-wash/5 ') +
                 (active === row ? 'group-focus/tree:ring-1 group-focus/tree:ring-inset group-focus/tree:ring-forge-accent/60' : '')}
               onClick={e => { container.current?.focus({ preventScroll: true }); void model.run(row, e.ctrlKey || e.metaKey); }}>
               <span className="shrink-0" style={{ width: 2 + 13 * Math.min(row.depth - 1, 10) }} />

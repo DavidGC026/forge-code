@@ -24,7 +24,7 @@ function Documentation({ data }: { data: MarketplaceExtensionDetail }) {
     </div>
     <div className="flex flex-wrap gap-x-4 gap-y-2 mb-5">
       {links.map(([title, url]) => url && <button key={title} onClick={() => openExternal(url)}
-        title={url} className="flex items-center gap-1 text-rose-300 text-[12px] hover:underline">
+        title={url} className="flex items-center gap-1 text-forge-accent text-[12px] hover:underline">
         {title}<ExternalLink size={11}/>
       </button>)}
     </div>
@@ -104,12 +104,12 @@ export default function CatalogView({ id, current, afterInstall }: { id: string;
       </div>
       {release && <div className="mt-2 text-[11px] text-forge-text-dim">
         <p>{release.targetPlatform} · API solicitada {release.engine ?? 'sin especificar'} · Forge {FORGE_VSCODE_API_VERSION}</p>
-        {!release.available ? <p className="mt-1 text-amber-200">El registro ha retirado esta versión.</p> :
-          !release.compatible ? <p className="mt-1 text-amber-200">No se encontró compatibilidad con la API de esta versión. Elige otra versión.</p> :
-          release.preRelease && <p className="mt-1 text-amber-200">Esta es una versión preliminar.</p>}
+        {!release.available ? <p className="mt-1 text-forge-warning">El registro ha retirado esta versión.</p> :
+          !release.compatible ? <p className="mt-1 text-forge-warning">No se encontró compatibilidad con la API de esta versión. Elige otra versión.</p> :
+          release.preRelease && <p className="mt-1 text-forge-warning">Esta es una versión preliminar.</p>}
       </div>}
     </section>}
-    {desktop && versions?.length === 0 && <p className="text-[12px] mb-4 text-amber-200">No hay un paquete para la plataforma actual.</p>}
+    {desktop && versions?.length === 0 && <p className="text-[12px] mb-4 text-forge-warning">No hay un paquete para la plataforma actual.</p>}
     {error ? <div className="text-[12px] text-forge-text-dim">
       <p role="alert" className="mb-2">{error}</p>
       <button className={action} onClick={() => retry(attempt + 1)}><RefreshCw size={12}/> Reintentar</button>

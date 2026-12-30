@@ -55,16 +55,16 @@ function MenuItem({
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center justify-between gap-4 px-3 py-1.5 text-left text-[12px] text-forge-text-menu hover:bg-forge-accent/10 hover:text-forge-accent transition-colors"
+      className="w-full flex items-center justify-between gap-4 px-3 py-1.5 text-left text-[13px] text-forge-text-menu hover:bg-forge-accent/10 hover:text-forge-accent transition-colors"
     >
       <span>{label}</span>
-      {shortcut && <span className="text-[10px] text-forge-text-dim">{shortcut}</span>}
+      {shortcut && <span className="text-[11px] text-forge-text-dim">{shortcut}</span>}
     </button>
   );
 }
 
 function MenuDivider() {
-  return <div className="h-px my-1 bg-forge-border/70" />;
+  return <div className="h-px my-1.5 mx-2 bg-forge-border" />;
 }
 
 export default function TitleBar() {
@@ -101,13 +101,13 @@ export default function TitleBar() {
 
   return (
     <>
-    <div className="h-[32px] bg-forge-titlebar flex items-center justify-between select-none drag-region border-b border-forge-border/40 relative">
+    <div className="forge-titlebar h-[32px] flex items-center justify-between select-none drag-region relative">
       {/* Left: Logo + App name + Menu */}
       <div className="flex items-center h-full no-drag shrink-0">
         {/* Forge Code identity */}
         <div className="flex items-center gap-2 px-3 h-full shrink-0">
           <span className="forge-brand-mark text-forge-gold" aria-hidden="true"><span /><span /><span /></span>
-          <span className="text-[12px] font-semibold text-forge-text-strong tracking-[-0.02em] whitespace-nowrap">Forge <span className="font-normal text-forge-text-dim">Code</span></span>
+          <span className="font-display text-[11.5px] font-semibold text-forge-accent tracking-[0.05em] whitespace-nowrap">Forge <span className="font-normal text-forge-text">Code</span></span>
         </div>
 
         {/* Menu Items */}
@@ -116,7 +116,7 @@ export default function TitleBar() {
             <button
               onClick={() => setOpenMenu((cur) => cur === 'file' ? null : 'file')}
               aria-expanded={openMenu === 'file'} aria-haspopup="true"
-              className="px-2 h-full text-forge-text hover:text-forge-text-strong hover:bg-white/5 transition-colors"
+              className="px-2 h-6 my-1 rounded text-forge-text hover:text-forge-accent hover:bg-forge-accent/10 aria-expanded:bg-forge-accent/10 aria-expanded:text-forge-accent transition-colors"
             >
               Archivo
             </button>
@@ -139,7 +139,7 @@ export default function TitleBar() {
             <button
               onClick={() => setOpenMenu((cur) => cur === 'edit' ? null : 'edit')}
               aria-expanded={openMenu === 'edit'} aria-haspopup="true"
-              className="px-2 h-full text-forge-text hover:text-forge-text-strong hover:bg-white/5 transition-colors"
+              className="px-2 h-6 my-1 rounded text-forge-text hover:text-forge-accent hover:bg-forge-accent/10 aria-expanded:bg-forge-accent/10 aria-expanded:text-forge-accent transition-colors"
             >
               Editar
             </button>
@@ -160,7 +160,7 @@ export default function TitleBar() {
             <button
               onClick={() => setOpenMenu((cur) => cur === 'view' ? null : 'view')}
               aria-expanded={openMenu === 'view'} aria-haspopup="true"
-              className="px-2 h-full text-forge-text hover:text-forge-text-strong hover:bg-white/5 transition-colors"
+              className="px-2 h-6 my-1 rounded text-forge-text hover:text-forge-accent hover:bg-forge-accent/10 aria-expanded:bg-forge-accent/10 aria-expanded:text-forge-accent transition-colors"
             >
               Ver
             </button>
@@ -188,7 +188,7 @@ export default function TitleBar() {
             <button
               onClick={() => setOpenMenu((cur) => cur === 'help' ? null : 'help')}
               aria-expanded={openMenu === 'help'} aria-haspopup="true" data-help-menu
-              className="px-2 h-full text-forge-text hover:text-forge-text-strong hover:bg-white/5 transition-colors"
+              className="px-2 h-6 my-1 rounded text-forge-text hover:text-forge-accent hover:bg-forge-accent/10 aria-expanded:bg-forge-accent/10 aria-expanded:text-forge-accent transition-colors"
             >
               Ayuda
             </button>
@@ -224,10 +224,10 @@ export default function TitleBar() {
       </div>
 
       <button
-        className="no-drag hidden xl:flex absolute left-1/2 -translate-x-1/2 items-center justify-between gap-5 w-[min(30vw,380px)] h-[23px] px-2 rounded border border-forge-border bg-white/[0.025] text-[11px] text-forge-text-dim hover:bg-white/[0.05]"
+        className="no-drag hidden xl:flex absolute left-1/2 -translate-x-1/2 items-center justify-between gap-5 w-[min(30vw,380px)] h-[23px] px-2.5 rounded-full border border-forge-gold/25 bg-forge-input/70 text-[12px] text-forge-text-dim transition-colors hover:border-forge-accent/60 hover:text-forge-accent"
         onClick={() => setCommandPaletteOpen(true)} title="Paleta de comandos (Ctrl+Shift+P)" aria-label="Abrir paleta de comandos"
       >
-        <span className="flex items-center gap-2 min-w-0"><Search size={12} className="shrink-0" /><span className="truncate">{workspaceName || 'Buscar un comando…'}</span></span><span className="shrink-0 text-[9px]">Ctrl+Shift+P</span>
+        <span className="flex items-center gap-2 min-w-0"><Search size={12} className="shrink-0 text-forge-gold" /><span className="truncate">{workspaceName || 'Buscar un comando…'}</span></span><span className="shrink-0 text-[10px]">Ctrl+Shift+P</span>
       </button>
 
       {/* Right: Window Controls */}
@@ -235,19 +235,19 @@ export default function TitleBar() {
         <ProfileButton/>
         <button
           onClick={handleMinimize} aria-label="Minimizar ventana"
-          className="w-[38px] h-full flex items-center justify-center hover:bg-white/10 transition-colors"
+          className="w-[38px] h-full flex items-center justify-center hover:bg-forge-accent/10 transition-colors"
         >
           <Minus size={16} className="text-forge-text" />
         </button>
         <button
           onClick={handleMaximize} aria-label="Maximizar o restaurar ventana"
-          className="w-[38px] h-full flex items-center justify-center hover:bg-white/10 transition-colors"
+          className="w-[38px] h-full flex items-center justify-center hover:bg-forge-accent/10 transition-colors"
         >
           <Square size={12} className="text-forge-text" />
         </button>
         <button
           onClick={handleClose} aria-label="Cerrar ventana"
-          className="w-[38px] h-full flex items-center justify-center hover:bg-[#e81123] hover:text-white transition-colors"
+          className="w-[38px] h-full flex items-center justify-center hover:bg-forge-ember hover:text-forge-text-strong transition-colors"
         >
           <X size={16} className="text-forge-text" />
         </button>

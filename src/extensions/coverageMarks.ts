@@ -40,7 +40,7 @@ export function attachCoverageMarks(editor: Monaco.editor.IStandaloneCodeEditor,
           linesDecorationsClassName: 'forge-coverage-mark-' + state,
           hoverMessage: { value: label + ' · ' + covered + ' de ' + total + ' ubicaciones' },
           overviewRuler: state === 'hit' ? undefined : {
-            color: state === 'miss' ? '#E05A68' : '#C5A572', position: monaco.editor.OverviewRulerLane.Center,
+            color: state === 'miss' ? '#FF667B' : '#FFD881', position: monaco.editor.OverviewRulerLane.Center,
           },
         },
       });

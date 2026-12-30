@@ -20,7 +20,7 @@ export function attachDebugMarks(editor: Monaco.editor.IStandaloneCodeEditor, mo
         options: {
           glyphMarginClassName: 'forge-breakpoint' + (rejected ? ' unverified' : ''),
           glyphMarginHoverMessage: { value: rejected ? 'Punto sin verificar' : 'Quitar punto de interrupción (F9)' },
-          overviewRuler: { color: '#E05A68', position: monaco.editor.OverviewRulerLane.Left },
+          overviewRuler: { color: '#EE2347', position: monaco.editor.OverviewRulerLane.Left },
         },
       });
     }
@@ -28,7 +28,7 @@ export function attachDebugMarks(editor: Monaco.editor.IStandaloneCodeEditor, mo
       range: range(position.line),
       options: {
         isWholeLine: true, className: 'forge-debug-position', linesDecorationsClassName: 'forge-debug-arrow',
-        overviewRuler: { color: '#C5A572', position: monaco.editor.OverviewRulerLane.Full },
+        overviewRuler: { color: '#FFD881', position: monaco.editor.OverviewRulerLane.Full },
       },
     });
     marks.set(rows);

@@ -36,12 +36,12 @@ export default function ExtensionDetailView({ extension }: { extension: Marketpl
           <div className="min-w-0 flex-1">
             <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
               <h1 className="text-[20px] font-semibold leading-tight text-forge-text-strong [overflow-wrap:anywhere]">{item.displayName}</h1>
-              {extension.verified && <ShieldCheck size={15} className="text-teal-300" aria-label="Editor verificado por Open VSX"/>}
+              {extension.verified && <ShieldCheck size={15} className="text-forge-success" aria-label="Editor verificado por Open VSX"/>}
               {local && <span className="font-mono text-[11px] text-forge-text-dim break-all">v{local.version}</span>}
             </div>
             <div className="mt-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap text-[11px] text-forge-text-dim">
               <code className="break-all">{id}</code>
-              {local ? <span className={local.enabled && !safe ? 'text-emerald-300' : 'text-forge-gold'}>
+              {local ? <span className={local.enabled && !safe ? 'text-forge-success' : 'text-forge-gold'}>
                 {!local.enabled ? 'Deshabilitada' : safe ? 'Modo seguro' : 'Habilitada'}
               </span> : <>
                 {extension.downloadCount > 0 && <span className="flex gap-1 items-center"><Download size={11}/>{count.format(extension.downloadCount)} descargas</span>}
@@ -49,7 +49,7 @@ export default function ExtensionDetailView({ extension }: { extension: Marketpl
                   <Star size={11} className="text-forge-gold"/>{extension.averageRating.toFixed(1)}
                 </span>}
               </>}
-              {extension.deprecated && <span className="flex items-center gap-1 text-amber-200"><AlertTriangle size={12}/> Obsoleta</span>}
+              {extension.deprecated && <span className="flex items-center gap-1 text-forge-warning"><AlertTriangle size={12}/> Obsoleta</span>}
             </div>
           </div>
         </div>
@@ -68,7 +68,7 @@ export default function ExtensionDetailView({ extension }: { extension: Marketpl
       {local && visible === 'settings' && <ExtensionSettingsSection extensionId={id}/>}
       {visible === 'catalog' && (removed && !local ? <div className="text-[12px]">
         <p>Se desinstaló la extensión.</p>
-        <button className="mt-3 text-rose-300 hover:underline" onClick={() => setRemoved(false)}>Consultar en Open VSX</button>
+        <button className="mt-3 text-forge-accent hover:underline" onClick={() => setRemoved(false)}>Consultar en Open VSX</button>
       </div> : <CatalogView id={id} current={local?.version} afterInstall={() => select('overview')}/>)}
     </article>
   </div>;

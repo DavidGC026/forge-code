@@ -12,13 +12,13 @@ function LanguageEntry({ item, close }: { item: UiStatus; close(): void }) {
       <span className="block text-xs text-forge-text"><Label text={item.label} /></span>
       {item.tooltip && <span className="block mt-0.5 whitespace-pre-wrap break-words text-[11px]">{item.tooltip}</span>}
       <span className="block mt-0.5 truncate font-mono text-[10px] text-forge-text-dim">{item.owner}</span>
-      {error && <span role="alert" className="block text-red-300">{error}</span>}
+      {error && <span role="alert" className="block text-forge-danger">{error}</span>}
     </span>
     {pending ? <Loader2 size={13} className="animate-spin" /> : item.actionable && <ArrowRight size={13} />}
   </>;
   const style = 'flex items-center gap-2 w-full rounded px-2 py-1.5 text-left';
   if (!item.actionable) return <div className={style}>{content}</div>;
-  return <button className={style + ' hover:bg-white/[.06] focus-visible:outline-forge-accent'}
+  return <button className={style + ' hover:bg-forge-wash/[.06] focus-visible:outline-forge-accent'}
     disabled={pending} aria-label={item.accessibility || item.title || item.label}
     onClick={async () => {
       setPending(true);
@@ -64,15 +64,15 @@ export default function LanguageStatus({ name }: { name: string }) {
   return <div ref={wrapper} className="h-full shrink-0">
     <button type="button" ref={trigger} aria-expanded={visible} aria-label={title} title={title} aria-haspopup="dialog"
       onClick={() => setOpen(!open)}
-      className="h-full flex items-center gap-1 px-2 hover:bg-white/[.06] hover:text-forge-text aria-expanded:bg-white/[.09]">
-      <Icon size={12} className={(busy ? 'animate-spin ' : '') + (severity === 2 ? 'text-red-300' : severity ? 'text-forge-gold' : '')} />
+      className="h-full flex items-center gap-1 px-2 hover:bg-forge-wash/[.06] hover:text-forge-text aria-expanded:bg-forge-wash/[.09]">
+      <Icon size={12} className={(busy ? 'animate-spin ' : '') + (severity === 2 ? 'text-forge-danger' : severity ? 'text-forge-gold' : '')} />
       {label}
     </button>
     {visible && <div role="dialog" aria-label={title} ref={panel} tabIndex={-1}
-      className="fixed right-2 bottom-7 z-[110] w-[min(300px,calc(100vw-16px))] max-h-[60vh] overflow-y-auto sidebar-scroll rounded-md border border-forge-border bg-forge-sidebar shadow-xl p-1 text-[11px] outline-none">
+      className="fixed right-2 bottom-7 z-[110] w-[min(300px,calc(100vw-16px))] max-h-[60vh] overflow-y-auto sidebar-scroll forge-dialog p-1.5 text-[11px] outline-none">
       <div className="flex items-center justify-between gap-2 font-medium text-forge-text px-2 py-1 border-b border-forge-border mb-1">
         <span className="truncate">{title}</span>
-        <button type="button" aria-label="Cerrar estado del lenguaje" className="p-1 hover:bg-white/10 rounded" onClick={close}><X size={13}/></button>
+        <button type="button" aria-label="Cerrar estado del lenguaje" className="p-1 hover:bg-forge-wash/10 rounded" onClick={close}><X size={13}/></button>
       </div>
       {items.map(item => <LanguageEntry key={item.key} item={item} close={() => setOpen(false)}/>)}
     </div>}

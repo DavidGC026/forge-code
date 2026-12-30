@@ -16,7 +16,7 @@ function Runtime({ item }: { item: InstalledExtension }) {
     : placement?.target === 'blocked' ? 'Bloqueada'
     : placement?.target === 'declarative' ? 'Declarativa'
     : stopped ? 'Proceso detenido' : runtime.state === 'failed' ? 'Falló' : runtime.state === 'active' ? 'Activa' : 'En espera';
-  const color = label === 'Activa' ? 'bg-emerald-400' : label === 'Falló' ? 'bg-red-400'
+  const color = label === 'Activa' ? 'bg-forge-success' : label === 'Falló' ? 'bg-forge-danger'
     : ['Bloqueada', 'Modo seguro', 'Proceso detenido'].includes(label) ? 'bg-forge-gold' : 'bg-forge-text-dim/60';
   return <span className="inline-flex gap-1.5 items-center shrink-0" title={runtime.error?.message ?? placement?.reason}>
     <span className={'h-1.5 w-1.5 rounded-full ' + color} />{label}
@@ -34,7 +34,7 @@ function Row({ item }: { item: InstalledExtension }) {
   const rollback = useStore(s => s.rollbackExtension);
   const label = (item.enabled ? 'Deshabilitar ' : 'Habilitar ') + item.displayName;
   return <li className={'relative border-l-2 px-2 py-2.5 ' +
-    (selected ? 'border-forge-accent bg-white/[.06]' : 'border-transparent hover:bg-white/[.035]')}>
+    (selected ? 'border-forge-accent bg-forge-wash/[.06]' : 'border-transparent hover:bg-forge-wash/[.035]')}>
     <div className="flex gap-1 items-start">
       <button aria-label={'Abrir ficha de ' + item.displayName} aria-current={selected || undefined}
         onClick={() => open(item)} title={item.id + ' · ' + item.version}
@@ -53,9 +53,9 @@ function Row({ item }: { item: InstalledExtension }) {
     </div>
     <div className="pl-10 mt-1 flex items-center flex-wrap gap-x-2 gap-y-1 text-[10px] text-forge-text-dim">
       <span className="truncate font-mono max-w-full" title={item.version}>v{item.version}</span>
-      {staged && <span className="text-emerald-300">Preparada</span>}
+      {staged && <span className="text-forge-success">Preparada</span>}
       {latest && <button onClick={() => void update(item.id)} disabled={busy} aria-label={'Actualizar ' + item.displayName + ' a ' + latest}
-        className="flex items-center gap-1 font-medium text-rose-300 hover:underline disabled:opacity-50">
+        className="flex items-center gap-1 font-medium text-forge-accent hover:underline disabled:opacity-50">
         <ArrowUpCircle size={11}/> Actualizar a {latest}
       </button>}
       {item.previousVersion && <button onClick={() => void rollback(item.id)} disabled={busy}
@@ -83,10 +83,10 @@ export function BuiltinList({ query }: { query: string }) {
     <p className="text-forge-text-dim text-[11px] my-2">Funciones incluidas con Forge Code</p>
     {entries.map(({ name, description, Icon, selected, choose }) =>
       <button key={name} onClick={choose} aria-pressed={selected}
-        className="flex items-center gap-2 text-xs w-full py-2 px-1.5 rounded hover:bg-white/5 text-left">
+        className="flex items-center gap-2 text-xs w-full py-2 px-1.5 rounded hover:bg-forge-wash/5 text-left">
         <Icon size={15} className="text-forge-gold" />
         <span className="flex-1 min-w-0">{name}<span className="block text-[11px] text-forge-text-dim mt-0.5">{description}</span></span>
-        {selected ? <Check size={13} className="text-rose-300" /> : <span className="text-[11px] text-forge-text-dim">Usar</span>}
+        {selected ? <Check size={13} className="text-forge-accent" /> : <span className="text-[11px] text-forge-text-dim">Usar</span>}
       </button>)}
     {!entries.length && <p className="text-[12px] py-2">Sin coincidencias.</p>}
   </div>;
@@ -102,7 +102,7 @@ export function InstalledList({ filter, query, discover }: { filter: ExtensionFi
       {query ? 'Sin coincidencias.' :
         !installed.length ? 'Todavía no hay extensiones instaladas.' : 'Sin extensiones en este filtro.'}
     </p>}
-    {filter !== 'updates' && (!items.length || query) && <button onClick={discover} className="mx-3 my-2 text-[12px] text-rose-300 flex gap-1 items-center hover:underline">
+    {filter !== 'updates' && (!items.length || query) && <button onClick={discover} className="mx-3 my-2 text-[12px] text-forge-accent flex gap-1 items-center hover:underline">
       Buscar en Open VSX <ChevronRight size={12}/>
     </button>}
   </>;

@@ -163,7 +163,7 @@ function TopBar() {
             {/* Section 1: switch between configured providers */}
             {configuredProviders.length > 1 && (
               <>
-                <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-forge-text-dim border-b border-forge-border/60">
+                <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold border-b border-forge-border/60">
                   Proveedor activo
                 </div>
                 {configuredProviders.map((pid) => {
@@ -174,7 +174,7 @@ function TopBar() {
                       onClick={() => handleSwitchProvider(pid)}
                       className={`flex items-center justify-between w-full text-left px-3 py-1.5 text-[12px] transition-colors
                         ${isActive
-                          ? 'bg-forge-accent/15 text-forge-accent'
+                          ? 'forge-option-active'
                           : 'text-forge-text-menu hover:bg-forge-accent/10 hover:text-forge-accent'}
                       `}
                     >
@@ -187,7 +187,7 @@ function TopBar() {
             )}
 
             {/* Section 2: model picker for the active provider */}
-            <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-forge-text-dim border-b border-t border-forge-border/60">
+            <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold border-b border-t border-forge-border/60">
               Modelos de {providerDisplayName(activeProvider, providers)}
             </div>
             {loadingList && (
@@ -206,7 +206,7 @@ function TopBar() {
                 onClick={() => handleSelectModel(m)}
                 className={`flex items-center justify-between w-full text-left px-3 py-1.5 text-[12px] transition-colors
                   ${m === activeModel
-                    ? 'bg-forge-accent/15 text-forge-accent'
+                    ? 'forge-option-active'
                     : 'text-forge-text-menu hover:bg-forge-accent/10 hover:text-forge-accent'}
                 `}
               >
@@ -245,7 +245,7 @@ function TopBar() {
         <button
           onClick={() => setApiKeyModalOpen(true)}
           title="Añadir / cambiar clave de API"
-          className="h-7 w-7 rounded flex items-center justify-center text-forge-text hover:text-forge-text-strong hover:bg-white/5"
+          className="h-7 w-7 rounded flex items-center justify-center text-forge-text hover:text-forge-text-strong hover:bg-forge-wash/5"
         >
           <Plus size={16} />
         </button>
@@ -269,7 +269,7 @@ function EmptyState() {
       </p>
       <button
         onClick={() => setApiKeyModalOpen(true)}
-        className="px-4 py-2 rounded bg-forge-accent text-black text-[13px] font-medium hover:opacity-90"
+        className="px-4 py-2 rounded-full bg-forge-accent text-forge-ink text-[13px] font-medium hover:bg-forge-wash"
       >
         Configurar clave de API
       </button>

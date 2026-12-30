@@ -165,7 +165,7 @@ sobre `.electron-pack/`. El script sigue los enlaces de pnpm desde cada
 paquete, anida las versiones en conflicto y comprueba el árbol preparado
 antes de empaquetar. Si falta una dependencia de producción, el proceso
 se detiene. El AppImage queda en `release/` con el nombre de producto
-**Forge Code**. `node-pty` va fuera
+**Forge Code**. `node-pty` y `typescript` van fuera
 del asar (`asarUnpack`). El paquete se llama `forge-code`; el identificador
 instalable continúa siendo `com.forge.app` por compatibilidad.
 

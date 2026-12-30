@@ -6,7 +6,7 @@ export function rendererPage(nonce: string) {
   if (!viewToken(nonce)) throw new Error('Nonce de salida no válido.');
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><style>
-  html { color-scheme:dark; color:#D9DCE3; background:#191B20; font:13px system-ui,sans-serif }
+  html { color-scheme:dark; color:#EFDFD7; background:#0D080B; font:13px system-ui,sans-serif }
   body { margin:0; padding:10px 12px; overflow-wrap:anywhere }
   * { box-sizing:border-box }
   img,canvas,svg { max-width:100% }

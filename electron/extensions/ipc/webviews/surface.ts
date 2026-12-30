@@ -65,7 +65,7 @@ export function mountWebview(options: SurfaceOptions): WebSurface {
       preload: path.join(__dirname, '..', '..', '..', 'webview-preload.js'),
     } });
   } catch (error) { release(); throw error; }
-  view.setBackgroundColor('#191B20');
+  view.setBackgroundColor('#181015');
   const wc = view.webContents;
   const url = viewOrigin(options.token) + '/index.html';
   let attached = false, disposed = false;

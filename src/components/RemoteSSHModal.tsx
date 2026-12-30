@@ -78,14 +78,14 @@ export default function RemoteSSHModal() {
       footer={listing ? (
         <>
           <button onClick={() => setListing(null)} disabled={busy} className="px-3 py-1.5 text-[12px] text-forge-text hover:text-forge-text-strong">Cambiar host</button>
-          <button onClick={openFolder} disabled={busy} className="px-3 py-1.5 rounded text-[12px] font-medium bg-forge-accent text-black hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5">
+          <button onClick={openFolder} disabled={busy} className="px-3 py-1.5 rounded-full text-[12px] font-medium bg-forge-accent text-forge-ink hover:bg-forge-wash disabled:opacity-50 flex items-center gap-1.5">
             {busy && <Loader2 size={13} className="animate-spin" />} Abrir carpeta
           </button>
         </>
       ) : (
         <>
           <button onClick={() => setOpen(false)} disabled={busy} className="px-3 py-1.5 text-[12px] text-forge-text hover:text-forge-text-strong">Cancelar</button>
-          <button onClick={() => void browse('~')} disabled={!target.trim() || busy} className="px-3 py-1.5 rounded text-[12px] font-medium bg-forge-accent text-black hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5">
+          <button onClick={() => void browse('~')} disabled={!target.trim() || busy} className="px-3 py-1.5 rounded-full text-[12px] font-medium bg-forge-accent text-forge-ink hover:bg-forge-wash disabled:opacity-50 flex items-center gap-1.5">
             {busy && <Loader2 size={13} className="animate-spin" />} Conectar
           </button>
         </>
@@ -122,7 +122,7 @@ export default function RemoteSSHModal() {
           <p className="text-[11px] text-forge-text-dim">Doble clic para entrar. “Abrir carpeta” usa la ruta mostrada arriba.</p>
         </div>
       )}
-      {error && <div className="text-[12px] text-red-400 bg-red-500/10 border border-red-500/30 rounded px-3 py-2 whitespace-pre-wrap">{error}</div>}
+      {error && <div className="text-[12px] text-forge-danger bg-forge-danger/10 border border-forge-danger/30 rounded px-3 py-2 whitespace-pre-wrap">{error}</div>}
     </Modal>
   );
 }

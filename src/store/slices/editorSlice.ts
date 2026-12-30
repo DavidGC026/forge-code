@@ -6,7 +6,7 @@ import { openWith } from '../../extensions/openWith';
 import { mergeProblems } from '../../extensions/diagnosticMarkers';
 import type { Slice, EditorSlice, OpenFilePathOptions, SelectedNodeKind } from '../contract';
 import { getLanguageFromPath, isImageFile, type InstalledExtension, type MarketplaceExtension, type Tab, type TreeNode, type CursorPosition, type Problem } from '../../types';
-import { countLines, findTextReveal, notifyActiveLanguage, resourceName, resolveWorkspacePath } from '../utils/editorPaths';
+import { countLines, findTextReveal, keepsFocus, notifyActiveLanguage, resourceName, resolveWorkspacePath } from '../utils/editorPaths';
 
 export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
   openTabs: [],
@@ -101,9 +101,10 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
       }
       if (!tab || tab.mounted?.disconnected)
         return { success: false, filePath, message: 'El documento virtual ya no está disponible.' };
+      const preserveFocus = keepsFocus(options);
       if (options?.makeFrontmost !== false) get().setActiveTab(tab.id);
       const reveal = findTextReveal(tab.content, options);
-      if (reveal) set({ pendingEditorReveal: { id: Date.now(), filePath, selection: reveal } });
+      if (reveal) set({ pendingEditorReveal: { id: Date.now(), filePath, selection: reveal, preserveFocus } });
       return { success: true, filePath, languageId: tab.language, lineCount: countLines(tab.content) };
     }
     const resolvedPath = workspacePath
@@ -153,6 +154,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
               id: Date.now(),
               filePath: resolvedPath,
               selection: reveal,
+              preserveFocus: keepsFocus(options),
             }
           : state.pendingEditorReveal,
       }));
@@ -228,6 +230,7 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
               id: Date.now(),
               filePath: resolvedPath,
               selection: reveal,
+              preserveFocus: keepsFocus(options),
             }
           : state.pendingEditorReveal,
       }));

@@ -15,8 +15,8 @@ function Run({ item, stop }: { item: TaskRun; stop(): void }) {
   const busy = item.ended === undefined;
   const Icon = busy ? Loader2 : item.status === 'cancelled' ? CircleSlash
     : item.status === 'failed' ? XCircle : CheckCircle2;
-  const color = busy ? 'text-forge-gold' : item.status === 'success' ? 'text-emerald-400'
-    : item.status === 'failed' ? 'text-red-400' : 'text-forge-text/65';
+  const color = busy ? 'text-forge-gold' : item.status === 'success' ? 'text-forge-success'
+    : item.status === 'failed' ? 'text-forge-danger' : 'text-forge-text/65';
 
   return <li className="flex items-center gap-2 p-1.5 text-[11px]" title={item.source}>
     <Icon size={13} className={color + ' shrink-0 ' + (busy ? 'animate-spin' : '')} />
@@ -30,7 +30,7 @@ function Run({ item, stop }: { item: TaskRun; stop(): void }) {
         </button></>}
       </div>
     </div>
-    {busy && <button className="p-1.5 rounded hover:bg-white/5 text-forge-accent"
+    {busy && <button className="p-1.5 rounded hover:bg-forge-wash/5 text-forge-accent"
       title={'Detener ' + item.name} aria-label={'Detener ' + item.name} onClick={stop}><Square size={13} /></button>}
   </li>;
 }
@@ -58,7 +58,7 @@ export default function ExtensionTasks() {
   const active = state.runs.filter(run => run.ended === undefined);
   const past = state.runs.filter(run => run.ended !== undefined);
   return <section aria-label="Tareas de proyecto y extensiones" className="mb-4 pb-2 border-b border-forge-border/70">
-    <div className="flex items-center gap-1.5 h-7 text-[11px] uppercase tracking-wide text-forge-text/75">
+    <div className="flex items-center gap-1.5 h-7 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold">
       <ListChecks size={14} />
       <h3 className="flex-1 truncate">Tareas</h3>
       <span className="tabular-nums">{state.tasks.length}</span>
@@ -78,7 +78,7 @@ export default function ExtensionTasks() {
     </button>}
     {state.tasks.map(task => <button key={task.key} disabled={state.loading || pending !== undefined}
       title={[task.detail, task.source, task.type].filter(Boolean).join('\n')} aria-label={'Ejecutar ' + task.name}
-      className="w-full text-left flex items-center gap-2 px-1.5 py-1.5 rounded hover:bg-white/5 disabled:opacity-60"
+      className="w-full text-left flex items-center gap-2 px-1.5 py-1.5 rounded hover:bg-forge-wash/5 disabled:opacity-60"
       onClick={() => void request({ action: 'run', key: task.key })}>
       {pending === task.key ? <Loader2 size={13} className="animate-spin shrink-0 text-forge-gold" />
         : <Play size={13} className="shrink-0 text-forge-accent" />}

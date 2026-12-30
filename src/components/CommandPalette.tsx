@@ -372,14 +372,14 @@ export default function CommandPalette() {
       onClick={close}
     >
       <div
-        className="w-[720px] max-w-[calc(100vw-32px)] max-h-[560px] bg-forge-sidebar border border-white/10 rounded-lg shadow-2xl overflow-hidden flex flex-col"
+        className="w-[720px] max-w-[calc(100vw-32px)] max-h-[560px] forge-dialog overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-3 border-b border-white/[0.07] bg-white/[0.025]">
+        <div className="p-3 border-b border-forge-gold/20">
           <input
             ref={inputRef}
             type="text"
-            className="w-full bg-forge-input text-forge-text text-[14px] px-3 py-2 rounded-md outline-none border border-forge-accent/45 focus:border-forge-accent"
+            className="forge-search-field text-[14px] px-4 py-2"
             placeholder="Search commands… (try: git, save, theme, ext install publisher.name)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -397,7 +397,7 @@ export default function CommandPalette() {
               const CategoryIcon = iconForCategory(group.category);
               return (
                 <div key={group.category} className="mb-1">
-                  <div className="px-4 py-1.5 text-[10px] uppercase tracking-wider text-forge-text/40 flex items-center gap-1.5 sticky top-0 bg-forge-sidebar/95 backdrop-blur-sm z-10">
+                  <div className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-forge-gold flex items-center gap-1.5 sticky top-0 bg-forge-sidebar z-10">
                     <CategoryIcon size={11} />
                     {group.category}
                   </div>
@@ -410,8 +410,8 @@ export default function CommandPalette() {
                         onClick={() => runCommand(cmd)}
                         className={`flex items-center justify-between px-4 py-2 cursor-pointer text-[13px] transition-colors mx-1 rounded-md
                           ${idx === selectedIndex
-                            ? 'bg-forge-accent/15 text-forge-accent'
-                            : 'text-forge-text hover:bg-white/5'}
+                            ? 'forge-option-active'
+                            : 'text-forge-text hover:bg-forge-wash/5'}
                         `}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -419,7 +419,7 @@ export default function CommandPalette() {
                           <span className="truncate">{cmd.label}</span>
                         </div>
                         {cmd.shortcut && (
-                          <span className="text-forge-text/50 text-[11px] ml-4 flex-shrink-0 font-mono">
+                          <span className="forge-kbd ml-4 flex-shrink-0">
                             {cmd.shortcut}
                           </span>
                         )}

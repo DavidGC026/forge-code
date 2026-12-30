@@ -182,11 +182,7 @@ export default function ApiKeyModal() {
           <button
             onClick={handleActivate}
             disabled={!selectedProvider || !selectedModel}
-            className={`px-3 py-1.5 rounded text-[12px] font-medium transition-colors
-              ${!selectedProvider || !selectedModel
-                ? 'bg-forge-input/60 text-forge-text-dim cursor-not-allowed'
-                : 'bg-forge-accent text-black hover:opacity-90'}
-            `}
+            className="forge-primary-button disabled:cursor-not-allowed"
           >
             Activar
           </button>
@@ -233,12 +229,12 @@ export default function ApiKeyModal() {
                         )}
                         {isConfirming ? (
                           <div className="flex items-center gap-1">
-                            <span className="text-[11px] text-red-400">
+                            <span className="text-[11px] text-forge-danger">
                               ¿Eliminar?
                             </span>
                             <button
                               onClick={() => handleDeleteProvider(pid)}
-                              className="text-[11px] px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40 hover:bg-red-500/30"
+                              className="text-[11px] px-2 py-0.5 rounded bg-forge-danger/20 text-forge-danger border border-forge-danger/40 hover:bg-forge-danger/30"
                             >
                               Sí
                             </button>
@@ -253,7 +249,7 @@ export default function ApiKeyModal() {
                           <button
                             onClick={() => setConfirmDelete(pid)}
                             title={`Eliminar la clave de ${name}`}
-                            className="h-6 w-6 rounded flex items-center justify-center text-forge-text-dim hover:text-red-400 hover:bg-red-500/10"
+                            className="h-6 w-6 rounded flex items-center justify-center text-forge-text-dim hover:text-forge-danger hover:bg-forge-danger/10"
                           >
                             <Trash2 size={13} />
                           </button>
@@ -329,11 +325,7 @@ export default function ApiKeyModal() {
               <button
                 onClick={handleSaveKey}
                 disabled={saving || !selectedProvider || !apiKey.trim()}
-                className={`px-3 rounded text-[13px] font-medium transition-colors
-                  ${saving || !selectedProvider || !apiKey.trim()
-                    ? 'bg-forge-input/60 text-forge-text-dim cursor-not-allowed'
-                    : 'bg-forge-accent text-black hover:opacity-90'}
-                `}
+                className="forge-primary-button shrink-0 disabled:cursor-not-allowed"
               >
                 {saving ? 'Guardando…' : 'Guardar y listar modelos'}
               </button>
@@ -346,7 +338,7 @@ export default function ApiKeyModal() {
 
           {/* Error */}
           {error && (
-            <div className="text-[12px] text-red-400 bg-red-500/10 border border-red-500/30 rounded px-3 py-2 whitespace-pre-wrap">
+            <div className="text-[12px] text-forge-danger bg-forge-danger/10 border border-forge-danger/30 rounded px-3 py-2 whitespace-pre-wrap">
               {error}
             </div>
           )}
