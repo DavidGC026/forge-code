@@ -27,13 +27,15 @@ Pick<RemoteFileSystemBridge, 'realpath' | 'stat' | 'readDirectory'> {
     },
     stat: async (uri) => {
       const remote = options.parse(uri);
-      const output = await run(remote.target, `stat -c '%F|%s|%y|%z' -- ${quote(remote.path)}`);
-      const [kind, size, modified, changed] = output.trimEnd().split('|');
+      // %F is translated by the remote locale. The raw mode is not.
+      const output = await run(remote.target, `stat -c '%f|%s|%y|%z' -- ${quote(remote.path)}`);
+      const [mode, size, modified, changed] = output.trimEnd().split('|');
       const mtime = Date.parse(modified); const ctime = Date.parse(changed);
-      if (!Number.isFinite(mtime) || !Number.isFinite(ctime) || !Number.isFinite(Number(size))) {
+      if (!/^[0-9a-f]+$/i.test(mode) || !Number.isFinite(mtime) || !Number.isFinite(ctime) || !Number.isFinite(Number(size))) {
         throw new ExtensionFileSystemError('Unavailable', 'stat remoto devolvió metadatos inválidos.');
       }
-      return { type: kind === 'symbolic link' ? 64 : kind === 'directory' ? 2 : 1,
+      const kind = parseInt(mode, 16) & 0xf000;
+      return { type: kind === 0xa000 ? 64 : kind === 0x4000 ? 2 : 1,
         size: Number(size), mtime, ctime };
     },
     readDirectory: async (uri) => {

@@ -36,6 +36,8 @@ test('SSH observer executes quoted GNU commands with newlines, quotes, dollars, 
   ].sort((a, b) => a.name.localeCompare(b.name)));
   const stat = await observer.stat(joinResource(uri, name)); assert.equal(stat.type, 1); assert.equal(stat.size, 4); assert(stat.mtime > 0);
   assert.equal((await observer.stat(joinResource(uri, 'link'))).type, 64);
+  assert.equal((await observer.stat(joinResource(uri, 'dir'))).type, 2);
+  assert(calls.every(([, command]) => !command.includes('%F')), 'stat no depende del idioma del servidor');
   assert.equal(await observer.realpath(joinResource(uri, 'link')), 'ssh://dev%40host/etc');
   assert(calls.every(([target]) => target === 'dev@host'));
   assert(!fs.existsSync(path.join(root, 'INJECTION')), 'shell payload remains a literal filename');
