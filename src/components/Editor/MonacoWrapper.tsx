@@ -1,7 +1,7 @@
 import NotebookEditor from './notebook/NotebookEditor';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Editor, { type OnMount, type BeforeMount } from '@monaco-editor/react';
-import type { editor } from 'monaco-editor';
+import type { editor, Position } from 'monaco-editor';
 import { useStore } from '../../store';
 import { WebviewSurface } from '../Extensions/WebviewSurface';
 import { useDebug } from '../../extensions/debug';
@@ -185,12 +185,11 @@ export default function MonacoWrapper() {
 
     editor.onDidChangeModelOptions(publishEditorLayout);
     publishEditorLayout();
-    editor.onDidChangeCursorPosition((e) => {
-      setCursorPosition({
-        line: e.position.lineNumber,
-        column: e.position.column,
-      });
-    });
+    const trackCursor = ({ lineNumber, column }: Position) => setCursorPosition({ line: lineNumber, column });
+    editor.onDidChangeCursorPosition(e => trackCursor(e.position));
+    // Mounting emits no cursor event. Without this, the position of the previous tab stays in use.
+    const cursor = editor.getPosition();
+    if (cursor) trackCursor(cursor);
 
     editor.onDidChangeCursorSelection((e) => {
       const tab = activeTabRef.current;

@@ -58,11 +58,16 @@ async function parallel({ evaluate, wait, click, key, insertText }) {
 
 async function run(page) {
   const { evaluate, wait, click, key, reload } = page;
-  const selectFile = async () => {
-    await wait('tareas.txt', '[...document.querySelectorAll("aside *")].some(node => node.textContent === "tareas.txt")');
-    await evaluate('[...document.querySelectorAll("aside *")].reverse().find(node => node.textContent === "tareas.txt").click()');
+  const openFile = async name => {
+    const node = '[...document.querySelectorAll("aside *")].reverse().find(node => node.textContent === "' + name + '")';
+    await wait(name, '!!' + node);
+    await evaluate(node + '.click()');
     // Forge tracks the cursor, and F9 uses it, only once Monaco has mounted and taken focus.
-    await wait('Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel() && !!document.activeElement?.closest(".monaco-editor")');
+    await wait('Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel()?.uri.path.endsWith("/' + name + '") && ' +
+      '!!document.activeElement?.closest(".monaco-editor")');
+  };
+  const selectFile = async () => {
+    await openFile('tareas.txt');
     await evaluate('window.editor=monaco.editor.getEditors()[0];editor.focus();editor.setPosition({lineNumber:2,column:1});void 0');
     await openPanel(page);
   };
@@ -82,10 +87,23 @@ async function run(page) {
   await reload();
   await wait('el borrado persistente', snapshot + '.then(s=>s.available && !s.points.length)');
   console.log('Limpieza de los puntos OK');
+  await openFile('tareas.txt');
+  await evaluate('monaco.editor.getEditors()[0].setPosition({lineNumber:3,column:1})');
+  await openFile('notas.txt');
+  await key('F9');
+  await wait('un punto en la otra pestaña', snapshot + '.then(s => s.points.length === 1)');
+  const { path: file, line } = await evaluate(snapshot + '.then(s => s.points[0])');
+  assert.deepEqual([path.basename(file), line], ['notas.txt', 1]);
+  assert.equal(await evaluate('electronAPI.ext.debug.request({action:"removeAll"})'), true);
+  await reload();
+  await wait('la limpieza final', snapshot + '.then(s=>s.available && !s.points.length)');
+  console.log('F9 usa el cursor de la pestaña abierta OK');
   await parallel(page);
 }
 
 desktop({
   fixtures: ['debug'], run,
-  setup(workspace) { fs.writeFileSync(path.join(workspace, 'tareas.txt'), 'uno\ndos\ntres\n'); },
+  setup(workspace) {
+    for (const name of ['tareas.txt', 'notas.txt']) fs.writeFileSync(path.join(workspace, name), 'uno\ndos\ntres\n');
+  },
 }).catch(error => { console.error(error); process.exitCode = 1; });
