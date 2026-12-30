@@ -30,9 +30,11 @@ El 2026-12-29 se completó la separación de `store.ts`. `src/store/index.ts` co
 - [x] Extraer `extensionSlice.ts` (inventario, tema, Open VSX, trust, host).
 - [x] Construir un `store/index.ts` unificado con el combinador de slices.
 
-Monolitos fuera del store que siguen por encima de la guía (300–400
-líneas): `electron/main.ts`, `ExplorerPanel.tsx`,
-`src/types.ts`, `App.tsx`. El mapa está en
+Fuera del store quedan archivos por encima de la guía (300–400 líneas).
+El 2026-12-29 superaban las 600 `electron/main.ts`, `ExplorerPanel.tsx`,
+`electron/extensions.ts`, `App.tsx`, `extension-runtime.ts`,
+`electron/preload.ts`, `electron/ai-providers.ts` y `SourceControlPanel.tsx`.
+`src/types.ts` ya cumple la guía. El mapa está en
 [app-architecture.md](./app-architecture.md).
 
 ## Progreso Reciente

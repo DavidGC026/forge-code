@@ -257,11 +257,17 @@ async function upstreamRef(workspacePath: string): Promise<string | null> {
   return code === 0 ? stdout.trim() || null : null;
 }
 
+// Git translates its errors to the system language. Match the original text
+// and the Spanish one, so the advice below doesn't depend on the locale.
+const authFailure =
+  /could not read (Username|Password)|Authentication failed|Autenticación falló|Permission denied \(publickey\)/i;
+const diverged = /Not possible to fast-forward|No es posible hacer fast-forward|divergent branches|ramas divergentes/i;
+
 /** Re-throw remote errors with an actionable message when git couldn't
  *  authenticate (interactive prompts are disabled inside the app). */
 function friendlyRemoteError(err: unknown): Error {
   const msg = err instanceof Error ? err.message : String(err);
-  if (/could not read (Username|Password)|Authentication failed|Permission denied \(publickey\)/i.test(msg)) {
+  if (authFailure.test(msg)) {
     return new Error(
       'Git no pudo autenticarse con el remoto. Inicia sesión con GitHub desde el ' +
         'panel Source Control (icono de GitHub), o usa una URL SSH con tu clave cargada.\n\n' + msg,
@@ -316,7 +322,7 @@ export async function gitPull(workspacePath: string, auth?: GitAuth): Promise<st
     return (await gitOrThrow(workspacePath, [...credArgs, 'pull', '--ff-only'], env)).trim();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (/Not possible to fast-forward|divergent branches/i.test(msg)) {
+    if (diverged.test(msg)) {
       throw new Error(
         'Las ramas local y remota divergieron. Resuélvelo en una terminal con ' +
           '`git pull --rebase` o `git merge`.',

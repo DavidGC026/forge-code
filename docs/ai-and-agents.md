@@ -127,6 +127,6 @@ Es un puente de producto, no el Extension Host ni el agente nativo.
   este loop. El agente nativo no reconsulta trust antes de escribir.
 - No hay bridge de `chatAgents` / language-model tools de extensiones.
 
-Estado del store: el chat y el proveedor activo siguen en `store.ts`.
-`aiSlice` está en el TODO de
-[REFACTORING_PROGRESS.md](./REFACTORING_PROGRESS.md).
+Estado del store: el chat, los proveedores y las escrituras en directo
+viven en `src/store/slices/aiSlice.ts`. El resto de módulos se describe en
+[app-architecture.md](./app-architecture.md#estado-global).

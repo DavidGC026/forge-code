@@ -87,7 +87,9 @@ El ámbito de usuario es explícito. El ámbito predeterminado es la carpeta
 abierta. Una clave sin valor borra la preferencia de ese ámbito.
 El archivo `.forge/settings.json` se reemplaza por escritura atómica.
 Forge conserva los archivos dañados y rechaza enlaces en `.forge` y
-`settings.json`. No se admiten ajustes por lenguaje ni por varias raíces.
+`settings.json`. Los ajustes `language-overridable` admiten
+[valores por lenguaje](./extensions-phase4-progress.md#configuración-por-lenguaje).
+No se admiten ajustes por varias raíces.
 
 ## 5.2 — Acciones rápidas y CodeLens
 
