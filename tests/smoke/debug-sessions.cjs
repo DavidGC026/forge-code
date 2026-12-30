@@ -4,15 +4,61 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { desktop } = require('./desktop.cjs');
 
-async function run({ evaluate, wait, click, key, reload }) {
-  const snapshot = 'electronAPI.ext.debug.snapshot()';
+const snapshot = 'electronAPI.ext.debug.snapshot()';
+
+/** A reloaded window shows the previous list until the panel renews it.
+ * Starting before that is ignored, so wait for the new keys on screen. */
+async function openPanel({ evaluate, wait, click }) {
+  const last = await evaluate(snapshot + '.then(s => s.choices.reduce((key, choice) => Math.max(key, choice.key), 0))');
+  await click('Ejecutar');
+  await wait('las configuraciones', '(() => { const el = document.querySelector("select[aria-label=\'Configuración de depuración\']");' +
+    'return el?.disabled === false && el.options.length === 2 && Number(el.value) > ' + last + '; })()');
+}
+
+async function parallel({ evaluate, wait, click, key, insertText }) {
+  const input = 'document.querySelector("input[aria-label=\'Evaluar expresión\']")';
+  const output = 'document.querySelector("pre[aria-label=\'Salida del depurador\']").textContent';
+  const choose = (label, value) => evaluate('(() => { const el = document.querySelector("select[aria-label=\'' + label + '\']");' +
+    'el.value = [...el.options].find(option => ' + value + ').value; el.dispatchEvent(new Event("change", { bubbles: true })); })()');
+  const active = () => evaluate('electronAPI.ext.executeCommand("fixture.debug.stats",[]).then(r => r.result.active)');
+  const paused = count => snapshot + '.then(s => s.sessions.length === ' + count + ' && s.session?.phase === "paused")';
+  await openPanel({ evaluate, wait, click });
+  await click('Iniciar depuración (F5)');
+  await wait('la primera pausa', paused(1));
+  const first = await evaluate(snapshot + '.then(s => s.session.key)');
+  await wait('la consola', input + '?.disabled === false');
+  await evaluate(input + '.focus(); void 0');
+  await insertText('línea');
+  await key('Enter');
+  await wait('la evaluación', output + '.includes("> línea")');
+  await wait('la entrada libre', '!' + input + '.readOnly');
+  await insertText('borrador');
+  await choose('Configuración de depuración', 'option.textContent.startsWith("Proceso Node")');
+  await click('Iniciar otra sesión');
+  await wait('la segunda pausa', paused(2));
+  assert.equal(await active(), 'Proceso Node');
+  await wait('la consola de la segunda sesión', output + '.includes("café") && !' + output + '.includes("> línea")');
+  assert.equal(await evaluate(input + '.value'), '');
+  await choose('Sesión activa', 'Number(option.value) === ' + first);
+  await wait('la consola de la primera sesión', output + '.includes("> línea") && ' + input + '.value === "borrador"');
+  assert.equal(await active(), 'Revisar lista');
+  await key('F5', true);
+  await wait('la sesión restante', snapshot + '.then(s => s.sessions.length === 1 && s.session.key !== ' + first + ')');
+  await wait('el selector retirado', '!document.querySelector("select[aria-label=\'Sesión activa\']")');
+  assert.equal(await active(), 'Proceso Node');
+  await key('F5', true);
+  await wait('el cierre de ambas', snapshot + '.then(s => !s.sessions.length && !s.session)');
+  console.log('Dos adaptadores en paralelo con consola, selección y cierre independientes OK');
+}
+
+async function run(page) {
+  const { evaluate, wait, click, key, reload } = page;
   const selectFile = async () => {
     await wait('tareas.txt', '[...document.querySelectorAll("aside *")].some(node => node.textContent === "tareas.txt")');
     await evaluate('[...document.querySelectorAll("aside *")].reverse().find(node => node.textContent === "tareas.txt").click()');
     await wait('Monaco', '!!window.monaco?.editor.getEditors()[0]?.getModel()');
     await evaluate('window.editor=monaco.editor.getEditors()[0];editor.focus();editor.setPosition({lineNumber:2,column:1});void 0');
-    await click('Ejecutar');
-    await wait('las configuraciones', snapshot + '.then(s => s.choices.length === 2 && !s.loading)');
+    await openPanel(page);
   };
   await selectFile();
   await key('F9');
@@ -30,6 +76,7 @@ async function run({ evaluate, wait, click, key, reload }) {
   await reload();
   await wait('el borrado persistente', snapshot + '.then(s=>s.available && !s.points.length)');
   console.log('Limpieza de los puntos OK');
+  await parallel(page);
 }
 
 desktop({

@@ -151,7 +151,8 @@ y las iniciales del manifiesto. Entre dos configuraciones del mismo tipo y
 nombre prevalece la del proyecto. El selector recibe el nombre y el origen.
 Las variables de carpeta y archivo se resuelven en el host.
 
-Se admite una sesión a la vez. Los observadores, las configuraciones,
+Se admiten varias sesiones simultáneas, descritas en el incremento 7.13.
+Los observadores, las configuraciones,
 los puntos de la API y los eventos de sesión se limitan a la extensión
 propietaria. La API permite registrar proveedores, fábricas y observadores,
 iniciar y detener una sesión, enviar peticiones propias, seguir los eventos
@@ -324,6 +325,31 @@ Por controlador se conservan hasta 32 resultados y 256 archivos. Cada
 consulta acepta hasta 2 048 ubicaciones y espera 12 segundos. La interfaz
 avisa del recorte. La prueba de escritorio `coverage.cjs` comprueba
 totales, carga diferida, foco, las tres clases de marcas y su retirada.
+
+## 7.13 — Varias sesiones de depuración
+
+Con una sesión abierta, **Iniciar otra sesión** ejecuta la configuración
+elegida sin cerrar la anterior. Hay un límite de ocho sesiones por ventana,
+incluidas las que esperan su tarea previa. A partir de la segunda aparece el
+selector **Sesión activa** con el nombre, un número y el estado de cada una.
+
+Los controles, los atajos, la pila, las variables y la posición en el editor
+corresponden a la sesión activa. Cada sesión conserva su salida, y la consola
+mantiene la consulta sin enviar y el historial al cambiar de sesión mientras
+esté montada. Los puntos de interrupción se comunican a todas y su
+verificación se muestra para la sesión activa. Al terminar la activa se
+selecciona la más reciente de las restantes. **F5** continúa la sesión
+activa si está en pausa y solo inicia una configuración cuando no hay ninguna.
+
+`debug.activeDebugSession` y `onDidChangeActiveDebugSession` siguen la
+selección de la ventana dentro de las sesiones de cada extensión.
+`debug.stopDebugging()` sin argumentos cierra las sesiones propias y cancela
+las que se están preparando. Mientras se ejecuta la tarea previa o posterior
+de una configuración no se admite otra sesión con el mismo nombre y tipo.
+No se admiten sesiones hijas ni configuraciones compuestas.
+
+La prueba `tests/smoke/debug-sessions.cjs` mantiene en paralelo el adaptador
+en memoria y el proceso Node, alterna entre ambos y cierra cada uno.
 
 ## Verificación del ejecutable de Linux
 

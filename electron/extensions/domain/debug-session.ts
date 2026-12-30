@@ -16,7 +16,7 @@ export type DebugControl = { action: DebugStep }
   | { action: 'thread' | 'frame' | 'location' | 'variables'; id: number }
   | { action: 'evaluate'; expression: string };
 
-export const debugLimits = { output: 128 * 1024, threads: 64, frames: 64, scopes: 12, values: 120, points: 256 };
+export const debugLimits = { sessions: 8, output: 128 * 1024, threads: 64, frames: 64, scopes: 12, values: 120, points: 256 };
 
 export function debugText(value: unknown, limit = 256) {
   return typeof value === 'string' ? value.slice(0, limit).replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim() : '';

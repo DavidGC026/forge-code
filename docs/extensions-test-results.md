@@ -7,47 +7,52 @@ revisa la [matriz de compatibilidad](./extensions-compatibility.md).
 Los contratos SSH incluyen un transporte de prueba. La sesión con OpenSSH se documenta
 por separado en el [progreso del entorno remoto](./extensions-phase9-progress.md).
 
-Contratos aprobados · 834 de 834.
-Grupos de escritorio aprobados · 17 de 17.
+Contratos aprobados · 888 de 888.
+Grupos de escritorio aprobados · 22 de 22.
 
 ## all · linux x64 · Node 26.15.0
 
 **Ejecución correcta**
 
-Forge Code 1.1.1 · API objetivo 1.85.0 · 2026-12-29
+Forge Code 1.1.1 · API objetivo 1.85.0 · 2026-12-30
 
 | Área | Aprobadas | Fallidas o canceladas | Omitidas o pendientes |
 | --- | ---: | ---: | ---: |
 | Confianza y permisos | 46 | 0 | 0 |
-| Configuración y documentos | 139 | 0 | 0 |
-| Editor y empaquetado | 77 | 0 | 0 |
+| Configuración y documentos | 150 | 0 | 0 |
+| Editor y empaquetado | 82 | 0 | 0 |
 | Entradas generadas | 3 | 0 | 0 |
-| Lenguajes y diagnósticos | 61 | 0 | 0 |
-| Proceso y comunicación | 195 | 0 | 0 |
-| SSH | 21 | 0 | 0 |
-| Terminal, tareas, pruebas y depuración | 52 | 0 | 0 |
+| Lenguajes y diagnósticos | 68 | 0 | 0 |
+| Proceso y comunicación | 204 | 0 | 0 |
+| SSH | 22 | 0 | 0 |
+| Terminal, tareas, pruebas y depuración | 63 | 0 | 0 |
 | Tienda y paquetes | 79 | 0 | 0 |
-| Vistas web, editores y cuadernos | 34 | 0 | 0 |
-| Vistas y acciones | 96 | 0 | 0 |
-| Worker y documentos virtuales | 31 | 0 | 0 |
+| Vistas web, editores y cuadernos | 35 | 0 | 0 |
+| Vistas y acciones | 103 | 0 | 0 |
+| Worker y documentos virtuales | 33 | 0 | 0 |
 
-Huella del código y las pruebas · `df4cd227f510574139aa27ec7a787e67a0825cf17883f1c82f68dcc2cf451f15`
+Huella del código y las pruebas · `f07df0c16604d6f9005d96dc395110dffa36014054878a2a70cc5611ed91d2e8`
 
 
 ## desktop · linux x64 · Node 26.15.0
 
 **Ejecución correcta**
 
-Forge Code 1.1.1 · API objetivo 1.85.0 · 2026-12-29
+Forge Code 1.1.1 · API objetivo 1.85.0 · 2026-12-30
 
 | Área | Aprobadas | Fallidas o canceladas | Omitidas o pendientes |
 | --- | ---: | ---: | ---: |
 | Activación y compatibilidad de módulos | 1 | 0 | 0 |
+| Controles de entrada persistentes | 1 | 0 | 0 |
+| Submenús y acciones sobre archivos | 1 | 0 | 0 |
+| Ajustes por lenguaje | 1 | 0 | 0 |
+| Símbolos de proyecto y jerarquías | 1 | 0 | 0 |
 | Extensiones en dos ventanas | 1 | 0 | 0 |
 | Lenguaje TypeScript | 1 | 0 | 0 |
 | Validación JSON | 1 | 0 | 0 |
 | Tareas de proyecto | 1 | 0 | 0 |
 | Cobertura de pruebas | 1 | 0 | 0 |
+| Puntos de interrupción y sesiones de depuración | 1 | 0 | 0 |
 | Tareas antes y después de depurar | 1 | 0 | 0 |
 | Tareas, pruebas y depuración | 1 | 0 | 0 |
 | Vistas web | 1 | 0 | 0 |
@@ -63,7 +68,7 @@ Forge Code 1.1.1 · API objetivo 1.85.0 · 2026-12-29
 ### Observaciones del proceso real
 
 - Incidentes del proceso compartido durante la prueba de recuperación · 4
-- Tiempo de activación de `forge-tests.status` después de la recuperación · 4 ms
-- Llamadas de `forge-tests.unsupported` detectadas a `vscode.window.createInputBox` · 1
+- Tiempo de activación de `forge-tests.status` después de la recuperación · 5 ms
+- Llamadas de `forge-tests.unsupported` detectadas a `vscode.window.registerTerminalLinkProvider` · 1
 
-Huella del código y las pruebas · `df4cd227f510574139aa27ec7a787e67a0825cf17883f1c82f68dcc2cf451f15`
+Huella del código y las pruebas · `f07df0c16604d6f9005d96dc395110dffa36014054878a2a70cc5611ed91d2e8`

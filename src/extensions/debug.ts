@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { DebugChoice, DebugRequest, DebugSnapshot } from '../../electron/extensions/domain/debug';
-import type { DebugControl } from '../../electron/extensions/domain/debug-session';
+import { debugLimits, type DebugControl } from '../../electron/extensions/domain/debug-session';
 import { useStore } from '../store';
 import { contextKeys } from './contextKeys';
 
@@ -12,7 +12,7 @@ type Display = {
   error?: string;
 };
 export const useDebug = create<Display>(() => ({
-  view: { revision: -1, choices: [], points: [], loading: false, available: false, output: '' }, pending: false,
+  view: { revision: -1, choices: [], points: [], sessions: [], loading: false, available: false, output: '' }, pending: false,
 }));
 const get = useDebug.getState;
 const set = useDebug.setState;
@@ -20,6 +20,7 @@ const set = useDebug.setState;
 export async function debugRequest(query: DebugRequest) {
   try {
     const response = await window.electronAPI.ext.debug.request(query);
+    if ('session' in query && query.session !== get().view.session?.key) return response;
     if (response === false && !['refresh', 'location', 'variables'].includes(query.action))
       set({ error: 'El depurador no pudo completar la acción.' });
     else if (response !== false) set({ error: undefined });
@@ -42,7 +43,7 @@ function showDebugger() {
 
 export async function startDebugging() {
   const { view, choice, pending } = get();
-  if (!view.available || view.session || pending || view.loading) return;
+  if (!view.available || view.sessions.length >= debugLimits.sessions || pending || view.loading) return;
   showDebugger();
   if (!choice) {
     await debugRequest({ action: 'refresh' });
@@ -97,7 +98,7 @@ export function watchDebug() {
       ?? view.choices[0];
     set({ view, choice, ...(!view.available && { error: undefined, pending: false }) });
     contextKeys.set('inDebugMode', !!session);
-    if (session && session.key !== previous.view.session?.key) {
+    if (session && !previous.view.sessions.some(row => row.key === session.key)) {
       showDebugger();
       useStore.getState().setBottomTab('debug');
     }

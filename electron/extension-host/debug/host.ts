@@ -15,7 +15,10 @@ export type DebugContext = {
   descriptor(owner: string): ExtensionHostDescriptor | undefined;
   file(): string | undefined;
 };
-type Active = { handle: number; session: DebugSessionApi; wire?: DapSession; started: boolean };
+type Active = {
+  handle: number; session: DebugSessionApi; wire?: DapSession; started: boolean;
+  output: string; timer?: ReturnType<typeof setTimeout>;
+};
 type BreakChanges = { added: Breakpoint[]; removed: Breakpoint[]; changed: Breakpoint[] };
 type CustomEvent = { session: DebugSessionApi; event: string; body: Message };
 
@@ -35,13 +38,13 @@ class OwnerDebug {
   private custom = new EventEmitter<CustomEvent>();
   private changed = new EventEmitter<BreakChanges>();
   private active?: Active;
-  private pending = false;
+  private focused?: DebugSessionApi;
+  private sessions = new Map<number, Active>();
+  private pending = new Set<number>();
   private disposed = false;
-  private output = '';
   private user: DebugPoint[] = [];
   private mirror: SourceBreakpoint[] = [];
   private items: Breakpoint[] = [];
-  private timer?: ReturnType<typeof setTimeout>;
 
   constructor(private owner: string, private ports: FeaturePorts, private workspace: string | null,
     context: DebugContext | undefined, private next: () => number) {
@@ -72,7 +75,9 @@ class OwnerDebug {
       startDebugging: (_folder: unknown, config: string | Configuration, options?: { noDebug?: boolean }) =>
         this.start(config, options?.noDebug === true),
       stopDebugging: async (session?: DebugSessionApi) => {
-        if (this.active && (!session || session.id === this.active.session.id)) await this.stop(this.active);
+        const entries = [...this.sessions.values()].filter(entry => !session || entry.session.id === session.id);
+        if (!session) this.cancelPending();
+        await Promise.all(entries.map(entry => this.stop(entry)));
       },
       asDebugSourceUri: (source: { path?: string }) => {
         if (!source?.path || !this.workspace) throw new Error('El origen no es un archivo local.');
@@ -94,7 +99,9 @@ class OwnerDebug {
     }
     if (!changed.length) return;
     this.changed.fire({ added: add ? changed : [], removed: add ? [] : changed, changed: [] });
-    void this.active?.wire?.sync().catch(() => this.append('No se pudieron aplicar los puntos de interrupción.\n'));
+    for (const entry of this.sessions.values()) {
+      void entry.wire?.sync().catch(() => this.append('No se pudieron aplicar los puntos de interrupción.\n', entry));
+    }
   }
   private setPoints(points: DebugPoint[]) {
     const old = this.mirror;
@@ -108,34 +115,48 @@ class OwnerDebug {
     if (added.length || removed.length) this.changed.fire({ added, removed, changed: [] });
   }
 
-  private append(text: string) {
-    if (!this.active || typeof text !== 'string') return;
-    this.output = (this.output + text.slice(-debugLimits.output)).slice(-debugLimits.output);
-    this.schedule();
+  private current(entry: Active) { return this.sessions.get(entry.handle) === entry; }
+
+  private append(text: string, entry = this.active) {
+    if (!entry || !this.current(entry) || typeof text !== 'string') return;
+    entry.output = (entry.output + text.slice(-debugLimits.output)).slice(-debugLimits.output);
+    this.schedule(entry);
   }
-  private schedule() {
-    if (this.timer || this.disposed) return;
-    this.timer = setTimeout(() => {
-      this.timer = undefined;
-      const entry = this.active;
-      if (!entry?.wire) return;
+  private schedule(entry: Active) {
+    if (entry.timer || this.disposed) return;
+    entry.timer = setTimeout(() => {
+      entry.timer = undefined;
+      if (!entry.wire || !this.current(entry)) return;
       this.notify({ kind: 'state', session: entry.handle, state: entry.wire.snapshot(),
-        output: this.output, verified: entry.wire.breakpoints.snapshot() });
+        output: entry.output, verified: entry.wire.breakpoints.snapshot() });
     }, 20);
-    this.timer.unref?.();
+    entry.timer.unref?.();
   }
+
+  /** A session which is still starting takes the focus once it is ready. */
+  private refocus() {
+    if (this.active && !this.active.started) return;
+    const session = this.active?.session;
+    if (session === this.focused) return;
+    this.focused = session;
+    this.focus.fire(session);
+  }
+
+  private cancelPending() {
+    for (const handle of this.pending) this.notify({ kind: 'cancel', session: handle });
+    this.pending.clear();
+  }
+
   private finish(entry: Active, error?: Error) {
-    if (this.active !== entry) return;
-    clearTimeout(this.timer);
-    this.timer = undefined;
-    this.active = undefined;
-    this.setPoints([]);
-    this.notify({ kind: 'end', session: entry.handle, output: this.output, started: entry.started && !this.disposed,
+    if (!this.current(entry)) return;
+    clearTimeout(entry.timer);
+    this.sessions.delete(entry.handle);
+    if (this.active === entry) this.active = [...this.sessions.values()].pop();
+    if (!this.sessions.size) this.setPoints([]);
+    this.notify({ kind: 'end', session: entry.handle, output: entry.output, started: entry.started && !this.disposed,
       error: error && 'No se pudo completar la sesión de depuración.' });
-    if (entry.started) {
-      this.terminated.fire(entry.session);
-      this.focus.fire(undefined);
-    }
+    if (entry.started) this.terminated.fire(entry.session);
+    this.refocus();
   }
   private async stop(entry: Active) {
     if (entry.wire) await entry.wire.stop();
@@ -144,61 +165,66 @@ class OwnerDebug {
 
   private async start(input: string | number | Configuration, noDebug = false) {
     if (!this.workspace || this.disposed) throw new Error('La depuración requiere una carpeta local de confianza.');
-    if (this.pending || this.active) return false;
-    this.pending = true;
+    if (this.pending.size + this.sessions.size >= debugLimits.sessions) return false;
+    const handle = this.next();
+    this.pending.add(handle);
     try {
       const configuration = await limited(this.configs.resolve(input));
-      if (!configuration || this.disposed) return false;
+      if (!configuration || this.disposed || !this.pending.has(handle)) return false;
       const { preLaunchTask: before, postDebugTask: after } = configuration;
       if ((before !== undefined && !debugTaskName(before)) || (after !== undefined && !debugTaskName(after)))
         throw new Error('Las tareas de depuración deben indicarse por nombre.');
       if (noDebug) configuration.noDebug = true;
       const { type, name } = configuration;
-      const handle = this.next();
-      const response = await this.send({ kind: 'reserve', name, type, session: handle, before, after }) as { points?: DebugPoint[] };
+      const response = await this.send({ kind: 'reserve', name, type, session: handle, before, after }) as { points?: DebugPoint[]; selected?: boolean };
       if (!Array.isArray(response?.points)) return false;
-      if (this.disposed) { this.notify({ kind: 'end', session: handle, output: '' }); return false; }
+      if (this.disposed || !this.pending.delete(handle)) { this.notify({ kind: 'end', session: handle, output: '' }); return false; }
       this.setPoints(response.points);
-      this.output = '';
       const session: DebugSessionApi = {
         type, name, id: randomUUID(), configuration, workspaceFolder: this.configs.folder,
         customRequest: async (command, args) => {
-          if (!entry.wire || this.active !== entry) throw new Error('Sesión inactiva.');
+          if (!entry.wire || !this.current(entry)) throw new Error('Sesión inactiva.');
           return entry.wire.custom(command, args);
         },
-        getDebugProtocolBreakpoint: async point => entry.wire?.breakpoints.get(point),
+        getDebugProtocolBreakpoint: async point => this.current(entry) ? entry.wire?.breakpoints.get(point) : undefined,
       };
-      const entry: Active = { session, handle, started: false };
-      this.active = entry;
+      const entry: Active = { session, handle, started: false, output: '' };
+      this.sessions.set(handle, entry);
+      if (response.selected !== false || !this.active) this.active = entry;
       try {
         const adapter = await limited(this.configs.adapter(session));
-        if (this.active !== entry || this.disposed) return false;
+        if (!this.current(entry) || this.disposed) return false;
         entry.wire = new DapSession({
           type, workspace: this.workspace, configuration, ...adapter, points: () => this.user,
-          breakpoints: () => this.items, output: text => this.append(text), changed: () => this.schedule(),
+          breakpoints: () => this.items, output: text => this.append(text, entry), changed: () => this.schedule(entry),
           custom: (event, body) => this.custom.fire({ session, event, body }),
           ended: error => this.finish(entry, error),
         });
-        if (!await entry.wire.start() || this.active !== entry) return false;
+        if (!await entry.wire.start() || !this.current(entry)) return false;
         entry.started = true;
         this.started.fire(session);
-        this.focus.fire(session);
-        this.schedule();
+        this.refocus();
+        this.schedule(entry);
         return true;
       } catch (error) {
         this.finish(entry, error instanceof Error ? error : new Error('Adaptador inválido.'));
         return false;
       }
-    } finally { this.pending = false; }
+    } finally { this.pending.delete(handle); }
   }
 
   async accept(query: HostDebugRequest) {
     if (!this.workspace || this.disposed) return false;
     if (query?.action === 'list') return limited(this.configs.list());
     if (query?.action === 'launch') return this.start(query.ticket);
-    const entry = this.active;
-    if (!entry || entry.handle !== query?.session) return false;
-    if (query.action === 'clear') { this.output = ''; this.schedule(); return true; }
+    const entry = this.sessions.get(query?.session);
+    if (!entry) return false;
+    if (query.action === 'select') {
+      this.active = entry;
+      this.refocus();
+      return true;
+    }
+    if (query.action === 'clear') { entry.output = ''; this.schedule(entry); return true; }
     if (query.action === 'points') {
       this.setPoints(query.points);
       await entry.wire?.sync();
@@ -209,11 +235,13 @@ class OwnerDebug {
   }
 
   dispose() {
+    this.cancelPending();
     this.disposed = true;
-    clearTimeout(this.timer);
     this.configs.dispose();
-    if (this.active?.wire) this.active.wire.dispose();
-    if (this.active) this.finish(this.active);
+    for (const entry of [...this.sessions.values()]) {
+      entry.wire?.dispose();
+      this.finish(entry);
+    }
     for (const event of [this.started, this.terminated, this.focus, this.custom, this.changed]) event.dispose();
   }
 }

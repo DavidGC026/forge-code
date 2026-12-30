@@ -6,7 +6,7 @@ import {
 import { debugControl, debugRequest, startDebugging, toggleBreakpoint, useDebug } from '../../extensions/debug';
 import { useStore } from '../../store';
 import type { ActiveDebug } from '../../../electron/extensions/domain/debug';
-import type { DebugStep } from '../../../electron/extensions/domain/debug-session';
+import { debugLimits, type DebugStep } from '../../../electron/extensions/domain/debug-session';
 import DebugVariables from './DebugVariables';
 
 const tool = 'shrink-0 p-1 rounded text-forge-text/85 hover:text-forge-accent hover:bg-white/5 disabled:opacity-40';
@@ -70,34 +70,46 @@ function Session({ session }: { session: ActiveDebug }) {
 
 export default function ExtensionDebug() {
   const { view, choice, error, pending } = useDebug();
-  const { available, session, loading, points, choices } = view;
+  const { available, session, sessions, loading, points, choices } = view;
+  const start = session ? 'Iniciar otra sesión' : 'Iniciar depuración (F5)';
+  const full = sessions.length >= debugLimits.sessions;
   useEffect(() => {
-    if (available && !useDebug.getState().view.session) void debugRequest({ action: 'refresh' });
+    if (available && !useDebug.getState().view.loading) void debugRequest({ action: 'refresh' });
   }, [available]);
   if (!available) return null;
   return <section aria-label="Depuración" className="pb-2 mb-3 border-b border-forge-border/70">
     <div className={header}>
       <Bug size={14} /><h3 className="flex-1">Depurar</h3>
-      {!session && <button className={tool} title="Actualizar configuraciones" aria-label="Actualizar configuraciones"
+      <button className={tool} title="Actualizar configuraciones" aria-label="Actualizar configuraciones"
         disabled={loading || pending} onClick={() => void debugRequest({ action: 'refresh' })}>
         <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-      </button>}
+      </button>
     </div>
-    {session ? <Session session={session} /> : <>
-      <div className="flex items-center gap-1">
-        <button disabled={loading || pending || !choice} aria-label="Iniciar depuración (F5)" title="Iniciar depuración (F5)"
-          onClick={() => void startDebugging()} className={tool}><Play className="text-emerald-400" size={15} /></button>
-        <select className={select} title={choice?.owner} aria-label="Configuración de depuración"
-          disabled={loading || pending || !choices.length} value={choice?.key ?? ''}
-          onChange={e => useDebug.setState({ choice: choices.find(row => row.key === Number(e.target.value)), error: undefined })}>
-          {!choices.length && <option value="">{loading ? 'Buscando…' : 'Sin configuraciones'}</option>}
-          {choices.map(item => <option key={item.key} value={item.key}>{item.name} · {sources[item.from]}</option>)}
+    <div className="flex items-center gap-1">
+      <button disabled={loading || pending || !choice || full} aria-label={start} title={start}
+        onClick={() => void startDebugging()} className={tool}><Play className="text-emerald-400" size={15} /></button>
+      <select className={select} title={choice?.owner} aria-label="Configuración de depuración"
+        disabled={loading || pending || !choices.length} value={choice?.key ?? ''}
+        onChange={e => useDebug.setState({ choice: choices.find(row => row.key === Number(e.target.value)), error: undefined })}>
+        {!choices.length && <option value="">{loading ? 'Buscando…' : 'Sin configuraciones'}</option>}
+        {choices.map(item => <option key={item.key} value={item.key}>{item.name} · {sources[item.from]}</option>)}
+      </select>
+    </div>
+    {(!session || pending || full) && <p className="text-[11px] mt-1 text-forge-text/70">
+      {full ? 'Detén una sesión para iniciar otra.' : pending ? 'Iniciando depuración…' : 'Pulsa F9 para marcar una línea.'}
+    </p>}
+    {session && <div className="mt-2">
+      {sessions.length > 1 && <label className="flex flex-col gap-1 mb-2">
+        <span className="text-[11px] text-forge-text/75">Sesión activa · {sessions.length}</span>
+        <select className={select} aria-label="Sesión activa" title={session.owner} value={session.key}
+          onChange={e => void debugRequest({ action: 'select', session: Number(e.target.value) })}>
+          {sessions.map(row => <option key={row.key} value={row.key}>
+            {row.name} · #{row.key} · {status[row.phase]}
+          </option>)}
         </select>
-      </div>
-      <p className="text-[11px] mt-1 text-forge-text/70">
-        {pending ? 'Iniciando depuración…' : 'Pulsa F9 para marcar una línea.'}
-      </p>
-    </>}
+      </label>}
+      <Session key={session.key} session={session} />
+    </div>}
     {(error || view.error) && <p role="alert" className="text-forge-gold text-[11px] py-1">{view.error || error}</p>}
     {!!points.length && <>
       <div className={header}>

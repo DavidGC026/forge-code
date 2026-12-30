@@ -33,7 +33,9 @@ async function run({ evaluate, wait, click, key }, workspace) {
   await click('Ejecutar');
   const select = 'document.querySelector("select[aria-label=\'Configuración de depuración\']")';
   const choose = async title => {
-    await wait('el selector de configuración', select + '?.disabled === false');
+    // The selector stays available during a session. The label of the start
+    // button tells when the window has received the end of the previous one.
+    await wait('el inicio disponible', 'document.querySelector("button[aria-label=\'Iniciar depuración (F5)\']")?.disabled === false');
     await evaluate('(() => { const el = ' + select + '; el.value = [...el.options].find(o => o.textContent.startsWith(' +
       JSON.stringify(title + ' · Proyecto') + ')).value; el.dispatchEvent(new Event("change",{bubbles:true})) })()');
     await key('F5');

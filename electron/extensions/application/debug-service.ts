@@ -1,10 +1,10 @@
 import { DebugPoints, type PointStore } from './debug-points';
-import { stripVTControlCharacters } from 'util';
+import { DebugSessions, type DebugEntry as Entry } from './debug-sessions';
 import {
-  debugLimits, debugNumber, debugText, emptyInspection, readDebugState, readValues, type DebugControl, type DebugPoint,
+  debugNumber, debugText, emptyInspection, readValues, type DebugControl, type DebugPoint,
 } from '../domain/debug-session';
 import {
-  debugTaskLimit, debugTaskName, debugType, type ActiveDebug, type DebugChoice, type DebuggerContribution, type DebugOffer, type DebugRequest,
+  debugTaskLimit, debugTaskName, debugType, type DebugChoice, type DebuggerContribution, type DebugOffer, type DebugRequest,
   type DebugResponse, type DebugSnapshot, type DebugUpdate, type HostDebugRequest,
 } from '../domain/debug';
 import { executionTarget, type LocationAccess } from './execution-target';
@@ -19,13 +19,7 @@ type Options = LocationAccess & {
   changed(): void;
   send(owner: string, payload: HostDebugRequest): Promise<unknown>;
 };
-type Entry = { view: ActiveDebug; handle: number; after?: string; hook?: AbortController };
 type Configuration = { choice: DebugChoice; ticket: number };
-
-function output(text: unknown) {
-  return typeof text === 'string' ? stripVTControlCharacters(text.slice(-debugLimits.output))
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '') : '';
-}
 
 function control(data: DebugControl): DebugControl | null {
   const action = data.action;
@@ -48,39 +42,39 @@ export class DebugService {
   private registered = new Set<string>();
   private choices = new Map<number, Configuration>();
   private readonly marks: DebugPoints;
-  private points: DebugPoint[] = [];
-  private active?: Entry;
+  private readonly sessions = new DebugSessions();
+  private get active() { return this.sessions.active; }
+  private get points() { return this.marks.values; }
   private loading = false;
-  private output = '';
   private error?: string;
   constructor(private options: Options) {
     this.marks = new DebugPoints(options, async () => {
-      this.points = this.marks.values;
+      const entries = [...this.sessions.entries.values()];
+      for (const entry of entries) entry.verified = [];
       this.changed();
-      const entry = this.active;
-      if (!entry || entry.hook) return;
-      try { await this.options.send(entry.view.owner, { action: 'points', session: entry.handle, points: this.points }); }
-      catch {
-        if (entry === this.active) {
-          this.error = 'No se pudieron comunicar los puntos al depurador.';
+      await Promise.all(entries.map(async entry => {
+        if (entry.hook || !this.sessions.has(entry)) return;
+        try {
+          const ok = await this.options.send(entry.view.owner, { action: 'points', session: entry.handle, points: this.points });
+          if (ok !== false) return;
+        } catch { /* A second adapter should still receive this change. */ }
+        if (this.sessions.has(entry)) {
+          this.error = 'No se pudieron comunicar los puntos a «' + entry.view.name + '».';
           this.changed();
         }
-      }
+      }));
     });
   }
 
   listen() { return this.marks.listen(); }
 
   begin(records: DebugOwner[]) {
-    this.active?.hook?.abort();
+    this.sessions.reset();
     this.owners = new Set(records.map(record => record.id));
     this.declarations.clear();
     this.registered.clear();
     this.choices.clear();
-    this.points = [];
     this.marks.begin(records.length > 0);
-    this.output = '';
-    this.active = undefined;
     this.loading = false;
     this.error = undefined;
     for (const record of records) {
@@ -94,11 +88,13 @@ export class DebugService {
   private allowed() { return this.options.trusted() && !!this.options.workspace(); }
   private changed() { this.revision++; this.options.changed(); }
   snapshot(): DebugSnapshot {
-    if (!this.allowed()) return { revision: this.revision, available: false, loading: false, choices: [], points: [], output: '' };
+    if (!this.allowed()) return { revision: this.revision, available: false, loading: false, choices: [], points: [], sessions: [], output: '' };
     return {
       revision: this.revision, available: !!(this.declarations.size || this.registered.size || this.active),
       loading: this.loading, choices: Array.from(this.choices.values(), entry => entry.choice),
-      points: this.points, output: this.output, error: this.error ?? this.marks.warning, session: this.active?.view,
+      points: this.active?.verified.length ? this.active.verified : this.points,
+      output: this.active?.output ?? this.sessions.lastOutput, error: this.error ?? this.marks.warning,
+      session: this.active?.view, sessions: this.sessions.list(),
     };
   }
 
@@ -121,7 +117,7 @@ export class DebugService {
         return this.marks.ready.then(() => owners === this.owners ? this.update(owner, change) : false);
       }
       const name = debugText(change.name);
-      if (!name || !debugType(change.type) || this.active ||
+      if (!name || !debugType(change.type) ||
           (!this.declarations.has(owner) && !this.registered.has(owner))) return false;
       const { before, after } = change;
       if ((before !== undefined && !debugTaskName(before)) || (after !== undefined && !debugTaskName(after)) ||
@@ -130,40 +126,46 @@ export class DebugService {
         this.changed();
         return false;
       }
-      this.output = '';
+      const entry = this.sessions.open(this.next++, owner, handle, change.type, name, after);
+      if (!entry) return false;
       this.error = undefined;
-      this.active = { handle, after, view: {
-        owner, key: this.next++, type: change.type, name, ...emptyInspection(), phase: 'starting',
-        sequence: 0, canStepBack: false, canRestart: false,
-      } };
-      if (before) return this.before(this.active, before);
+      if (before) return this.before(entry, before);
       this.changed();
       return { points: this.points };
     }
-    const entry = this.active;
-    if (!entry || entry.hook || entry.view.owner !== owner || entry.handle !== handle) return false;
+    const entry = this.sessions.find(owner, handle);
+    if (!entry) return false;
+    if (entry.hook) {
+      if (change.kind !== 'cancel') return false;
+      entry.hook.abort();
+      return true;
+    }
     if (change.kind === 'state') {
-      const state = readDebugState(change.state);
-      if (!state || state.sequence < entry.view.sequence || !Array.isArray(change.verified)) return false;
-      entry.view = { ...entry.view, ...state };
-      const verified = change.verified.slice(0, debugLimits.points);
-      this.points = this.points.map(point => {
-        const known = verified.find(item => item?.line === point.line && item?.path === point.path);
-        return { ...point, verified: known && known.verified === true };
-      });
+      if (!this.sessions.state(entry, change, this.points)) return false;
     } else if (change.kind === 'end') {
-      this.error = debugText(change.error) || undefined;
-      this.points = this.points.map(({ path, line }) => ({ path, line }));
+      this.sessions.ending(entry, change.output);
+      const error = debugText(change.error);
+      if (error) this.error = entry.view.name + ' · ' + error;
       if (change.started === true && entry.after) {
-        this.output = output(change.output);
         void this.after(entry, entry.after);
         return true;
       }
-      this.active = undefined;
+      this.close(entry);
     } else return false;
-    this.output = output(change.output);
     this.changed();
     return true;
+  }
+
+  /** Each owner follows the session shown in the window. Selections are sent
+   * in the order they happen, so the last one wins on both sides. */
+  private async follow(entry = this.active) {
+    if (!entry || entry.hook) return true;
+    return await this.options.send(entry.view.owner, { action: 'select', session: entry.handle }) === true;
+  }
+  private close(entry: Entry) {
+    const selected = entry === this.active;
+    this.sessions.close(entry);
+    if (selected) void this.follow().catch(() => undefined);
   }
 
   private async hook(entry: Entry, phase: 'before' | 'after', name: string) {
@@ -181,7 +183,7 @@ export class DebugService {
       success = await Promise.race([this.options.runTask!(name, signal), aborted]) === true && !signal.aborted;
     } catch { /* Keep project details out of the session error. */ }
     finally { clearTimeout(timer); }
-    if (entry !== this.active) return false;
+    if (!this.sessions.has(entry)) return false;
     const ok = success && this.allowed();
     if (!ok) {
       const label = phase === 'before' ? 'previa' : 'posterior';
@@ -192,23 +194,23 @@ export class DebugService {
 
   private async before(entry: Entry, name: string) {
     const ready = await this.hook(entry, 'before', name);
-    if (entry !== this.active) return false;
+    if (!this.sessions.has(entry)) return false;
     entry.hook = undefined;
     entry.view = { ...entry.view, task: undefined };
-    if (!ready) this.active = undefined;
+    if (!ready) this.close(entry);
     this.changed();
-    return ready ? { points: this.points } : false;
+    return ready ? { points: this.points, ...(entry !== this.active && { selected: false }) } : false;
   }
 
   private async after(entry: Entry, name: string) {
     await this.hook(entry, 'after', name);
-    if (entry !== this.active) return;
-    this.active = undefined;
+    if (!this.sessions.has(entry)) return;
+    this.close(entry);
     this.changed();
   }
 
   private async refresh() {
-    if (this.loading || this.active) return false;
+    if (this.loading) return false;
     const owners = this.owners;
     const valid = () => this.allowed() && this.owners === owners;
     this.loading = true;
@@ -250,10 +252,22 @@ export class DebugService {
     const owners = this.owners;
     try {
       if (query.action === 'refresh') return await this.refresh();
+      if (query.action === 'select') {
+        const entry = this.sessions.entries.get(query.session);
+        if (!entry) return false;
+        if (entry === this.active) return true;
+        this.sessions.active = entry;
+        this.error = undefined;
+        this.changed();
+        return await this.follow() && this.sessions.has(entry);
+      }
       if (query.action === 'clear') {
-        if (this.active && !this.active.hook) await this.options.send(this.active.view.owner, { action: 'clear', session: this.active.handle });
-        if (owners !== this.owners) return false;
-        this.output = '';
+        const entry = this.active;
+        if (query.session !== undefined && query.session !== entry?.view.key) return false;
+        if (entry && !entry.hook) await this.options.send(entry.view.owner, { action: 'clear', session: entry.handle });
+        if (owners !== this.owners || entry !== this.active) return false;
+        if (entry) entry.output = '';
+        else this.sessions.lastOutput = '';
         this.error = undefined;
         this.changed();
         return true;
@@ -262,10 +276,10 @@ export class DebugService {
       if (query.action === 'removeAll') return await this.marks.mark();
       if (query.action === 'launch') {
         const config = this.choices.get(query.key);
-        if (this.active || this.loading || !config) return false;
+        if (this.sessions.full || this.loading || !config) return false;
         const result = await this.options.send(config.choice.owner, { action: 'launch', ticket: config.ticket });
         if (owners !== this.owners || !this.allowed()) return false;
-        if (result !== true && !this.active) {
+        if (result !== true) {
           this.error ??= 'No se pudo iniciar la configuración seleccionada.';
           this.changed();
         }
@@ -283,7 +297,7 @@ export class DebugService {
       const response = await this.options.send(entry.view.owner, { ...command, session: entry.handle });
       if (owners !== this.owners || !this.allowed()) return false;
       if (query.action === 'stop') return response === true;
-      if (this.active !== entry) return false;
+      if (!this.sessions.has(entry)) return false;
       if (query.action === 'location') {
         const target = await executionTarget(this.options, entry.view.owner, response);
         return target && this.active === entry && entry.view.phase === 'paused' ? target : false;

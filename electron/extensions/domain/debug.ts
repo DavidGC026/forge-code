@@ -58,12 +58,15 @@ export type DebugTask = { name: string; phase: 'before' | 'after' };
 export type DebugOffer = { name: string; type: string; ticket: number; from: 'project' | 'provider' | 'extension' };
 export type DebugChoice = Omit<DebugOffer, 'ticket'> & { key: number; owner: string };
 export type ActiveDebug = DebugState & { task?: DebugTask; key: number; name: string; type: string; owner: string };
+export type DebugSummary = Pick<ActiveDebug, 'key' | 'type' | 'name' | 'owner' | 'phase'>;
 export type DebugSnapshot = {
   revision: number; available: boolean; loading: boolean; choices: DebugChoice[];
-  points: DebugPoint[]; session?: ActiveDebug; error?: string; output: string;
+  points: DebugPoint[]; sessions: DebugSummary[]; session?: ActiveDebug; error?: string; output: string;
 };
 export type DebugRequest =
-  | { action: 'refresh' | 'clear' | 'removeAll' }
+  | { action: 'refresh' | 'removeAll' }
+  | { action: 'clear'; session?: number }
+  | { action: 'select'; session: number }
   | { action: 'launch'; key: number }
   | { action: 'toggle'; path: string; line: number }
   | ({ session: number } & DebugControl);
@@ -71,10 +74,12 @@ export type HostDebugRequest =
   | { action: 'list' }
   | { action: 'launch'; ticket: number }
   | { action: 'clear'; session: number }
+  | { action: 'select'; session: number }
   | { action: 'points'; session: number; points: DebugPoint[] }
   | ({ session: number } & DebugControl);
 export type DebugUpdate =
   | { kind: 'providers'; available: boolean }
+  | { kind: 'cancel'; session: number }
   | { kind: 'reserve'; session: number; name: string; type: string; before?: string; after?: string }
   | { kind: 'state'; session: number; state: DebugState; verified: DebugPoint[]; output: string }
   | { kind: 'end'; session: number; output: string; error?: string; started?: boolean };

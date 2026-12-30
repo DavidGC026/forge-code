@@ -3,6 +3,13 @@ import { ChevronRight, Eraser } from 'lucide-react';
 import { debugControl, debugRequest, useDebug } from '../../extensions/debug';
 
 export default function DebugConsole() {
+  const sessions = useDebug(state => state.view.sessions);
+  // Preserve history and drafts when switching sessions. Unmount them on close.
+  return sessions.length ? <>{sessions.map(item =>
+    <SessionConsole key={item.key} id={item.key} />)}</> : <SessionConsole />;
+}
+
+function SessionConsole({ id }: { id?: number }) {
   const { session, output } = useDebug(state => state.view);
   const [input, setInput] = useState('');
   const [history, setHistory] = useState<string[]>([]);
@@ -10,16 +17,12 @@ export default function DebugConsole() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const log = useRef<HTMLPreElement>(null);
+  const selected = session?.key === id;
   const paused = session?.phase === 'paused';
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [output]);
-  useEffect(() => {
-    setError('');
-    setInput('');
-    setHistory([]);
-    setIndex(0);
-  }, [session?.key]);
+  }, [selected, output]);
+  if (!selected) return null;
 
   const submit = async () => {
     const expression = input.trim();
@@ -40,7 +43,7 @@ export default function DebugConsole() {
       {output || (session ? 'Esperando salida…' : 'Inicia una configuración desde Ejecutar para ver la salida.')}
     </pre>
     <button title="Limpiar consola" aria-label="Limpiar consola" className="absolute right-3 top-1 p-1 hover:text-forge-accent"
-      onClick={() => void debugRequest({ action: 'clear' })}><Eraser size={14} /></button>
+      onClick={() => void debugRequest({ action: 'clear', session: id })}><Eraser size={14} /></button>
     {error && <div role="alert" className="text-forge-gold text-xs px-3">{error}</div>}
     {session && <div className="flex items-center px-2 py-1.5 gap-1 border-t border-forge-border">
       <ChevronRight size={14} className="text-forge-accent" />
