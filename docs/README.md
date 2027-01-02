@@ -12,6 +12,7 @@ extensiones. El mapa del editor (no el de extensiones) está en
 | --- | --- |
 | [app-architecture.md](./app-architecture.md) | Procesos main/preload/renderer, store, IPC, workbench y `.forge/`. |
 | [repositories-and-releases.md](./repositories-and-releases.md) | Remotos GitHub/Gitea, publicación de main y AppImage con SHA-256. |
+| [release-1.2.0.md](./release-1.2.0.md) | Novedades, límites y verificación de la versión publicada. |
 | [brand-and-rename.md](./brand-and-rename.md) | Identidad Forge Code, carpeta local y conservación de perfiles y configuración. |
 | [workbench-design.md](./workbench-design.md) | Diseño del workbench, jerarquía visual y decisiones de interacción. |
 | [CODING_GUIDELINES.md](./CODING_GUIDELINES.md) | Reglas de arquitectura y estilo (límites de tamaño, slices, anti-monolitos). |

@@ -32,10 +32,13 @@ producto ni se publican; los commits integrados se conservan en `main`.
 
 ## Distribución Linux
 
-La publicación **v1.0.0** incluye en ambos servicios:
+La publicación **v1.2.0** ([notas](./release-1.2.0.md)) incluye en ambos servicios:
 
-- `Forge-Code-1.0.0-x86_64.AppImage`
-- `Forge-Code-1.0.0-x86_64.AppImage.sha256`
+- `Forge-Code-1.2.0-x86_64.AppImage`
+- `Forge-Code-1.2.0-x86_64.AppImage.sha256`
+
+La **v1.0.0** sigue disponible con los mismos adjuntos. Las versiones 1.1.0 y
+1.1.1 solo se usaron en local y no tienen etiqueta ni publicación.
 
 Los binarios son adjuntos de Releases; `release/`, builds, dependencias y
 perfiles locales siguen fuera del historial de código.
@@ -43,11 +46,12 @@ perfiles locales siguen fuera del historial de código.
 Tras descargar ambos adjuntos en el mismo directorio:
 
 ```bash
-sha256sum -c Forge-Code-1.0.0-x86_64.AppImage.sha256
-chmod +x Forge-Code-1.0.0-x86_64.AppImage
-./Forge-Code-1.0.0-x86_64.AppImage
+sha256sum -c Forge-Code-1.2.0-x86_64.AppImage.sha256
+chmod +x Forge-Code-1.2.0-x86_64.AppImage
+./Forge-Code-1.2.0-x86_64.AppImage
 ```
 
-La compilación y QA de esta entrega están en
+Las pruebas de la 1.2.0 están en
+[extensions-test-results.md](./extensions-test-results.md) y las de la 1.0.0 en
 [verification-2026-10-31.md](./verification-2026-10-31.md).
 Las descargas de Git dvguzman requieren una sesión con acceso al repositorio.

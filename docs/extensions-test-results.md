@@ -7,38 +7,38 @@ revisa la [matriz de compatibilidad](./extensions-compatibility.md).
 Los contratos SSH incluyen un transporte de prueba. La sesión con OpenSSH se documenta
 por separado en el [progreso del entorno remoto](./extensions-phase9-progress.md).
 
-Contratos aprobados · 888 de 888.
-Grupos de escritorio aprobados · 22 de 22.
+Contratos aprobados · 921 de 921.
+Grupos de escritorio aprobados · 24 de 24.
 
 ## all · linux x64 · Node 26.15.0
 
 **Ejecución correcta**
 
-Forge Code 1.1.1 · API objetivo 1.85.0 · 2026-12-30
+Forge Code 1.2.0 · API objetivo 1.85.0 · 2027-01-02
 
 | Área | Aprobadas | Fallidas o canceladas | Omitidas o pendientes |
 | --- | ---: | ---: | ---: |
 | Confianza y permisos | 46 | 0 | 0 |
-| Configuración y documentos | 150 | 0 | 0 |
-| Editor y empaquetado | 82 | 0 | 0 |
+| Configuración y documentos | 151 | 0 | 0 |
+| Editor y empaquetado | 102 | 0 | 0 |
 | Entradas generadas | 3 | 0 | 0 |
 | Lenguajes y diagnósticos | 68 | 0 | 0 |
 | Proceso y comunicación | 204 | 0 | 0 |
 | SSH | 22 | 0 | 0 |
-| Terminal, tareas, pruebas y depuración | 63 | 0 | 0 |
+| Terminal, tareas, pruebas y depuración | 74 | 0 | 0 |
 | Tienda y paquetes | 79 | 0 | 0 |
-| Vistas web, editores y cuadernos | 35 | 0 | 0 |
+| Vistas web, editores y cuadernos | 36 | 0 | 0 |
 | Vistas y acciones | 103 | 0 | 0 |
 | Worker y documentos virtuales | 33 | 0 | 0 |
 
-Huella del código y las pruebas · `f07df0c16604d6f9005d96dc395110dffa36014054878a2a70cc5611ed91d2e8`
+Huella del código y las pruebas · `9bbc93afcaa783be482169068a287e965cbe7b8eaa1a2f0a4eba1936b046db91`
 
 
 ## desktop · linux x64 · Node 26.15.0
 
 **Ejecución correcta**
 
-Forge Code 1.1.1 · API objetivo 1.85.0 · 2026-12-30
+Forge Code 1.2.0 · API objetivo 1.85.0 · 2027-01-02
 
 | Área | Aprobadas | Fallidas o canceladas | Omitidas o pendientes |
 | --- | ---: | ---: | ---: |
@@ -52,8 +52,10 @@ Forge Code 1.1.1 · API objetivo 1.85.0 · 2026-12-30
 | Validación JSON | 1 | 0 | 0 |
 | Tareas de proyecto | 1 | 0 | 0 |
 | Cobertura de pruebas | 1 | 0 | 0 |
+| Editor dividido | 1 | 0 | 0 |
 | Puntos de interrupción y sesiones de depuración | 1 | 0 | 0 |
 | Tareas antes y después de depurar | 1 | 0 | 0 |
+| Conjuntos y sesiones hijas de depuración | 1 | 0 | 0 |
 | Tareas, pruebas y depuración | 1 | 0 | 0 |
 | Vistas web | 1 | 0 | 0 |
 | Restauración de paneles | 1 | 0 | 0 |
@@ -68,7 +70,7 @@ Forge Code 1.1.1 · API objetivo 1.85.0 · 2026-12-30
 ### Observaciones del proceso real
 
 - Incidentes del proceso compartido durante la prueba de recuperación · 4
-- Tiempo de activación de `forge-tests.status` después de la recuperación · 5 ms
+- Tiempo de activación de `forge-tests.status` después de la recuperación · 6 ms
 - Llamadas de `forge-tests.unsupported` detectadas a `vscode.window.registerTerminalLinkProvider` · 1
 
-Huella del código y las pruebas · `f07df0c16604d6f9005d96dc395110dffa36014054878a2a70cc5611ed91d2e8`
+Huella del código y las pruebas · `9bbc93afcaa783be482169068a287e965cbe7b8eaa1a2f0a4eba1936b046db91`
