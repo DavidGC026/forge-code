@@ -16,6 +16,24 @@ exports.activate = function (context) {
     t.label, t.isActive, t.input instanceof vscode.TabInputWebview ? t.input.viewType :
       t.input instanceof vscode.TabInputText ? 'text' : 'other',
   ]));
+  register('columns', () => vscode.window.tabGroups.all.map(group => [
+    group.viewColumn, group.isActive, group.activeTab?.label, group.tabs.map(tab => tab.label),
+  ]));
+  register('place', async (name, viewColumn, preserveFocus) => {
+    const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, name);
+    return (await vscode.window.showTextDocument(uri, { viewColumn, preserveFocus })).viewColumn;
+  });
+  register('closeIn', column => {
+    const group = vscode.window.tabGroups.all[column - 1];
+    return vscode.window.tabGroups.close(group.activeTab);
+  });
+  register('beside', () => {
+    current = vscode.window.createWebviewPanel('fixture.webview', 'Vista previa',
+      { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }, {});
+    current.webview.html = '<!doctype html><p>Al lado</p>';
+    context.subscriptions.push(current);
+  });
+  register('panel', () => [current.viewColumn, current.visible, current.active]);
   register('send', value => current.webview.postMessage(value));
   register('choose', value => { log.commands.push(value); });
   register('open', (scripts = true, retain = false) => {

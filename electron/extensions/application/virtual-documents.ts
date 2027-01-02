@@ -3,10 +3,11 @@ import { contentScheme, virtualLimits, virtualName, virtualScheme,
 import { RpcError } from '../domain/rpc-protocol';
 import type { MirroredDocument } from './document-mirror';
 
+export type Placement = { preserveFocus: boolean; viewColumn?: number };
 type Ports = {
   trusted(): boolean;
   send(owner: string, event: VirtualEvent): Promise<unknown>;
-  present(uri: string, virtual: VirtualPresentation, preserve: boolean): Promise<boolean>;
+  present(uri: string, virtual: VirtualPresentation, placement: Placement): Promise<boolean>;
   adopted(owner: string, uri: string, document?: MirroredDocument): void;
 };
 type Provider = { owner: string; id: number; scheme: string };
@@ -116,7 +117,7 @@ export class VirtualDocuments {
       for (const item of this.entries.values()) if (entry !== item) size += item.document?.content.length ?? 0;
       if (size > virtualLimits.total) throw new RpcError('INVALID_PAYLOAD', 'Cierra otros documentos virtuales para liberar espacio.');
       entry.document = { uri, content, isDirty: false, version: (previous?.version ?? 0) + 1, languageId: 'plaintext' };
-      if (previous && entry.shown) await this.present(entry, 'change', true);
+      if (previous && entry.shown) await this.present(entry, 'change');
       else if (previous) for (const reader of entry.readers) this.ports.adopted(reader, uri, entry.document);
       return;
     }
@@ -152,20 +153,21 @@ export class VirtualDocuments {
     return (await this.load(owner, uri)).document!;
   }
 
-  async show(owner: string, uri: string, preserve: boolean) {
+  async show(owner: string, uri: string, placement: Placement) {
     const entry = await this.load(owner, uri);
     entry.shown = true;
-    const shown = await this.present(entry, 'open', preserve);
+    const shown = await this.present(entry, 'open', placement);
     if (!shown) this.drop(entry, true);
     return shown && this.live(entry);
   }
 
-  private present(entry: Entry, action: 'open' | 'change' | 'close', preserve: boolean) {
+  private present(entry: Entry, action: 'open' | 'change' | 'close',
+    placement: Placement = { preserveFocus: true }) {
     const { key, uri, document, provider } = entry;
     if (!document || !provider) return Promise.resolve(false);
     const info = { owner: provider.owner, key, revision: document.version };
     return this.ports.present(uri, action === 'close' ? { action, ...info } :
-      { action, ...info, name: virtualName(uri), content: document.content }, preserve);
+      { action, ...info, name: virtualName(uri), content: document.content }, placement);
   }
 
   visible(uri: string) { return this.entries.get(uri)?.shown === true; }
@@ -188,7 +190,7 @@ export class VirtualDocuments {
     if (entry.timer) clearTimeout(entry.timer);
     this.cancel(entry);
     if (!notify || !entry.document) return;
-    if (entry.shown) void this.present(entry, 'close', true).catch(() => {});
+    if (entry.shown) void this.present(entry, 'close').catch(() => {});
     else for (const reader of entry.readers) this.ports.adopted(reader, entry.uri);
   }
 }

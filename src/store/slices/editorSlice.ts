@@ -263,17 +263,6 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
     return true;
   },
 
-  closeOtherTabs: async (id: string) => {
-    const closing = get().openTabs.filter(t => t.id !== id && !t.pinned).map(t => t.id);
-    if (!await get().canClose(closing)) return false;
-    set((state) => {
-      const openTabs = state.openTabs.filter(t => !closing.includes(t.id));
-      const activeTabId = openTabs.some(t => t.id === id) ? id : openTabs[0]?.id ?? null;
-      return { openTabs, activeTabId };
-    });
-    return true;
-  },
-
   closeAllTabs: async () => {
     const closing = get().openTabs.filter(t => !t.pinned).map(t => t.id);
     if (!await get().canClose(closing)) return false;
@@ -284,21 +273,6 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
       return { openTabs, activeTabId };
     });
     return true;
-  },
-
-  closeSavedTabs: () => {
-    set((state) => {
-      const keep = state.openTabs.filter((t) => t.isUnsaved || t.pinned);
-      const stillActive = keep.some((t) => t.id === state.activeTabId);
-      return {
-        openTabs: keep,
-        activeTabId: stillActive
-          ? state.activeTabId
-          : keep.length > 0
-            ? keep[keep.length - 1].id
-            : null,
-      };
-    });
   },
 
   togglePinTab: (tabId: string) => {
@@ -336,11 +310,11 @@ export const createEditorSlice: Slice<EditorSlice> = (set, get) => ({
   },
 
   cycleTab: (direction: 1 | -1) => {
-    const { openTabs, activeTabId } = get();
-    if (openTabs.length < 2) return;
-    const idx = openTabs.findIndex((t) => t.id === activeTabId);
-    const next = openTabs[(idx + direction + openTabs.length) % openTabs.length];
-    get().setActiveTab(next.id);
+    const { editorGroups, focusedGroup, activeTabId } = get();
+    const { tabs } = editorGroups[focusedGroup];
+    if (tabs.length < 2) return;
+    const idx = tabs.indexOf(activeTabId ?? '');
+    get().setActiveTab(tabs[(idx + direction + tabs.length) % tabs.length]);
   },
 
   setActiveTab: (tabId: string) => {

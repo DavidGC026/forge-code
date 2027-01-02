@@ -1,5 +1,6 @@
 import type { BookModel, BookRequest, NotebookSnapshot } from '../../electron/extensions/domain/notebook-protocol';
 import { useStore } from '../store';
+import { groupShowing, type GroupView } from '../store/utils/editorGroups';
 import type { Tab } from '../types';
 
 const idFor = (key: number) => 'notebook:' + key;
@@ -49,6 +50,13 @@ function schedule(tab: Tab) {
       void notebookAction({ key, action: 'edit', content: live.content });
     } else cancel(key);
   }, 100));
+}
+
+/** Notebooks on screen, with the one in the focused group at the end: the
+ * host keeps the last one shown as its active editor. */
+function onScreen({ openTabs, editorGroups, focusedGroup }: GroupView & { openTabs: Tab[] }) {
+  const shown = editorGroups.map(group => openTabs.find(tab => tab.id === group.active)?.notebook);
+  return [...shown.filter((_, index) => index !== focusedGroup), shown[focusedGroup]].filter((book): book is BookModel => !!book);
 }
 
 let publish: ((snapshot: NotebookSnapshot) => void) | undefined;
@@ -119,14 +127,18 @@ export function watchNotebooks() {
       for (const key of timers.keys()) cancel(key);
       return;
     }
-    if (state.openTabs === before.openTabs && state.activeTabId === before.activeTabId) return;
-    const previous = before.openTabs.find(tab => tab.id === before.activeTabId)?.notebook;
-    const next = state.openTabs.find(tab => tab.id === state.activeTabId)?.notebook;
-    if (previous?.key !== next?.key) {
-      if (previous?.online && state.openTabs.some(tab => tab.notebook?.key === previous.key))
-        void notebookAction({ key: previous.key, action: 'hide' });
-      if (next?.online) void notebookAction({ key: next.key, action: 'show' });
+    if (state.openTabs === before.openTabs && state.editorGroups === before.editorGroups &&
+        state.focusedGroup === before.focusedGroup) return;
+    const previous = onScreen(before), next = onScreen(state);
+    for (const book of previous) {
+      if (book.online && !next.some(item => item.key === book.key) && state.openTabs.some(tab => tab.notebook?.key === book.key))
+        void notebookAction({ key: book.key, action: 'hide' });
     }
+    next.forEach((book, index) => {
+      const fresh = !previous.some(item => item.key === book.key);
+      const leads = index === next.length - 1 && previous[previous.length - 1]?.key !== book.key;
+      if (book.online && (fresh || leads)) void notebookAction({ key: book.key, action: 'show' });
+    });
     if (reconciling) return;
     for (const old of before.openTabs) {
       if (!old.notebook) continue;
@@ -137,8 +149,10 @@ export function watchNotebooks() {
   });
   const shortcuts = api.onShortcut((key, action) => {
     const state = useStore.getState();
-    const tab = state.openTabs.find(item => item.id === state.activeTabId);
-    if (tab?.notebook?.key !== key) return;
+    const tab = state.openTabs.find(item => item.notebook?.key === key);
+    const group = tab ? groupShowing(state.editorGroups, tab.id) : -1;
+    if (!tab || group < 0) return;
+    if (action === 'focus') state.focusGroup(group);
     if (action === 'close') void state.closeTab(tab.id);
     if (action === 'save') void state.saveFile(tab.id);
   });

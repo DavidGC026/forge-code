@@ -586,7 +586,7 @@ export default function App() {
       if (mod && !e.shiftKey && key === 'w') {
         e.preventDefault();
         const s = useStore.getState();
-        if (s.activeTabId) s.closeTab(s.activeTabId);
+        if (s.activeTabId) void s.closeView(s.activeTabId);
         return;
       }
       if (mod && key === 'tab') {

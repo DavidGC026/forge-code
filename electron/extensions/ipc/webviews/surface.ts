@@ -88,6 +88,8 @@ export function mountWebview(options: SurfaceOptions): WebSurface {
       }
     }
   });
+  // A native view takes the click without the workbench noticing.
+  wc.on('focus', () => { if (attached && valid() && !options.sidebar) options.shortcut('focus'); });
   wc.ipc.on('view:initial', event => {
     event.returnValue = allowed(event) ? { scripts: options.scripts, state: options.state() } : null;
   });

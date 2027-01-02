@@ -6,6 +6,10 @@ export type PanelTab = { label: string; dirty: boolean } & (
   | { kind: 'diff'; file: string; base: string; modified?: string }
 );
 
+/** `vscode.ViewColumn` from an extension. Anything else means "no preference". */
+export const viewColumn = (value: unknown) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= -2 && value !== 0 && value <= 9 ? value : undefined;
+
 export function validPanel(value: unknown): value is PanelTab {
   const tab = value as PanelTab;
   const text = (v: unknown, limit: number) => typeof v === 'string' && !!v && v.length <= limit && !/[\0\r\n]/.test(v);

@@ -52,6 +52,7 @@ extensiones, no el composition root de Forge Code.
 
 Zustand combina los módulos en `src/store/index.ts`. Los contratos viven en `src/store/contract.ts`.
 
+- `groupsSlice` — uno o dos grupos de pestañas sobre `openTabs`; `withGroups.ts` los mantiene al día
 - `layoutSlice` — visibilidad, anchos, dock de agentes, `localStorage`
   (`forge.layout.v1`)
 - `terminalSlice` — sesiones PTY y agentes de terminal

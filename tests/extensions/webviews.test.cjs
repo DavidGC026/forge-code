@@ -306,3 +306,36 @@ test('a webview may reuse its explicit nonce only in a strict policy tied to its
   assert.equal(webPolicy(false, base, html, panel), webPolicy(false, base));
   assert.equal(webPolicy(true, '', html, panel), webPolicy(false, base));
 });
+
+test('a panel reports the column and focus of its editor group', async t => {
+  const { api, service, request, show, hide, updates } = setup(t);
+  const panel = api.createWebviewPanel('tipo', 'Al lado', { viewColumn: -2, preserveFocus: true }, {});
+  const states = [];
+  panel.onDidChangeViewState(({ webviewPanel: p }) => states.push([p.visible, p.active, p.viewColumn]));
+  await tick();
+  assert.equal(updates[0].column, -2);
+  const model = () => service.snapshot(10).panels[0];
+  assert.deepEqual([model().column, model().preserve], [-2, true]);
+  // The window says where it ended up before giving it a size.
+  assert.equal(request('state', 1, { active: false, column: 2 }), true);
+  show(1);
+  await tick();
+  request('state', 1, { active: true, column: 2 });
+  request('state', 1, { active: true, column: 2 });
+  await tick();
+  request('state', 1, { active: true, column: 1 });
+  await tick();
+  hide(1);
+  await tick();
+  request('state', 1, { active: true, column: 2 });
+  await tick();
+  assert.deepEqual(states, [[false, false, 2], [true, false, 2], [true, true, 2], [true, true, 1], [false, false, 1], [false, false, 2]]);
+  for (const bad of [{ active: 1, column: 1 }, { active: true, column: 3 }, { active: true }])
+    assert.equal(request('state', 1, bad), false);
+  panel.reveal(1, true);
+  await tick();
+  assert.deepEqual([model().column, model().preserve], [1, true]);
+  panel.reveal();
+  await tick();
+  assert.equal(model().column, undefined, 'sin columna se queda donde está');
+});

@@ -10,6 +10,7 @@ import type { RemoteSlice } from './slices/remoteSlice';
 import type { UpdateSlice } from './slices/updateSlice';
 import type { MarketplaceSlice } from './slices/marketplaceSlice';
 import type { ExtensionSlice } from './slices/extensionSlice';
+import type { GroupsSlice } from './slices/groupsSlice';
 
 export type SelectedNodeKind = 'file' | 'directory';
 
@@ -51,6 +52,14 @@ export interface OpenFilePathOptions {
   endColumn?: number;
 }
 
+export interface OpenFileResult {
+  success: boolean;
+  filePath: string;
+  languageId?: string;
+  lineCount?: number;
+  message?: string;
+}
+
 export interface EditorSlice {
   // Tabs & Editor
   openTabs: Tab[];
@@ -87,19 +96,9 @@ export interface EditorSlice {
   openFilePath: (
     filePath: string,
     options?: OpenFilePathOptions,
-  ) => Promise<{
-    success: boolean;
-    filePath: string;
-    languageId?: string;
-    lineCount?: number;
-    message?: string;
-  }>;
+  ) => Promise<OpenFileResult>;
   closeTab: (tabId: string) => Promise<boolean>;
-  /** Close every tab except the given one. */
-  closeOtherTabs: (tabId: string) => Promise<boolean>;
   closeAllTabs: () => Promise<boolean>;
-  /** Close every tab without unsaved changes. */
-  closeSavedTabs: () => void;
   /** Activate the tab next to / before the active one (wraps around). */
   cycleTab: (direction: 1 | -1) => void;
   /** Pin/unpin a tab. Pinned tabs move to the front of the tab bar. */
@@ -313,6 +312,7 @@ export type EditorState =
   MarketplaceSlice &
   ExtensionSlice &
   EditorSlice &
+  GroupsSlice &
   EditorSettingsSlice &
   SaveSlice &
   AiSlice &

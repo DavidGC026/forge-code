@@ -1,6 +1,7 @@
 import type { OutputProvider, OutputView, OutputRequest, OutputLayout, OutputEvent, OutputMessage } from './notebook-renderers';
 import type { Kernel, BookRun, ExecutionRequest, ExecutionUpdate, ExecutionEvent } from './notebook-execution';
 import type { EditorChoice } from './custom-editors';
+import type { WebSignal } from './webviews';
 
 export type BookChoice = EditorChoice & { notebook: true };
 export type BookModel = {
@@ -29,7 +30,7 @@ export type NotebookApi = {
   onChange(callback: (snapshot: NotebookSnapshot) => void): { dispose(): void };
   choices(file: string): Promise<BookChoice[]>;
   layout(query: OutputLayout): Promise<boolean>;
-  onShortcut(callback: (key: number, action: 'save' | 'close') => void): { dispose(): void };
+  onShortcut(callback: (key: number, action: WebSignal) => void): { dispose(): void };
   open(query: BookOpen): Promise<BookResult>;
   request(query: BookRequest): Promise<BookResult>;
 };

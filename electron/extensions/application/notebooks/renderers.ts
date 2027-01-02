@@ -6,7 +6,7 @@ import type { SurfaceOptions, WebSurface } from '../webview-service';
 import { parseBook } from '../../domain/notebook-data';
 import type { OutputLayout, OutputMessage, OutputProvider, OutputRequest } from '../../domain/notebook-renderers';
 import type { RendererDeclaration } from '../../domain/notebooks';
-import { readBounds, webJSON, type WebBounds } from '../../domain/webviews';
+import { readBounds, webJSON, type WebBounds, type WebSignal } from '../../domain/webviews';
 import type { BookSession } from './documents';
 import type { NotebookOwner, NotebookOptions } from './service';
 import { rendererPage } from './renderer-page';
@@ -19,7 +19,7 @@ type Slot = {
 type Context = { current(book: BookSession): boolean; changed(book: BookSession): void };
 export type OutputOptions = {
   mount?(options: SurfaceOptions): WebSurface;
-  shortcut?(client: number, key: number, action: 'close' | 'save'): void;
+  shortcut?(client: number, key: number, action: WebSignal): void;
 };
 
 const random = () => randomBytes(16).toString('hex');

@@ -8,8 +8,7 @@ export function virtualDocuments(host: () => ExtensionHost, trusted: () => boole
     trusted,
     send: (owner, payload) => host().request('features.event', { name: 'virtual', payload },
       { extensionId: owner, timeoutMs: 9000 }),
-    present: (uri, virtual, preserveFocus) =>
-      editor()?.show(uri, { virtual, preserveFocus }) ?? Promise.resolve(false),
+    present: (uri, virtual, placement) => editor()?.show(uri, { virtual, ...placement }) ?? Promise.resolve(false),
     adopted(owner, uri, document) {
       void host().request('documents.sync', {
         kind: document ? 'change' : 'close', uri, document,

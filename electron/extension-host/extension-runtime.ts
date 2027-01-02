@@ -581,9 +581,9 @@ export class ExtensionRuntime {
     const notebookEditors = this.features.books!.editors;
     const terminals = this.features.terminals?.api(extensionId);
     return {
-      tabGroups: this.tabs.api(extensionId, this.events, async (uri, version) => {
+      tabGroups: this.tabs.api(extensionId, this.events, async (uri, version, viewColumn) => {
         if (!this.options.trusted || !this.options.request || !this.loaded.get(extensionId)?.context) return false;
-        return await this.options.request('editors.close', { uri, version }, extensionId) === true;
+        return await this.options.request('editors.close', { uri, version, viewColumn }, extensionId) === true;
       }),
       ...notebookEditors.api(extensionId),
       get activeNotebookEditor() { return notebookEditors.active; },
@@ -625,8 +625,11 @@ export class ExtensionRuntime {
 
       showTextDocument: async (
         target: { fsPath?: string; uri?: { fsPath?: string } } | string,
-        options?: { preserveFocus?: boolean; viewColumn?: number; selection?: unknown },
+        placement?: number | { preserveFocus?: boolean; viewColumn?: number; selection?: unknown },
+        keepFocus?: boolean,
       ) => {
+        // `(document, column, preserveFocus)` is the older overload.
+        const options = typeof placement === 'object' ? placement : { viewColumn: placement, preserveFocus: keepFocus };
         const resource = typeof target === 'string' ? target : target?.uri ?? target;
         const uri = typeof resource === 'string' ? resource
           : resource instanceof Uri ? resourcePath(resource) : resource?.fsPath ?? '';
@@ -645,6 +648,7 @@ export class ExtensionRuntime {
           // Honoured by the renderer: an extension showing a document in the
           // background must not steal the user's caret.
           preserveFocus: options?.preserveFocus === true,
+          ...(options?.viewColumn !== undefined && { viewColumn: options.viewColumn }),
         }, extensionId);
 
         // The editor exists once the renderer answered and its sync arrived;

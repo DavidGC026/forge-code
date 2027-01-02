@@ -19,27 +19,32 @@ export type WebDetails = { description?: string; badge?: { value: number; toolti
 export type WebPanel = WebDetails & {
   sidebar?: boolean; editor?: EditorPresentation;
   key: number; title: string; type: string; owner: string; reveal: number;
+  /** `vscode.ViewColumn` asked for by the last reveal. */
+  column?: number;
   preserve: boolean; error?: string; loading: boolean;
 };
 export type WebSnapshot = { revision: number; panels: WebPanel[] };
 export type WebRequest =
   | { key: number; action: 'layout'; bounds?: WebBounds; covered?: boolean }
+  /** Where the editor area shows it, and whether that group has the focus. */
+  | { key: number; action: 'state'; active: boolean; column: number }
   | { key: number; action: 'close' | 'retry' | 'focus' };
+export type WebSignal = 'save' | 'close' | 'focus';
 export type WebApi = {
   snapshot(): Promise<WebSnapshot>;
   onChange(callback: (snapshot: WebSnapshot) => void): { dispose(): void };
   choices(file: string): Promise<EditorChoice[]>;
   open(owner: string, selection: OpenWith): Promise<boolean>;
-  onShortcut(callback: (key: number, action: 'save' | 'close') => void): { dispose(): void };
+  onShortcut(callback: (key: number, action: WebSignal) => void): { dispose(): void };
   resolve(owner: string, type: string): Promise<boolean>;
   request(query: WebRequest): Promise<boolean>;
 };
 export type WebUpdate = { token: string } & (
-  | { kind: 'create'; mode?: EditorMode; nonce: string; resolved?: boolean; type: string; title: string; options: WebOptions; preserve: boolean }
+  | { kind: 'create'; mode?: EditorMode; nonce: string; resolved?: boolean; type: string; title: string; options: WebOptions; preserve: boolean; column?: number }
   | { kind: 'content'; html: string; options: WebOptions }
   | { kind: 'details'; details: WebDetails }
   | { kind: 'title'; title: string }
-  | { kind: 'show'; preserve: boolean }
+  | { kind: 'show'; preserve: boolean; column?: number }
   | { kind: 'post'; message: string }
   | { kind: 'dispose' }
 );
@@ -47,7 +52,7 @@ export type WebResolution = {
   kind: 'resolve'; role: 'sidebar' | 'panel' | 'custom'; file?: string; preserve?: boolean; token: string; type: string; title: string; state?: string;
 };
 export type WebEvent = WebResolution | { token: string } & (
-  | { kind: 'visibility'; visible: boolean; active: boolean }
+  | { kind: 'visibility'; visible: boolean; active: boolean; column?: number }
   | { kind: 'message'; message: string }
   | { kind: 'command'; command: string; args: unknown[] }
   | { kind: 'dispose' }

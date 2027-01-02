@@ -42,7 +42,7 @@ function makePanel(owner: string, viewType: string, label: string, options: Opti
   const owns = (command: string) => ports.owns(owner, command);
   let current = encode(options, retain, owns);
   let html = '', title = label;
-  let active = false, visible = false, disposed = false;
+  let active = false, visible = false, disposed = false, column = 1;
   const onDispose = new EventEmitter<void>();
   const onMessage = new EventEmitter<unknown>();
   const onChange = new EventEmitter<unknown>();
@@ -117,7 +117,7 @@ function makePanel(owner: string, viewType: string, label: string, options: Opti
     },
   };
   const panel = {
-    viewType, webview, viewColumn: 1,
+    viewType, webview, get viewColumn() { return column; },
     options: Object.freeze({ retainContextWhenHidden: retain, enableFindWidget: false }),
     get active() { return active; }, get visible() { return visible; },
     get title() { return title; },
@@ -129,19 +129,25 @@ function makePanel(owner: string, viewType: string, label: string, options: Opti
     },
     onDidChangeViewState: onChange.event,
     onDidDispose: onDispose.event,
-    reveal: (_column?: number, preserveFocus = false) => void send({ kind: 'show', token, preserve: !!preserveFocus }),
+    reveal: (target?: number, preserveFocus = false) =>
+      void send({ kind: 'show', token, preserve: !!preserveFocus, ...(target !== undefined && { column: target }) }),
     dispose: () => finish(true),
   };
   return {
     owner, panel, finish,
     details: (details: WebDetails) => void send({ kind: 'details', token, details }),
     flush: () => pending,
-    create: (preserve: boolean, resolved = false, mode?: EditorMode) => send({ kind: 'create', token, nonce, mode, resolved, type: viewType, title, options: current, preserve }),
+    create: (preserve: boolean, resolved = false, mode?: EditorMode, target?: number) => send({
+      kind: 'create', token, nonce, mode, resolved, type: viewType, title, options: current, preserve,
+      ...(target !== undefined && { column: target }),
+    }),
     async accept(event: WebEvent) {
       if (disposed) return false;
       if (event.kind === 'dispose') finish(false);
       else if (event.kind === 'visibility') {
-        if (active === event.active && visible === event.visible) return true;
+        const moved = (event.column ?? 1) !== column;
+        if (active === event.active && visible === event.visible && !moved) return true;
+        column = event.column ?? 1;
         visible = event.visible;
         active = event.active && visible;
         onChange.fire({ webviewPanel: panel });
@@ -185,7 +191,8 @@ export class HostWebviews {
       ...this.custom.api(owner),
       createWebviewPanel: (type: string, title: string, show: Show, options: Options = {}) => {
         const entry = this.make(owner, random(), type, title, options);
-        void entry.create(typeof show === 'object' && show?.preserveFocus === true);
+        void entry.create(typeof show === 'object' && show?.preserveFocus === true, false, undefined,
+          typeof show === 'object' ? show?.viewColumn : show);
         return entry.panel;
       },
     };

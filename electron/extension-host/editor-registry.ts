@@ -43,6 +43,10 @@ export interface EditorState {
   uri: string;
   /** Editor group, 1-based, as `vscode.ViewColumn`. */
   viewColumn: number;
+  /** The tab its group is showing. */
+  active?: boolean;
+  /** The active tab of the group with the focus. */
+  focused?: boolean;
   pinned?: boolean;
   selections: SelectionState[];
   visibleRanges?: { startLine: number; endLine: number }[];
@@ -140,7 +144,14 @@ export class EditorRegistry {
     let visibleChanged = false;
     let selectionChanged: TextEditorLike | null = null;
 
+    // A document shown by both groups is one `TextEditor`: the one in use.
+    const chosen = new Map<string, EditorState>();
     for (const state of states) {
+      const other = chosen.get(state.uri);
+      if (!other || state.focused || (state.active && !other.active)) chosen.set(state.uri, state);
+    }
+
+    for (const state of chosen.values()) {
       if (state.panel) continue;
       const document = this.documents.get(state.uri);
       // No document, no editor: `editor.document` has to be the same object

@@ -188,6 +188,13 @@ function ContextMenu({
       onClick={(e) => e.stopPropagation()}
     >
       <MenuOptions items={extensionItems} run={onRunExtensionItem} close={onClose}>
+      {state.node.type === 'file' && (
+        <button className="context-menu-item w-full text-left" onClick={() => {
+          const path = state.node.path;
+          onClose();
+          void useStore.getState().openInGroup(path, 'other');
+        }}>Abrir al lado</button>
+      )}
       {state.node.type === 'file' && !state.node.path.startsWith('ssh://') && (
         <button className="context-menu-item w-full text-left" onClick={() => {
           const path = state.node.path;

@@ -320,7 +320,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       choices: file => ipcRenderer.invoke('ext:webviews:choices', file),
       open: (owner, selection) => ipcRenderer.invoke('ext:webviews:open', owner, selection),
       onShortcut: callback => {
-        const listener = (_e: Electron.IpcRendererEvent, key: number, action: 'save' | 'close') => callback(key, action);
+        const listener = (_e: Electron.IpcRendererEvent, key: number, action: import('./extensions/domain/webviews').WebSignal) => callback(key, action);
         ipcRenderer.on('ext:webviews:shortcut', listener);
         return { dispose: () => ipcRenderer.removeListener('ext:webviews:shortcut', listener) };
       },
@@ -332,7 +332,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       choices: file => ipcRenderer.invoke('ext:notebooks:choices', file),
       layout: query => ipcRenderer.invoke('ext:notebooks:layout', query),
       onShortcut: callback => {
-        const listener = (_e: Electron.IpcRendererEvent, key: number, action: 'save' | 'close') => callback(key, action);
+        const listener = (_e: Electron.IpcRendererEvent, key: number, action: import('./extensions/domain/webviews').WebSignal) => callback(key, action);
         ipcRenderer.on('ext:notebooks:shortcut', listener);
         return { dispose: () => ipcRenderer.removeListener('ext:notebooks:shortcut', listener) };
       },

@@ -220,6 +220,10 @@ export interface EditorLayoutSelection {
 
 export interface EditorLayoutEntry {
   panel?: PanelTab;
+  /** The tab its group is showing. */
+  active?: boolean;
+  /** The active tab of the group with the focus. At most one entry. */
+  focused?: boolean;
   options?: { tabSize: number; insertSpaces: boolean; indentSize: number };
   uri: string;
   viewColumn: number;
@@ -275,8 +279,7 @@ export function buildEditorLayout(
     .filter((tab) => Boolean(tab.path))
     .map((tab) => ({
       uri: tab.path,
-      // Forge has a single editor group today; saying 1 (instead of
-      // inventing columns) keeps an extension's `viewColumn` check honest.
+      // `withPanelTabs` replaces it with the group which shows the tab.
       viewColumn: 1,
       ...(tab.pinned && { pinned: true }),
       ...(optionsByPath[tab.path] && { options: optionsByPath[tab.path] }),
@@ -307,18 +310,25 @@ function panelFor(tab: Tab): PanelTab | undefined {
   }
 }
 
-export function withPanelTabs(layout: EditorLayout, tabs: Tab[], active: string | null): EditorLayout {
+type LayoutGroup = { tabs: readonly string[]; active: string | null };
+/** Adds the tabs without text and the column of each one. A document shown
+ * by both groups appears twice, once per column. */
+export function withPanelTabs(layout: EditorLayout, tabs: Tab[], active: string | null,
+  groups: readonly LayoutGroup[] = [{ tabs: tabs.map(tab => tab.id), active }], focused = 0): EditorLayout {
   const text = new Map(layout.editors.map(entry => [entry.uri, entry]));
   const out: EditorLayout = { editors: [], activeUri: null };
-  for (const tab of tabs) {
-    if (tab.extension) continue;
-    const panel = panelFor(tab);
-    const item = panel ? { uri: 'forge-tab:' + tab.id, panel, pinned: !!tab.pinned, selections: [], viewColumn: 1 }
-      : text.get(tab.path);
-    if (!item) continue;
-    out.editors.push(item);
-    if (tab.id === active) out.activeUri = item.uri;
-  }
+  groups.forEach((group, index) => {
+    for (const tab of tabs) {
+      if (tab.extension || !group.tabs.includes(tab.id)) continue;
+      const panel = panelFor(tab);
+      const item = panel ? { uri: 'forge-tab:' + tab.id, panel, pinned: !!tab.pinned, selections: [] } : text.get(tab.path);
+      if (!item) continue;
+      const shown = tab.id === group.active;
+      const current = shown && index === focused;
+      out.editors.push({ ...item, viewColumn: index + 1, ...(shown && { active: true }), ...(current && { focused: true }) });
+      if (current) out.activeUri = item.uri;
+    }
+  });
   return out;
 }
 

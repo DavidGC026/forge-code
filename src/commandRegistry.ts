@@ -343,7 +343,7 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
         keywords: ['cerrar pestaña'],
         action: wrap(() => {
           const s = useStore.getState();
-          if (s.activeTabId) s.closeTab(s.activeTabId);
+          if (s.activeTabId) void s.closeView(s.activeTabId);
         }),
       }),
       withCategory(ctx.activeTab.pinned ? 'Unpin Active Tab' : 'Pin Active Tab', 'File', {
@@ -358,7 +358,7 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
         id: 'tab-close-others',
         action: wrap(() => {
           const s = useStore.getState();
-          if (s.activeTabId) s.closeOtherTabs(s.activeTabId);
+          if (s.activeTabId) void s.closeGroupTabs(s.focusedGroup, { except: s.activeTabId });
         }),
       }),
       withCategory('Close All Tabs', 'File', {
@@ -380,6 +380,42 @@ export function buildCommands(ctx: CommandBuildContext): Command[] {
           const tab = activeTab;
           if (tab && !tab.gitDiff) void window.electronAPI.revealInFolder(tab.path);
         }),
+      }),
+    );
+  }
+
+  if (activeTab) {
+    const split = useStore.getState().editorGroups.length > 1;
+    const active = (run: (state: ReturnType<typeof useStore.getState>, id: string) => void) => () => {
+      const state = useStore.getState();
+      if (state.activeTabId) run(state, state.activeTabId);
+    };
+    if (split) commands.push(
+      withCategory('Mover la pestaña al otro editor', 'View', {
+        id: 'split-move', keywords: ['move editor', 'group', 'grupo'],
+        action: wrap(active((state, id) => state.showInGroup(id, 'other', { move: true }))),
+      }),
+      withCategory('Ver el archivo también en el otro editor', 'View', {
+        id: 'split-both', shortcut: 'Ctrl+\\', keywords: ['split editor', 'dividir', 'duplicar'],
+        action: wrap(active(state => state.splitEditor())),
+      }),
+      withCategory('Cambiar la disposición de los editores', 'View', {
+        id: 'split-layout', keywords: ['toggle editor layout', 'lado', 'debajo'],
+        action: wrap(active(state => state.setSplitDirection(state.splitDirection === 'row' ? 'column' : 'row'))),
+      }),
+      withCategory('Unir los editores', 'View', {
+        id: 'split-join', keywords: ['join groups', 'single', 'cerrar división'],
+        action: wrap(active(state => state.joinEditorGroups())),
+      }),
+    );
+    else commands.push(
+      withCategory('Dividir el editor a la derecha', 'View', {
+        id: 'split-right', shortcut: 'Ctrl+\\', keywords: ['split editor right', 'lado a lado', 'columnas'],
+        action: wrap(active(state => state.splitEditor('row'))),
+      }),
+      withCategory('Dividir el editor hacia abajo', 'View', {
+        id: 'split-down', keywords: ['split editor down', 'filas'],
+        action: wrap(active(state => state.splitEditor('column'))),
       }),
     );
   }

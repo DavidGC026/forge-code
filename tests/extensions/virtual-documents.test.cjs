@@ -34,7 +34,7 @@ function setup(t) {
   const broker = new VirtualDocuments({
     trusted: () => trusted,
     send: (id, event) => { requests.push({ id, event }); return host.accept(id, event); },
-    present: async (uri, update, preserve) => { views.push({ uri, update, preserve }); return true; },
+    present: async (uri, update, placement) => { views.push({ uri, update, placement }); return true; },
     adopted: (id, uri, document) => hidden.push({ id, uri, document }),
   });
   broker.begin([owner, other]);
@@ -74,8 +74,8 @@ test('dos lectores comparten la carga, sin abrir una pestaña ni confundir el pr
   assert.equal(b, a);
   assert.deepEqual(requests.map(item => item.id), [other, owner]);
   assert.deepEqual(views, []);
-  assert.equal(await broker.show(other, uri, true), true);
-  assert.equal(views[0].preserve, true);
+  assert.equal(await broker.show(other, uri, { preserveFocus: true, viewColumn: 2 }), true);
+  assert.deepEqual(views[0].placement, { preserveFocus: true, viewColumn: 2 });
   assert.equal(views[0].update.name, 'Análisis 100%.md');
   assert.equal(views[0].update.owner, owner);
   assert.equal(broker.update(other, { action: 'dispose', id: 2 }), false);
@@ -110,7 +110,7 @@ test('cancela al perder el permiso durante una lectura y descarta el texto tard�
     token.onCancellationRequested(() => { cancelled = true; });
     return promise;
   });
-  const opening = broker.show(other, uri, false);
+  const opening = broker.show(other, uri, { preserveFocus: false });
   broker.begin([]);
   assert.equal(cancelled, true);
   resolve('tarde');

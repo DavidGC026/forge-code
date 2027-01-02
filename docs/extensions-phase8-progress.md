@@ -2,7 +2,7 @@
 
 ## 8.1 — Paneles web
 
-`window.createWebviewPanel` abre una pestaña en el grupo único de Forge.
+`window.createWebviewPanel` abre una pestaña en la columna solicitada.
 La API ofrece título, HTML, opciones, `reveal`, visibilidad, cierre y mensajes
 JSON. El proceso principal asocia la pestaña a su ventana, a la extensión y
 a la generación del host. El renderer recibe el título, propietario y estado
@@ -234,8 +234,8 @@ mensajes de otra extensión, recorte de la vista y liberación del resultado.
   o de estado de guardado notifica un cambio. Los datos de celdas, el HTML
   y los permisos de recursos se quedan fuera de los eventos. Con un panel
   seleccionado no se inventa un editor de texto activo.
-- El grupo único puede bloquearse para que al abrir un documento nuevo
-  desde una extensión se conserve el foco. Se puede desbloquear desde el
+- El área del editor puede bloquearse para que al abrir un documento nuevo
+  desde una extensión se conserve lo que muestran ambos grupos. Se puede desbloquear desde el
   editor. La lista de acciones admitidas está en `domain/editor-commands.ts`.
   Requieren confianza, propietario activo y una solicitud de la misma
   ventana. Los argumentos de la extensión no viajan al renderer.
@@ -245,4 +245,26 @@ mensajes de otra extensión, recorte de la vista y liberación del resultado.
   contenido del cuerpo y comentarios no conceden permiso.
 - Cubierto en las pruebas de sincronización, runtime, CSP y en
   `tests/smoke/webviews.cjs` con dos ventanas. El cierre programático del
-  grupo se rechaza si contiene paneles. No hay grupos divididos.
+  grupo se rechaza si contiene paneles.
+
+### Columnas del editor
+
+Con el [editor dividido](./workbench-design.md#editor-dividido), las
+extensiones ven dos grupos en `window.tabGroups`. Una pestaña conserva su
+identidad al pasar de uno a otro, y `close` retira solo la vista de la columna
+indicada cuando el archivo está en ambas.
+
+`showTextDocument`, `createWebviewPanel` y `WebviewPanel.reveal` respetan
+`viewColumn`: `One` y `Two` eligen grupo, `Beside` usa el otro y lo crea si
+hace falta, y las columnas superiores a la segunda equivalen a ella. Con
+`preserveFocus` cambia lo que muestra el grupo de destino sin mover el teclado.
+`WebviewPanel.viewColumn` y `active` siguen el grupo del panel, también cuando
+otra pestaña lo tapa.
+
+Las extensiones pueden ejecutar `workbench.action.splitEditor`,
+`splitEditorRight`, `splitEditorDown`, `joinAllGroups` y
+`focusSecondEditorGroup`. Los editores de cuadernos siguen informando de la
+columna 1 y solo el último enfocado figura en `visibleNotebookEditors`.
+
+La prueba de escritorio `split-editor.cjs` recorre ambos grupos desde la
+interfaz y desde una extensión.

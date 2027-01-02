@@ -1,7 +1,9 @@
 import {
   readBounds, readWebOptions, viewLimits, viewTitle, viewToken, viewType, webJSON,
-  type WebBounds, type WebEvent, type WebOptions, type WebPanel, type WebRequest, type WebSnapshot, type WebUpdate,
+  type WebBounds, type WebEvent, type WebOptions, type WebPanel, type WebRequest, type WebSignal, type WebSnapshot,
+  type WebUpdate,
 } from '../domain/webviews';
+import { viewColumn } from '../domain/editor-tabs';
 import type { CustomEditorDeclaration, OpenWith } from '../domain/custom-editors';
 import { editorFile } from './custom-editor-file';
 import type { ViewManifest } from '../domain/view-manifest';
@@ -17,7 +19,7 @@ export type SurfaceOptions = {
   resource(pathname: string): ReturnType<typeof webResource>;
   ready(): void;
   fail(): void;
-  shortcut(action: 'close' | 'save'): void;
+  shortcut(action: WebSignal): void;
   state(): string | undefined;
   save(value: string): void;
   message(value: string): void;
@@ -33,7 +35,7 @@ export type WebOwner = {
   customEditors?: readonly CustomEditorDeclaration[]; id: string; dir: string; activationEvents?: readonly string[]; views?: readonly ViewManifest[] };
 type Options = Parameters<typeof webResource>[0] & {
   show?(client: number, file: string): Promise<boolean>;
-  shortcut?(client: number, key: number, action: 'close' | 'save'): void;
+  shortcut?(client: number, key: number, action: WebSignal): void;
   repository?: SecretRepository;
   activate?(owner: string, reason: string): Promise<void>;
   trusted(): boolean;
@@ -48,6 +50,8 @@ type Options = Parameters<typeof webResource>[0] & {
 type Panel = {
   saved?: SavedPanel; model: WebPanel; client: number; token: string; nonce: string; workspace: string; dir: string; owner: string;
   html: string; options: WebOptions; state?: string; surface?: WebSurface; bounds?: WebBounds; covered?: boolean;
+  /** Its group has the focus. True until the window says otherwise. */
+  active: boolean; column: number;
   ready: boolean; queue: string[]; sending: number; hidden: number; generation: number;
 };
 
@@ -134,12 +138,14 @@ export class WebviewService {
           editor: { file: ticket.request.file, mode: change.mode, displayName: ticket.displayName ?? change.type },
         }),
         preserve: custom ? ticket?.request.preserve === true : change.preserve === true, loading: true,
+        column: viewColumn(change.column),
       };
       const panel: Panel = {
         model, owner, client, dir: record.dir, workspace, token: change.token, nonce: change.nonce,
         state: ticket?.request.state,
         saved: this.history.bind(workspace, record, ticket?.request.role ?? 'panel', change.type, ticket?.slot,
           ticket?.request.file),
+        active: true, column: 1,
         options, html: '', ready: false, queue: [], sending: 0, hidden: 0, generation: 0,
       };
       if (model.editor?.mode === 'text') {
@@ -176,6 +182,7 @@ export class WebviewService {
       case 'show':
         item.model.reveal = this.revision + 1;
         item.model.preserve = change.preserve === true;
+        item.model.column = viewColumn(change.column);
         this.changed(item);
         break;
       case 'content': {
@@ -217,6 +224,15 @@ export class WebviewService {
         if (!item.bounds || !item.surface) return false;
         item.surface.focus();
         break;
+      case 'state': {
+        if (item.model.sidebar || typeof query.active !== 'boolean' || (query.column !== 1 && query.column !== 2)) return false;
+        if (item.active === query.active && item.column === query.column) break;
+        const moved = item.column !== query.column;
+        item.active = query.active;
+        item.column = query.column;
+        if (item.bounds || moved) this.visibility(item);
+        break;
+      }
       case 'layout': {
         const bounds = readBounds(query.bounds!, width, height);
         if (query.bounds !== undefined && !bounds) return false;
@@ -232,7 +248,7 @@ export class WebviewService {
           const hidden = [...this.panels.values()].filter(p => p.surface && !p.bounds).sort((a, b) => b.hidden - a.hidden);
           for (const stale of hidden.slice(viewLimits.retained)) this.unmount(stale);
         }
-        this.send(item, { kind: 'visibility', token: item.token, visible: !!bounds, active: !!bounds });
+        this.visibility(item);
         break;
       }
       default: return false;
@@ -308,6 +324,11 @@ export class WebviewService {
     this.unmount(item);
     if (notify) this.send(item, { kind: 'dispose', token: item.token });
     this.changed(item);
+  }
+
+  private visibility(item: Panel) {
+    const visible = !!item.bounds;
+    void this.send(item, { kind: 'visibility', token: item.token, visible, active: visible && item.active, column: item.column });
   }
 
   private send(item: Panel, event: WebEvent) {

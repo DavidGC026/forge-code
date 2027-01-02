@@ -8,6 +8,8 @@ import { createUpdateSlice } from './slices/updateSlice';
 import { createMarketplaceSlice } from './slices/marketplaceSlice';
 import { createExtensionSlice } from './slices/extensionSlice';
 import { createEditorSlice } from './slices/editorSlice';
+import { createGroupsSlice } from './slices/groupsSlice';
+import { withGroups } from './withGroups';
 import { createEditorSettingsSlice } from './slices/editorSettingsSlice';
 import { createSaveSlice } from './slices/saveSlice';
 import { createAiSlice } from './slices/aiSlice';
@@ -17,7 +19,7 @@ import { createLiveServerSlice } from './slices/liveServerSlice';
 
 export type { SelectedNode, SelectedNodeKind, EditorRevealRequest, OpenFilePathOptions, EditorState } from './contract';
 
-export const useStore = create<EditorState>((...args) => ({
+export const useStore = create<EditorState>(withGroups((...args) => ({
   ...createLayoutSlice(...args),
   ...createTerminalSlice(...args),
   ...createGitSlice(...args),
@@ -26,10 +28,11 @@ export const useStore = create<EditorState>((...args) => ({
   ...createMarketplaceSlice(...args),
   ...createExtensionSlice(...args),
   ...createEditorSlice(...args),
+  ...createGroupsSlice(...args),
   ...createEditorSettingsSlice(...args),
   ...createSaveSlice(...args),
   ...createAiSlice(...args),
   ...createWorkspaceSlice(...args),
   ...createFilesSlice(...args),
   ...createLiveServerSlice(...args),
-}));
+})));

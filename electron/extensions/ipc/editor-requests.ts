@@ -79,7 +79,7 @@ export class EditorRequests {
     return this.send(uri, 'show', 'shown', { preserveFocus: true, asText: true }, window);
   };
 
-  show = async (uri: string, options: { preserveFocus: boolean; virtual?: VirtualPresentation }) => {
+  show = async (uri: string, options: { preserveFocus: boolean; viewColumn?: number; virtual?: VirtualPresentation }) => {
     const { virtual } = options;
     if (!virtual) return this.send(uri, 'show', 'shown', options, this.focused());
     const target = this.previews.get(virtual.key) ?? this.windows.get(uri) ??
@@ -93,8 +93,8 @@ export class EditorRequests {
   apply = (uri: string, edits: unknown[], expected: string) =>
     this.send(uri, 'applyEdits', 'editsApplied', { edits, expected }, this.windows.get(uri));
 
-  close = (uri: string, expected: string) =>
-    this.send(uri, 'close', 'closed', { expected }, this.windows.get(uri));
+  close = (uri: string, expected: string, viewColumn?: number) =>
+    this.send(uri, 'close', 'closed', { expected, viewColumn }, this.windows.get(uri));
 
   save = (uri: string, expected: string) =>
     this.send(uri, 'save', 'saved', { expected }, this.windows.get(uri));

@@ -101,7 +101,8 @@ async function connect(profile, child, exclude) {
     '!el.disabled && (el.getAttribute("aria-label") || el.textContent.trim()) === ' + JSON.stringify(text) +
     '); if (button) { button.click(); return true; } })()');
   const key = async (name, shift = false, modifiers = 0) => {
-    const codes = { Escape: 27, Enter: 13, Tab: 9, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backspace: 8 };
+    const codes = { Escape: 27, Enter: 13, Tab: 9, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backspace: 8,
+      '\\': 220, 1: 49, 2: 50 };
     const letter = /^[a-z]$/i.test(name);
     const windowsVirtualKeyCode = codes[name] ?? (letter ? name.toUpperCase().charCodeAt(0) : 111 + Number(name.slice(1)));
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', {

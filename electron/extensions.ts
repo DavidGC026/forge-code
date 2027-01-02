@@ -1,4 +1,5 @@
 import { isEditorCommand } from './extensions/domain/editor-commands';
+import { viewColumn } from './extensions/domain/editor-tabs';
 import { bindMounts } from './extensions/ipc/virtual-files';
 import { inMount, type VirtualFileUpdate } from './extensions/domain/virtual-files';
 import { virtualDocuments } from './extensions/ipc/virtual-documents';
@@ -300,17 +301,19 @@ export function createExtensionRuntime(
         return editorRequests.command(command, envelope.extensionId);
       }
       if (envelope.method === 'editors.close') {
-        const { uri, version } = (envelope.payload ?? {}) as { uri?: unknown; version?: unknown };
+        const { uri, version, viewColumn: column } = (envelope.payload ?? {}) as
+          { uri?: unknown; version?: unknown; viewColumn?: unknown };
         if (!editorRequests || !envelope.extensionId || getWorkspaceTrustStatus().state !== 'trusted' ||
             typeof uri !== 'string' || customResource(uri) || !Number.isSafeInteger(version)) return false;
         await extensionFileSystem.authorise(envelope.extensionId, uri, 'read');
         const document = documentMirror.get(uri);
         if (!hostSession.current || !document || document.version !== version || document.isDirty) return false;
-        return editorRequests.close(uri, document.content);
+        return editorRequests.close(uri, document.content, viewColumn(column));
       }
       if (envelope.method === 'editors.show') {
-        const body = envelope.payload as { uri?: unknown; preserveFocus?: unknown } | null;
+        const body = envelope.payload as { uri?: unknown; preserveFocus?: unknown; viewColumn?: unknown } | null;
         const uri = typeof body?.uri === 'string' ? body.uri : '';
+        const placement = { preserveFocus: body?.preserveFocus === true, viewColumn: viewColumn(body?.viewColumn) };
         if (!uri) {
           throw new RpcError('INVALID_PAYLOAD', '"editors.show" requiere una uri.');
         }
@@ -319,18 +322,15 @@ export function createExtensionRuntime(
         }
         if (customResource(uri) && mounts.root(uri)) {
           await mounts.authorise(envelope.extensionId ?? '', uri);
-          return { shown: await editorRequests.show(uri, { preserveFocus: body?.preserveFocus === true }) };
+          return { shown: await editorRequests.show(uri, placement) };
         }
         if (customResource(uri)) {
-          return { shown: await virtual.show(envelope.extensionId ?? '', uri, body?.preserveFocus === true) };
+          return { shown: await virtual.show(envelope.extensionId ?? '', uri, placement) };
         }
         // The path policy applies here too: revealing a file must not become
         // the way around what `workspace.fs` refuses.
         await extensionFileSystem.handle(envelope.extensionId ?? '', 'stat', { uri });
-        const shown = await editorRequests.show(uri, {
-          preserveFocus: body?.preserveFocus === true,
-        });
-        return { shown };
+        return { shown: await editorRequests.show(uri, placement) };
       }
       if (envelope.method === 'documents.open') {
         return openDocumentForExtension(envelope.payload, envelope.extensionId ?? '');

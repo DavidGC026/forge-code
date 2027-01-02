@@ -61,9 +61,33 @@ La barra superior mantiene los menús y controles de ventana. El buscador centra
 - El contador de problemas abre directamente Problemas. Los detalles de cursor solo se muestran para documentos de texto.
 - Todos los controles reciben un contorno de foco oro. Se respeta la preferencia de movimiento reducido.
 
+## Editor dividido
+
+El área del editor muestra uno o dos grupos de pestañas, uno al lado del otro o uno debajo del otro. El filete de carmín a oro señala el grupo con el foco; el otro conserva la superficie de su pestaña activa sin filete.
+
+| Acción | Cómo |
+| --- | --- |
+| Dividir | **Ctrl+\\**, el botón al final de las pestañas, **Dividir a la derecha** o **Dividir hacia abajo** en el menú de una pestaña |
+| Abrir un archivo en el otro grupo | **Abrir al lado** en el Explorador |
+| Mover una pestaña | Arrastrarla al otro grupo o **Mover al otro editor** |
+| Cambiar de grupo | **Ctrl+1** y **Ctrl+2**, o pulsar en él |
+| Cambiar tamaño y disposición | El divisor, con el puntero o las flechas, y el botón de disposición |
+| Volver a un editor | **Unir los editores**, o cerrar la última pestaña de un grupo |
+
+- Los archivos nuevos se abren en el grupo con el foco. Abrir uno que ya está en el otro grupo lleva el foco allí en vez de duplicarlo.
+- Un archivo visible en los dos grupos es el mismo documento: comparte texto, cambios pendientes e historial, y cada vista tiene su cursor y su desplazamiento. Cerrar una de las dos vistas no cierra el archivo ni pregunta por guardar.
+- Las vistas web, los cuadernos y los editores personalizados tienen una sola superficie, así que se mueven en lugar de duplicarse.
+- Cerrar otras, guardadas o todas desde el menú de una pestaña actúa sobre su grupo. **Close All Tabs** en la paleta cierra ambos.
+- **Ctrl+\\** no actúa con el foco en la terminal, donde pertenece al shell.
+- Al volver a una pestaña se recuperan el cursor y el desplazamiento.
+
+El máximo son dos grupos. La división no se guarda al cerrar Forge, como tampoco las pestañas.
+
+`openTabs` sigue siendo la única lista de documentos y `activeTabId` la pestaña activa del grupo con el foco. Muchos módulos escriben solo esas dos propiedades, así que `store/withGroups.ts` aplica `reconcileGroups` dentro de cada actualización y nadie llega a ver un grupo con un documento cerrado. Las reglas están en `store/utils/editorGroups.ts`, sin dependencias de React, y las acciones en `store/slices/groupsSlice.ts`.
+
 ## Organización y límites
 
-`EditorArea.tsx` compone el editor. `Editor/EditorChrome.tsx` contiene pestañas y herramientas, `Editor/MonacoWrapper.tsx` aloja Monaco y sus vistas alternativas, `Editor/useEditorSync.ts` conserva la sincronización documental y `Editor/forgeTheme.ts` define el tema integrado. Cada módulo queda por debajo de 400 líneas.
+`EditorArea.tsx` compone uno o dos grupos. `Editor/TabBar.tsx` contiene las pestañas, `Editor/EditorChrome.tsx` la ruta y las herramientas, `Editor/MonacoWrapper.tsx` aloja Monaco y sus vistas alternativas y `Editor/setupMonaco.ts` lo prepara. `Editor/useEditorSync.ts` conserva la sincronización documental de ambos grupos, `Editor/editorViews.ts` registra los editores en pantalla y `Editor/forgeTheme.ts` define el tema integrado. Cada módulo queda por debajo de 400 líneas.
 
 La extracción mantiene los handlers, suscripciones, guardas de streaming, sincronización LSP/extensiones, selección de temas instalados, pestañas de diff y previsualización de imágenes. El tema integrado usa carmín para palabras clave, oro para cadenas, ámbar para números, azul para tipos, jade para expresiones regulares y violeta para funciones, todos con contraste mínimo de 4,5:1 sobre el editor. Las comparaciones de Git comparten este tema y ya no lo redefinen, por lo que conservan el color de la sintaxis. Los temas de color e iconos de extensiones siguen pasando por el registro existente y prevalecen sobre el integrado en el editor.
 

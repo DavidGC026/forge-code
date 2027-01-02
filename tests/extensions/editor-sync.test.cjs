@@ -19,7 +19,7 @@ test('the editor hook publishes a new document before its first editor layout', 
   const effects = [];
   const store = {
     openTabs: [{ id: 'tab', path: '/w/hello.ts', language: 'typescript', content: 'dirty user buffer', isUnsaved: true }],
-    activeTabId: 'tab', updateTabContent() {}, openFilePath() {},
+    activeTabId: 'tab', editorGroups: [{ id: 1, tabs: ['tab'], active: 'tab' }], focusedGroup: 0, updateTabContent() {}, openFilePath() {},
   };
   // Run the production hook's effects without a browser. React/store/LSP
   // are seams; document/editor synchronization and host registries are real.
@@ -32,13 +32,14 @@ test('the editor hook publishes a new document before its first editor layout', 
     '../../extensions/registry': { documentSyncService, editorSyncService },
     '../../extensions/documentSync': sync,
     '../../extensions/virtualDocuments': require('../../src/extensions/virtualDocuments.ts'),
+    '../../store/utils/editorGroups': require('../../src/store/utils/editorGroups.ts'),
   };
   const exports = {};
   new Function('require', 'exports', 'window', compiled)(name => {
     if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`);
     return dependencies[name];
   }, exports, {});
-  exports.useEditorSync({ current: null });
+  exports.useEditorSync({ showing: () => undefined });
   for (const effect of effects) effect();
   assert.equal(editors.activeTextEditor.document.fileName, '/w/hello.ts');
   assert.equal(editors.activeTextEditor.document.getText(), 'dirty user buffer');
@@ -124,5 +125,59 @@ test('panels in tabGroups mirror the UI without exposing grants, cell data or tr
   assert.deepEqual(closed, []);
   assert.equal(validPanel({ kind: 'webview', type: 'x', dirty: true, label: 'bad\n' }), false);
   assert.equal(validPanel({ kind: 'notebook', type: 'x', dirty: false, label: 'a' }), false);
+  events.release(); tabs.dispose(); editors.dispose(); documents.dispose();
+});
+
+test('two groups share one document mirror and keep tab identity when a tab moves', async () => {
+  const { HostTabs } = require('../../dist-electron/extension-host/vscode-api/tab-groups.js');
+  const { OwnedEvents } = require('../../dist-electron/extension-host/vscode-api/owned-events.js');
+  const documents = new DocumentRegistry(), editors = new EditorRegistry(documents);
+  const tabs = new HostTabs(documents), events = new OwnedEvents();
+  const closing = [], groupEvents = [], tabEvents = [];
+  const api = tabs.api('test', events, async (...args) => { closing.push(args); return true; });
+  api.onDidChangeTabGroups(e => groupEvents.push(e));
+  api.onDidChangeTabs(e => tabEvents.push(e));
+  const files = ['/w/a.js', '/w/b.js', '/w/c.js'];
+  for (const uri of files) documents.open({ uri, languageId: 'javascript', version: 1, content: '', isDirty: false });
+  const open = files.map((file, index) => ({ id: String(index), name: file.slice(3), path: file }));
+  const show = (groups, focused) => {
+    const active = open.find(tab => tab.id === groups[focused].active);
+    const layout = sync.withPanelTabs(sync.buildEditorLayout(open, active?.path ?? null), open, active?.id ?? null, groups, focused);
+    tabs.sync(layout.editors, layout.activeUri);
+    editors.sync(layout.editors, layout.activeUri);
+  };
+  const names = () => api.all.map(group => [group.viewColumn, group.isActive, group.activeTab?.label, group.tabs.map(tab => tab.label).join(' ')]);
+
+  show([{ tabs: ['0', '1', '2'], active: '0' }], 0);
+  assert.deepEqual(names(), [[1, true, 'a.js', 'a.js b.js c.js']]);
+  const moved = api.all[0].tabs[1];
+
+  show([{ tabs: ['0', '2'], active: '0' }, { tabs: ['0', '1'], active: '1' }], 1);
+  assert.deepEqual(names(), [[1, false, 'a.js', 'a.js c.js'], [2, true, 'b.js', 'a.js b.js']]);
+  assert.equal(api.activeTabGroup, api.all[1]);
+  assert.equal(api.all[1].tabs[1], moved);
+  assert.equal(moved.group, api.all[1]);
+  assert.equal(tabEvents.at(-1).closed.length, 0);
+  assert.deepEqual(tabEvents.at(-1).opened.map(tab => tab.label), ['a.js']);
+  assert.deepEqual(groupEvents.at(-1).opened, [api.all[1]]);
+  assert.equal(editors.visibleTextEditors.length, 3, 'un editor por documento');
+  assert.equal(editors.activeTextEditor.viewColumn, 2);
+
+  // The same file on both sides: its editor is the one in use.
+  show([{ tabs: ['0', '2'], active: '0' }, { tabs: ['0', '1'], active: '0' }], 1);
+  assert.equal(editors.activeTextEditor.document.fileName, files[0]);
+  assert.equal(editors.activeTextEditor.viewColumn, 2);
+  show([{ tabs: ['0', '2'], active: '0' }, { tabs: ['0', '1'], active: '0' }], 0);
+  assert.equal(editors.activeTextEditor.viewColumn, 1);
+  assert.deepEqual(groupEvents.at(-1).changed.length, 2, 'cambia el foco de los dos grupos');
+
+  assert.equal(await api.close(api.all[1].tabs[0]), true);
+  assert.deepEqual(closing, [[files[0], 1, 2]], 'se cierra sólo la vista de esa columna');
+
+  const second = api.all[1];
+  show([{ tabs: ['0', '1', '2'], active: '1' }], 0);
+  assert.deepEqual(names(), [[1, true, 'b.js', 'a.js b.js c.js']]);
+  assert.deepEqual(groupEvents.at(-1).closed, [second]);
+  assert.equal(api.all[0].tabs[1], moved);
   events.release(); tabs.dispose(); editors.dispose(); documents.dispose();
 });

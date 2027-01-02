@@ -1,34 +1,34 @@
 import NotebookEditor from './notebook/NotebookEditor';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Editor, { type OnMount, type BeforeMount } from '@monaco-editor/react';
+import Editor, { type OnMount } from '@monaco-editor/react';
 import type { editor, Position } from 'monaco-editor';
 import { useStore } from '../../store';
+import type { EditorGroup } from '../../store/utils/editorGroups';
 import { WebviewSurface } from '../Extensions/WebviewSurface';
 import { useDebug } from '../../extensions/debug';
 import { attachCoverageMarks } from '../../extensions/coverageMarks';
 import { attachDebugMarks } from '../../extensions/debugMarks';
 import { pastes } from '../../extensions/language/paste';
 import { renames } from '../../extensions/language/rename';
-import { lspClient, getLspLanguageId, pathToFileUri } from '../../lsp/client';
-import { documentSyncService, attachMonaco as attachExtensionMonaco, isThemeAvailable } from '../../extensions/registry';
-import { runEditorAIAction, type EditorAIActionKind } from '../../ai/quickActions';
-import { defineForgeTheme } from './forgeTheme';
+import { lspClient, getLspLanguageId } from '../../lsp/client';
+import { documentSyncService, isThemeAvailable } from '../../extensions/registry';
+import { addAIActions, modelUri, runAction, setupMonaco, shareSelection } from './setupMonaco';
 import EditorSubmenu from './EditorSubmenu';
-import { useEditorCommands } from './useEditorCommands';
-import { useEditorSync } from './useEditorSync';
+import type { EditorViews } from './editorViews';
+import type { EditorSync } from './useEditorSync';
 import WelcomeScreen from '../WelcomeScreen';
 import ImageViewer from '../ImageViewer';
 import GitDiffEditor from '../GitDiffEditor';
 import ExtensionDetailView from '../ExtensionDetailView';
 
-function modelUri(filePath: string) {
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(filePath) ? filePath : pathToFileUri(filePath);
-}
+type Instance = editor.IStandaloneCodeEditor;
+type Props = { group: EditorGroup; focused: boolean; views: EditorViews; sync: EditorSync };
 
-export default function MonacoWrapper() {
+/** What one group shows: Monaco, or the view its active tab asks for. */
+export default function MonacoWrapper({ group, focused, views, sync }: Props) {
   const canDebug = useDebug(s => s.view.available);
-  const openTabs = useStore((s) => s.openTabs);
-  const activeTabId = useStore((s) => s.activeTabId);
+  const activeTab = useStore((s) => s.openTabs.find((t) => t.id === group.active));
+  const focusedPath = useStore((s) => s.openTabs.find((t) => t.id === s.activeTabId)?.path);
   const updateTabContent = useStore((s) => s.updateTabContent);
   const setCursorPosition = useStore((s) => s.setCursorPosition);
   const editorFontSize = useStore((s) => s.editorFontSize);
@@ -40,203 +40,95 @@ export default function MonacoWrapper() {
   const minimapEnabled = useStore((s) => s.minimapEnabled);
   const tabSize = useStore((s) => s.tabSize);
   const registerFormatActiveDocument = useStore((s) => s.registerFormatActiveDocument);
+  const registerRunEditorAction = useStore((s) => s.registerRunEditorAction);
   const pendingEditorReveal = useStore((s) => s.pendingEditorReveal);
   const clearPendingEditorReveal = useStore((s) => s.clearPendingEditorReveal);
-  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
-  const [mounted, setMounted] = useState<{ editor: editor.IStandaloneCodeEditor; file: string }>();
+  const editorRef = useRef<Instance | null>(null);
+  const [mounted, setMounted] = useState<{ editor: Instance; file: string; formats: boolean }>();
+  const { selectionsRef, publishEditorLayout } = sync;
 
-  useEditorCommands(editorRef);
-  const { selectionsRef, publishEditorLayout } = useEditorSync(editorRef);
+  // Both groups may show the same file. Its caret and reveal requests belong
+  // to the focused one, or to whichever shows it when that one does not.
+  const leading = focused || focusedPath !== activeTab?.path;
+  // Monaco keeps the callbacks of the render which mounted it.
+  const live = useRef({ tab: activeTab, focused, leading });
+  live.current = { tab: activeTab, focused, leading };
 
-  const activeTab = openTabs.find((t) => t.id === activeTabId);
-  const activeTabRef = useRef(activeTab);
-
-  useEffect(() => {
-    activeTabRef.current = activeTab;
-  }, [activeTab]);
-
-  const handleBeforeMount: BeforeMount = useCallback((monaco) => {
-    defineForgeTheme(monaco);
-
-    // Register themes/snippets contributed by installed VSIX extensions.
-    // If the extension list was fetched before Monaco loaded, this replays it.
-    try {
-      attachExtensionMonaco(monaco);
-    } catch (err) {
-      console.warn('[forge] extension registry attach failed:', (err as Error)?.message);
-    }
-
-    // ── Disable Monaco's built-in TS/JS semantic diagnostics ──────────
-    // Monaco ships a bundled TypeScript service that doesn't know about
-    // the user's tsconfig, node_modules or types-installed packages.
-    // typescript-language-server (running in the Electron main process)
-    // gives us accurate, project-aware diagnostics; we plumb those in
-    // via lspClient.applyDiagnostics() instead. Syntax validation is
-    // kept ON because Monaco's parser also tokens cheap stuff (mismatched
-    // braces, stray characters) we want to highlight regardless.
-    try {
-      monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
-        noSemanticValidation: true,
-        noSyntaxValidation: false,
-      });
-      monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
-        noSemanticValidation: true,
-        noSyntaxValidation: false,
-      });
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.debug('[forge] Monaco TS diagnostics setup skipped:', (err as Error)?.message);
-    }
-
-    // Wire the LSP client into Monaco. attachMonaco is idempotent — it
-    // registers the providers and the diagnostics listener exactly once.
-    try {
-      lspClient.attachMonaco(monaco);
-    } catch (err) {
-      console.warn('[forge] LSP attach failed:', (err as Error)?.message);
-    }
-  }, []);
+  const recordSelections = useCallback((instance: Instance) => {
+    const { tab, leading } = live.current;
+    if (!tab?.path || !leading) return;
+    // Extensions read the caret too. Monaco is 1-based and the VS Code API
+    // is 0-based; converting here keeps that off every consumer.
+    selectionsRef.current[tab.path] = instance.getSelections()?.map((sel) => ({
+      anchorLine: sel.selectionStartLineNumber - 1,
+      anchorCharacter: sel.selectionStartColumn - 1,
+      activeLine: sel.positionLineNumber - 1,
+      activeCharacter: sel.positionColumn - 1,
+    })) ?? [];
+    publishEditorLayout();
+  }, [publishEditorLayout, selectionsRef]);
 
   const handleMount: OnMount = useCallback((editor, monaco) => {
-    if (!activeTabRef.current?.virtual && !activeTabRef.current?.mounted) {
+    const { tab } = live.current;
+    const workspaceFile = !tab?.virtual && !tab?.mounted;
+    if (workspaceFile) {
       attachDebugMarks(editor, monaco);
       attachCoverageMarks(editor, monaco);
-    }
-    editorRef.current = editor;
-    if (!activeTabRef.current?.virtual && !activeTabRef.current?.mounted) {
       renames.attach(editor);
       pastes.attach(editor);
     }
-    if (activeTabRef.current) setMounted({ editor, file: activeTabRef.current.path });
+    // A second view of a file starts where the first one is.
+    const twin = tab && views.showing(tab.path, editor);
+    if (twin) editor.restoreViewState(twin.saveViewState());
+    editorRef.current = editor;
+    views.set(group.id, editor);
+    if (tab) setMounted({ editor, file: tab.path, formats: workspaceFile });
+
+    let model = editor.getModel();
+    editor.onDidChangeModel(() => { model = editor.getModel() ?? model; });
     editor.onDidDispose(() => {
-      if (editorRef.current !== editor) return;
-      editorRef.current = null;
-      registerFormatActiveDocument(null);
-      useStore.getState().registerRunEditorAction(null);
+      // The component keeps the model alive because the other group may be
+      // showing it. The last editor to leave takes it away.
+      if (model && !model.isDisposed() && !monaco.editor.getEditors().some((item: Instance) => item.getModel() === model)) model.dispose();
+      views.remove(group.id, editor);
+      if (editorRef.current === editor) editorRef.current = null;
+      setMounted((current) => current?.editor === editor ? undefined : current);
     });
+
     // The reveal is applied after mounting, so it still says who has the keyboard.
     const reveal = useStore.getState().pendingEditorReveal;
-    if (!reveal?.preserveFocus || reveal.filePath !== activeTabRef.current?.path) editor.focus();
+    if (live.current.focused && (!reveal?.preserveFocus || reveal.filePath !== tab?.path)) editor.focus();
 
-    registerFormatActiveDocument(activeTabRef.current?.virtual || activeTabRef.current?.mounted ? null : async () => {
-      const action = editor.getAction('editor.action.formatDocument');
-      if (action) await action.run();
-    });
-
-    useStore.getState().registerRunEditorAction(async (actionId: string) => {
-      editor.focus();
-      const action = actionId === 'editor.action.rename'
-        ? editor.getAction('forge.action.rename') ?? editor.getAction(actionId)
-        : editor.getAction(actionId);
-      if (action) await action.run();
-      else if (['editor.action.revealDefinition', 'editor.action.goToReferences', 'editor.action.revealDeclaration',
-        'editor.action.goToImplementation', 'editor.action.goToTypeDefinition'].includes(actionId)) {
-        // Monaco registers these as commands instead of standalone actions.
-        editor.trigger('forge.palette', actionId, null);
-      }
-    });
-
-    // ── AI quick actions (context menu) ───────────────────────────────
-    // Operate on the selection, or the whole file when nothing is selected.
-    const runAIAction = (kind: EditorAIActionKind) => {
-      const tab = activeTabRef.current;
-      const model = editor.getModel();
-      if (!tab || tab.virtual || tab.mounted || tab.imageDataUrl || !model) return;
-
-      const selection = editor.getSelection();
-      const hasSelection = Boolean(selection && !selection.isEmpty());
-      const code = hasSelection && selection ? model.getValueInRange(selection) : model.getValue();
-
-      const ws = useStore.getState().workspacePath;
-      const norm = tab.path.replace(/\\/g, '/');
-      const wsNorm = ws ? ws.replace(/\\/g, '/') : '';
-      const relPath =
-        wsNorm && norm.startsWith(wsNorm + '/') ? norm.slice(wsNorm.length + 1) : tab.name;
-
-      void runEditorAIAction(
-        kind,
-        {
-          relPath,
-          language: tab.language || 'plaintext',
-          code,
-          wholeFile: !hasSelection,
-          startLine: selection?.startLineNumber,
-          endLine: selection?.endLineNumber,
-        },
-        tab.path,
-      );
-    };
-
-    const aiActions: { id: string; label: string; kind: EditorAIActionKind; order: number }[] = [
-      { id: 'forge-ai-explain', label: 'IA: Explicar selección', kind: 'explain', order: 1 },
-      { id: 'forge-ai-refactor', label: 'IA: Refactorizar selección', kind: 'refactor', order: 2 },
-      { id: 'forge-ai-document', label: 'IA: Documentar selección', kind: 'document', order: 3 },
-      { id: 'forge-ai-fix', label: 'IA: Corregir con diagnósticos', kind: 'fix', order: 4 },
-    ];
-    for (const a of aiActions) {
-      editor.addAction({
-        id: a.id,
-        label: a.label,
-        contextMenuGroupId: '0_forge_ai',
-        contextMenuOrder: a.order,
-        run: () => runAIAction(a.kind),
-      });
-    }
-
+    addAIActions(editor, () => live.current.tab);
     editor.onDidChangeModelOptions(publishEditorLayout);
     publishEditorLayout();
-    const trackCursor = ({ lineNumber, column }: Position) => setCursorPosition({ line: lineNumber, column });
-    editor.onDidChangeCursorPosition(e => trackCursor(e.position));
-    // Mounting emits no cursor event. Without this, the position of the previous tab stays in use.
-    const cursor = editor.getPosition();
-    if (cursor) trackCursor(cursor);
-
-    editor.onDidChangeCursorSelection((e) => {
-      const tab = activeTabRef.current;
-      const model = editor.getModel();
-      // Extensions read the caret too. Monaco is 1-based and the VS Code API
-      // is 0-based; converting here keeps that off every consumer.
-      if (tab?.path) {
-        selectionsRef.current[tab.path] = editor.getSelections()?.map((sel) => ({
-          anchorLine: sel.selectionStartLineNumber - 1,
-          anchorCharacter: sel.selectionStartColumn - 1,
-          activeLine: sel.positionLineNumber - 1,
-          activeCharacter: sel.positionColumn - 1,
-        })) ?? [];
-        publishEditorLayout();
-      }
-      if (!tab || tab.virtual || tab.mounted || tab.imageDataUrl || !model) {
-        window.electronAPI?.claudeIde?.updateSelection(null);
-        return;
-      }
-
-      const selection = e.selection;
-      const text = model.getValueInRange(selection);
-      window.electronAPI?.claudeIde?.updateSelection({
-        text,
-        filePath: tab.path,
-        fileUrl: modelUri(tab.path),
-        selection: {
-          start: {
-            line: selection.startLineNumber - 1,
-            character: selection.startColumn - 1,
-          },
-          end: {
-            line: selection.endLineNumber - 1,
-            character: selection.endColumn - 1,
-          },
-          isEmpty: selection.isEmpty(),
-        },
-      });
+    editor.onDidChangeCursorPosition(({ position }) => {
+      if (live.current.focused) setCursorPosition({ line: position.lineNumber, column: position.column });
     });
-  }, [setCursorPosition, registerFormatActiveDocument]);
+    editor.onDidChangeCursorSelection(({ selection }) => {
+      recordSelections(editor);
+      if (live.current.focused) shareSelection(editor, live.current.tab, selection);
+    });
+  }, [group.id, views, publishEditorLayout, recordSelections, setCursorPosition]);
 
+  // Commands, the status bar and the extensions follow the focused group.
   useEffect(() => {
+    if (!focused || !mounted) return;
+    const { editor, formats } = mounted;
+    registerFormatActiveDocument(formats ? async () => {
+      await editor.getAction('editor.action.formatDocument')?.run();
+    } : null);
+    registerRunEditorAction((actionId: string) => runAction(editor, actionId));
+    // Mounting emits no cursor event. Without this, the position of the previous tab stays in use.
+    const cursor: Position | null = editor.getPosition();
+    if (cursor) setCursorPosition({ line: cursor.lineNumber, column: cursor.column });
+    recordSelections(editor);
+    shareSelection(editor, live.current.tab, editor.getSelection());
     return () => {
       registerFormatActiveDocument(null);
-      useStore.getState().registerRunEditorAction(null);
+      registerRunEditorAction(null);
     };
-  }, [registerFormatActiveDocument]);
+  }, [focused, mounted, recordSelections, registerFormatActiveDocument, registerRunEditorAction, setCursorPosition]);
 
   useEffect(() => {
     editorRef.current?.updateOptions({ fontSize: editorFontSize });
@@ -256,7 +148,7 @@ export default function MonacoWrapper() {
   useEffect(() => {
     // Changing the key remounts Monaco asynchronously. A stale editor ref
     // must never consume the destination tab's reveal request.
-    if (!mounted || !activeTab || !pendingEditorReveal) return;
+    if (!leading || !mounted || !activeTab || !pendingEditorReveal) return;
     const { editor, file } = mounted;
     if (file !== activeTab.path || file !== pendingEditorReveal.filePath ||
         editorRef.current !== editor || !editor.getModel()) return;
@@ -266,33 +158,30 @@ export default function MonacoWrapper() {
       if (!pendingEditorReveal.preserveFocus) editor.focus();
     }
     clearPendingEditorReveal(pendingEditorReveal.id);
-  }, [activeTab, mounted, pendingEditorReveal, clearPendingEditorReveal]);
+  }, [activeTab, leading, mounted, pendingEditorReveal, clearPendingEditorReveal]);
 
   useEffect(() => {
+    if (!focused) return;
     if (!activeTab || activeTab.virtual || activeTab.mounted || activeTab.imageDataUrl || activeTab.notebook || activeTab.webview) {
       window.electronAPI?.claudeIde?.updateSelection(null);
     }
-  }, [activeTab]);
+  }, [activeTab, focused]);
 
-  const handleChange = useCallback(
-    (value: string | undefined) => {
-      if (activeTabId && value !== undefined) {
-        const tab = activeTab;
-        // Image tabs are read-only previews; ignore any spurious change
-        // event Monaco might fire while we're mounted alongside them.
-        if (tab?.imageDataUrl || tab?.virtual || (tab?.mounted && !tab.mounted.writable)) return;
+  const handleChange = useCallback((value: string | undefined) => {
+    const { tab } = live.current;
+    if (!tab || value === undefined) return;
+    // Image tabs are read-only previews; ignore any spurious change
+    // event Monaco might fire while we're mounted alongside them.
+    if (tab.imageDataUrl || tab.virtual || (tab.mounted && !tab.mounted.writable)) return;
+    // Both groups hear about an edit to a file they share. Once is enough.
+    if (useStore.getState().openTabs.find((item) => item.id === tab.id)?.content === value) return;
 
-        updateTabContent(activeTabId, value);
-        // Notify the LSP about the change (no-op for non-TS/JS files).
-        if (tab && !tab.mounted && getLspLanguageId(tab.path)) {
-          lspClient.changeDocument(tab.path, value);
-        }
-        // Extensions see every buffer, debounced by the sync service.
-        if (tab?.path) documentSyncService.change(tab.path, value);
-      }
-    },
-    [activeTabId, updateTabContent, activeTab]
-  );
+    updateTabContent(tab.id, value);
+    // Notify the LSP about the change (no-op for non-TS/JS files).
+    if (!tab.mounted && getLspLanguageId(tab.path)) lspClient.changeDocument(tab.path, value);
+    // Extensions see every buffer, debounced by the sync service.
+    if (tab.path) documentSyncService.change(tab.path, value);
+  }, [updateTabContent]);
 
   if (!activeTab) return <WelcomeScreen />;
   const readOnly = !!activeTab.virtual || !!activeTab.mounted && !activeTab.mounted.writable;
@@ -327,7 +216,7 @@ export default function MonacoWrapper() {
 
   return (
     <div className="w-full h-full bg-forge-editor">
-      <EditorSubmenu current={editorRef} file={activeTab.path}/>
+      {focused && <EditorSubmenu current={editorRef} file={activeTab.path}/>}
       <Editor
         key={activeTab.id}
         // path becomes part of the Monaco model URI so completion / hover
@@ -336,7 +225,8 @@ export default function MonacoWrapper() {
         language={activeTab.language}
         value={activeTab.content}
         theme={isThemeAvailable(activeTheme) ? activeTheme : 'forge-dark'}
-        beforeMount={handleBeforeMount}
+        beforeMount={setupMonaco}
+        keepCurrentModel
         onChange={handleChange}
         onMount={handleMount}
         options={{

@@ -39,6 +39,7 @@ export function resources(workspace: string) {
       const uri = match(editor.uri);
       const { tabSize, insertSpaces, indentSize } = record(editor.options);
       return uri ? [{ uri, selections: editor.selections, viewColumn: editor.viewColumn,
+        ...(editor.active === true && { active: true }), ...(editor.focused === true && { focused: true }),
         ...(typeof tabSize === 'number' && typeof insertSpaces === 'boolean' && typeof indentSize === 'number'
           ? { options: { tabSize, insertSpaces, indentSize } } : {}) }] : [];
     });

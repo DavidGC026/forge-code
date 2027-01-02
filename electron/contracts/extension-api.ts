@@ -40,6 +40,8 @@ export interface EditorSyncPayload {
     uri: string;
     viewColumn: number;
     pinned?: boolean;
+    active?: boolean;
+    focused?: boolean;
     panel?: import('../extensions/domain/editor-tabs').PanelTab;
     options?: { tabSize: number; insertSpaces: boolean; indentSize: number };
     selections: {
@@ -74,6 +76,7 @@ export interface EditorShowRequest {
   id: number;
   uri: string;
   preserveFocus: boolean;
+  viewColumn?: number;
 }
 
 /** One buffer event for the extension host's document mirror. */
@@ -219,7 +222,7 @@ export type ExtensionApi = {
   ) => { dispose: () => void };
   /** Answers one, with whether the edits were applied. */
   respondApplyEdits: (id: number, applied: boolean) => void;
-  onCloseDocument: (fn: (request: { id: number; uri: string; expected: string }) => void) => { dispose: () => void };
+  onCloseDocument: (fn: (request: { id: number; uri: string; expected: string; viewColumn?: number }) => void) => { dispose: () => void };
   respondCloseDocument: (id: number, closed: boolean) => void;
   onSaveDocument: (fn: (request: { id: number; uri: string; expected: string }) => void) => { dispose: () => void };
   respondSaveDocument: (id: number, saved: boolean) => void;

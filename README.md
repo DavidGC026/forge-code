@@ -43,6 +43,10 @@ Forge pide confirmación antes de abrir un enlace externo o ejecutar un comando
 desde ella. Los paneles recuperables reaparecen al volver al proyecto cuando
 el llavero del sistema está disponible.
 
+Con **Ctrl+\\** [divides el editor](./docs/workbench-design.md#editor-dividido)
+para ver dos archivos a la vez, o dos partes del mismo. **Abrir al lado** en
+el Explorador usa el otro lado, y **Ctrl+1** y **Ctrl+2** cambian entre ambos.
+
 Usa **Abrir con…** en el Explorador para elegir un editor de extensión.
 Las vistas de texto comparten los cambios pendientes y el guardado con
 Monaco. También se admiten visores de archivos binarios de solo lectura.
@@ -77,7 +81,9 @@ la carpeta.
 Con un depurador instalado, marca una línea con **F9**, elige una
 configuración en **Ejecutar** e inicia con **F5**. En pausa puedes
 avanzar con **F10**, consultar variables y usar la consola de depuración.
-**Mayús+F5** detiene la sesión.
+**Mayús+F5** detiene la sesión. El selector también incluye las
+[configuraciones compuestas](./docs/extensions-phase7-progress.md) de
+`.vscode/launch.json`, que inician varias sesiones a la vez.
 En **Proveedores y agentes** puedes retirar permisos y cerrar sesiones de
 los proveedores de autenticación registrados por extensiones.
 En Preferencias puedes elegir el **Formateador** y activar **Formato al escribir**.

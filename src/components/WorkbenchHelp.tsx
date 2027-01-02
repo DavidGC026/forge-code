@@ -9,6 +9,8 @@ const shortcuts = [
   ['Mostrar u ocultar panel', 'Ctrl+`'],
   ['Cerrar pestaña', 'Ctrl+W'],
   ['Cambiar pestaña', 'Ctrl+Tab'],
+  ['Dividir el editor', 'Ctrl+\\'],
+  ['Ir al primer o segundo editor', 'Ctrl+1 / Ctrl+2'],
   ['Tamaño de fuente', 'Ctrl+= / Ctrl+-'],
   ['Restablecer tamaño', 'Ctrl+0'],
 ];

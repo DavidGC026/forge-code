@@ -1,15 +1,21 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
-import type { editor } from 'monaco-editor';
+import { useCallback, useEffect, useRef } from 'react';
+import type { EditorViews } from './editorViews';
+import { columnTarget } from '../../store/utils/editorGroups';
 import { virtualTabs } from '../../extensions/virtualDocuments';
 import { useStore } from '../../store';
 import { lspClient, getLspLanguageId } from '../../lsp/client';
 import { documentSyncService, editorSyncService } from '../../extensions/registry';
 import { applyEditsToText, buildEditorLayout, withPanelTabs } from '../../extensions/documentSync';
 
-/** Preserve the editor and extension document lifecycle independently of chrome. */
-export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor | null>) {
+export type EditorSync = ReturnType<typeof useEditorSync>;
+
+/** Preserve the editor and extension document lifecycle independently of
+ *  chrome. One instance serves both groups: documents are shared. */
+export function useEditorSync(views: Pick<EditorViews, 'showing'>) {
   const openTabs = useStore((s) => s.openTabs);
   const activeTabId = useStore((s) => s.activeTabId);
+  const editorGroups = useStore((s) => s.editorGroups);
+  const focusedGroup = useStore((s) => s.focusedGroup);
   const updateTabContent = useStore((s) => s.updateTabContent);
   const openFilePath = useStore((s) => s.openFilePath);
   // Track which tab paths we've sent textDocument/didOpen for, so we
@@ -28,8 +34,8 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
   const optionsRef = useRef<Record<string, { tabSize: number; insertSpaces: boolean; indentSize: number }>>({});
   const openTabsRef = useRef(openTabs);
   openTabsRef.current = openTabs;
-  const activeTabIdRef = useRef(activeTabId);
-  activeTabIdRef.current = activeTabId;
+  const layoutRef = useRef({ activeTabId, editorGroups, focusedGroup });
+  layoutRef.current = { activeTabId, editorGroups, focusedGroup };
 
   /** Publishes the editor layout to the Extension Host. Dedup happens in
    *  the service, so calling it liberally is fine. */
@@ -37,20 +43,21 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     const tabs = openTabsRef.current.filter(
       (tab) => !tab.imageDataUrl && !tab.extension && !tab.notebook && !tab.webview && !tab.gitDiff && !tab.mounted?.disconnected && tab.path,
     );
-    const active = tabs.find((tab) => tab.id === activeTabIdRef.current);
+    const { activeTabId, editorGroups, focusedGroup } = layoutRef.current;
+    const active = tabs.find((tab) => tab.id === activeTabId);
     const options = optionsRef.current;
     for (const file of Object.keys(options)) if (!tabs.some(tab => tab.path === file)) delete options[file];
-    const model = editorRef.current?.getModel();
-    if (active && model && !model.isDisposed() &&
-        (model.uri.fsPath === active.path || model.uri.toString() === active.path)) {
+    for (const { path } of tabs) {
+      const model = views.showing(path)?.getModel();
+      if (!model) continue;
       const { tabSize, insertSpaces, indentSize } = model.getOptions();
-      options[active.path] = { tabSize, insertSpaces, indentSize };
+      options[path] = { tabSize, insertSpaces, indentSize };
     }
     editorSyncService.publish(
       withPanelTabs(buildEditorLayout(tabs, active?.path ?? null, selectionsRef.current, options),
-        openTabsRef.current, activeTabIdRef.current),
+        openTabsRef.current, activeTabId, editorGroups, focusedGroup),
     );
-  }, []);
+  }, [views]);
 
   // ── Manage didOpen / didClose for each tab ────────────────────────────
   // Whenever the set of open tabs changes we diff against what we last
@@ -105,7 +112,7 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
   // extension listening.
   useEffect(() => {
     publishEditorLayout();
-  }, [activeTabId, publishEditorLayout]);
+  }, [activeTabId, editorGroups, focusedGroup, publishEditorLayout]);
 
   // `workspace.applyEdit` on an open buffer. Monaco applies the whole set in
   // one `executeEdits`, which is what makes it a single undo step for the
@@ -117,17 +124,16 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
     const subscription = api.onApplyEdits((request) => {
       let applied = false;
       try {
-        const editorInstance = editorRef.current;
-        const model = editorInstance?.getModel();
         const state = useStore.getState();
+        const model = views.showing(request.uri)?.getModel();
         const tab = state.openTabs.find((entry) => entry.path === request.uri);
         if (!tab || tab.virtual || (tab.mounted && !tab.mounted.writable) || tab.notebook || tab.content !== request.expected || state.agentWritingPaths.has(tab.path)) {
           api.respondApplyEdits(request.id, false);
           return;
         }
 
-        if (model && !tab.custom && tab.id === state.activeTabId) {
-          if (activeTabIdRef.current !== tab.id || model.getValue() !== request.expected) {
+        if (model && !tab.custom && state.editorGroups.some(group => group.active === tab.id)) {
+          if (model.getValue() !== request.expected) {
             api.respondApplyEdits(request.id, false);
             return;
           }
@@ -176,12 +182,12 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
       api.respondApplyEdits?.(request.id, applied);
     });
     return () => subscription.dispose();
-  }, [updateTabContent]);
+  }, [updateTabContent, views]);
 
   useEffect(() => {
     const api = window.electronAPI?.ext;
     if (!api?.onCloseDocument) return;
-    const subscription = api.onCloseDocument(({ id, uri, expected }) => {
+    const subscription = api.onCloseDocument(({ id, uri, expected, viewColumn }) => {
       const state = useStore.getState();
       const tab = state.openTabs.find(item => item.path === uri && !item.gitDiff);
       if (!tab || tab.extension || tab.webview || tab.notebook || tab.imageDataUrl || tab.pinned ||
@@ -189,7 +195,8 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
         api.respondCloseDocument(id, false);
         return;
       }
-      void state.closeTab(tab.id).then(
+      const group = columnTarget(viewColumn);
+      void (typeof group === 'number' ? state.closeView(tab.id, group) : state.closeTab(tab.id)).then(
         closed => api.respondCloseDocument(id, closed),
         () => api.respondCloseDocument(id, false),
       );
@@ -225,14 +232,23 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
         let shown = false;
         try {
           const current = useStore.getState();
-          const preserve = request.preserveFocus || !!(current.groupLock && current.activeTabId &&
+          const locked = !!(current.groupLock && current.activeTabId &&
             !current.openTabs.some(tab => tab.path === request.uri));
+          const preserve = request.preserveFocus || locked;
+          // A locked area keeps what it shows, so a new document stays behind.
+          const target = locked ? undefined : columnTarget(request.viewColumn);
           let success: boolean;
           if (request.virtual) {
             const state = useStore.getState();
             const next = virtualTabs(state.openTabs, state.activeTabId, request.uri, request.virtual, preserve);
             if (next) {
-              useStore.setState(next);
+              const tab = next.openTabs.find(item => item.path === request.uri);
+              if (target !== undefined && tab && request.virtual.action === 'open') {
+                // Only the target group changes what it shows.
+                const move = !state.openTabs.some(item => item.path === request.uri);
+                useStore.setState({ openTabs: next.openTabs });
+                state.showInGroup(tab.id, target, { move, focus: !preserve });
+              } else useStore.setState(next);
               if (request.virtual.action === 'change') {
                 documentSyncService.change(request.uri, request.virtual.content, false);
                 documentSyncService.flush(request.uri);
@@ -241,9 +257,9 @@ export function useEditorSync(editorRef: RefObject<editor.IStandaloneCodeEditor 
             }
             success = !!next;
           } else {
-            success = (await openFilePath(request.uri, {
-              makeFrontmost: !preserve, asText: request.asText,
-            })).success;
+            success = (await (target === undefined
+              ? openFilePath(request.uri, { makeFrontmost: !preserve, asText: request.asText })
+              : current.openInGroup(request.uri, target, { preserveFocus: preserve, asText: request.asText }))).success;
           }
           if (request.virtual?.action === 'close') shown = success;
           else if (success) {
