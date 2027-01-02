@@ -21,7 +21,7 @@ export async function debugRequest(query: DebugRequest) {
   try {
     const response = await window.electronAPI.ext.debug.request(query);
     if ('session' in query && query.session !== get().view.session?.key) return response;
-    if (response === false && !['refresh', 'location', 'variables'].includes(query.action))
+    if (response === false && !['refresh', 'location', 'variables', 'cancel'].includes(query.action))
       set({ error: 'El depurador no pudo completar la acción.' });
     else if (response !== false) set({ error: undefined });
     return response;
@@ -65,7 +65,7 @@ export function toggleBreakpoint(file?: string, line?: number) {
 
 function shortcut(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.isComposing) return;
-  const { available, session } = get().view;
+  const { available, session, preparing } = get().view;
   if (!available) return;
   const key = (event.shiftKey ? 'Shift+' : '') + event.key;
   const paused = session?.phase === 'paused';
@@ -75,7 +75,8 @@ function shortcut(event: KeyboardEvent) {
     F10: paused && (() => debugControl({ action: 'next' })),
     F11: paused && (() => debugControl({ action: 'stepIn' })),
     'Shift+F11': paused && (() => debugControl({ action: 'stepOut' })),
-    'Shift+F5': session && (() => debugControl({ action: 'stop' })),
+    'Shift+F5': preparing ? () => debugRequest({ action: 'cancel', key: preparing.key })
+      : session && (() => debugControl({ action: 'stop' })),
   } as Record<string, false | undefined | (() => unknown)>)[key];
   if (typeof handler !== 'function' || !/^((Shift\+)?F(5|9|10|11))$/.test(key)) return;
   event.preventDefault();

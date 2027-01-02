@@ -43,6 +43,9 @@ exports.activate = context => {
     v.debug.onDidReceiveDebugSessionCustomEvent(event => events.push('evento ' + event.event)),
     v.debug.onDidTerminateDebugSession(() => events.push('fin')),
     v.commands.registerCommand('fixture.debug.direct', () => v.debug.startDebugging(undefined, config)),
+    v.commands.registerCommand('fixture.debug.child', name => v.debug.activeDebugSession.customRequest('spawnChild', {
+      request: 'launch', configuration: { ...config, name, program: v.debug.activeDebugSession.configuration.program },
+    })),
     v.commands.registerCommand('fixture.debug.end', () => v.debug.stopDebugging()),
     v.commands.registerCommand('fixture.debug.stats', async () => ({
       events, active: v.debug.activeDebugSession?.name ?? null,

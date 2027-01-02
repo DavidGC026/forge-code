@@ -1,10 +1,11 @@
 import { DebugPoints, type PointStore } from './debug-points';
 import { DebugSessions, type DebugEntry as Entry } from './debug-sessions';
+import { DebugCompounds, runDebugTask, type CompoundRun, type Configuration } from './debug-compounds';
 import {
   debugNumber, debugText, emptyInspection, readValues, type DebugControl, type DebugPoint,
 } from '../domain/debug-session';
 import {
-  debugTaskLimit, debugTaskName, debugType, type DebugChoice, type DebuggerContribution, type DebugOffer, type DebugRequest,
+  debugTaskName, debugType, type Compound, type DebuggerContribution, type DebugOffer, type DebugRequest,
   type DebugResponse, type DebugSnapshot, type DebugUpdate, type HostDebugRequest,
 } from '../domain/debug';
 import { executionTarget, type LocationAccess } from './execution-target';
@@ -14,12 +15,12 @@ export type DebugOwner = { id: string; debuggers?: DebuggerContribution[]; activ
 type Options = LocationAccess & {
   store?: PointStore;
   runTask?(name: string, signal: AbortSignal): Promise<boolean>;
+  compounds?(root: string): Promise<Compound[]>;
   realpath(file: string): Promise<string>;
   activate(owner: string, reason: string): Promise<void>;
   changed(): void;
   send(owner: string, payload: HostDebugRequest): Promise<unknown>;
 };
-type Configuration = { choice: DebugChoice; ticket: number };
 
 function control(data: DebugControl): DebugControl | null {
   const action = data.action;
@@ -41,6 +42,8 @@ export class DebugService {
   private declarations = new Map<string, string>();
   private registered = new Set<string>();
   private choices = new Map<number, Configuration>();
+  private grouped: DebugSnapshot['choices'] = [];
+  private readonly compounds: DebugCompounds;
   private readonly marks: DebugPoints;
   private readonly sessions = new DebugSessions();
   private get active() { return this.sessions.active; }
@@ -48,6 +51,9 @@ export class DebugService {
   private loading = false;
   private error?: string;
   constructor(private options: Options) {
+    this.compounds = new DebugCompounds({
+      runTask: options.runTask, changed: () => this.changed(), launch: (config, run) => this.launch(config, run),
+    });
     this.marks = new DebugPoints(options, async () => {
       const entries = [...this.sessions.entries.values()];
       for (const entry of entries) entry.verified = [];
@@ -74,6 +80,8 @@ export class DebugService {
     this.declarations.clear();
     this.registered.clear();
     this.choices.clear();
+    this.grouped = [];
+    this.compounds.reset();
     this.marks.begin(records.length > 0);
     this.loading = false;
     this.error = undefined;
@@ -91,10 +99,10 @@ export class DebugService {
     if (!this.allowed()) return { revision: this.revision, available: false, loading: false, choices: [], points: [], sessions: [], output: '' };
     return {
       revision: this.revision, available: !!(this.declarations.size || this.registered.size || this.active),
-      loading: this.loading, choices: Array.from(this.choices.values(), entry => entry.choice),
+      loading: this.loading, choices: [...Array.from(this.choices.values(), entry => entry.choice), ...this.grouped],
       points: this.active?.verified.length ? this.active.verified : this.points,
-      output: this.active?.output ?? this.sessions.lastOutput, error: this.error ?? this.marks.warning,
-      session: this.active?.view, sessions: this.sessions.list(),
+      output: this.sessions.output, error: this.error ?? this.marks.warning,
+      session: this.active?.view, sessions: this.sessions.list(), preparing: this.compounds.preparing,
     };
   }
 
@@ -126,12 +134,17 @@ export class DebugService {
         this.changed();
         return false;
       }
-      const entry = this.sessions.open(this.next++, owner, handle, change.type, name, after);
+      const parent = change.parent === undefined ? undefined : this.sessions.find(owner, change.parent);
+      if (change.parent !== undefined && (!parent || parent.hook)) return false;
+      const run = change.group === undefined ? undefined : this.compounds.claim(change.group, owner);
+      if (change.group !== undefined && !run) return false;
+      const entry = this.sessions.open({ key: this.next++, owner, handle, type: change.type, name, after,
+        parent, run, merged: change.merged === true });
       if (!entry) return false;
       this.error = undefined;
       if (before) return this.before(entry, before);
       this.changed();
-      return { points: this.points };
+      return this.reserved(entry);
     }
     const entry = this.sessions.find(owner, handle);
     if (!entry) return false;
@@ -141,7 +154,9 @@ export class DebugService {
       return true;
     }
     if (change.kind === 'state') {
-      if (!this.sessions.state(entry, change, this.points)) return false;
+      const result = this.sessions.state(entry, change, this.points);
+      if (!result) return false;
+      if (result.moved) void this.follow().catch(() => undefined);
     } else if (change.kind === 'end') {
       this.sessions.ending(entry, change.output);
       const error = debugText(change.error);
@@ -154,6 +169,10 @@ export class DebugService {
     } else return false;
     this.changed();
     return true;
+  }
+
+  private reserved(entry: Entry) {
+    return { points: this.points, ...(entry !== this.active && { selected: false }) };
   }
 
   /** Each owner follows the session shown in the window. Selections are sent
@@ -174,15 +193,7 @@ export class DebugService {
     entry.view = { ...entry.view, ...emptyInspection(), phase: phase === 'before' ? 'starting' : 'stopping',
       reason: undefined, task: { phase, name } };
     this.changed();
-    const { signal } = controller;
-    const aborted = new Promise<false>(resolve => signal.addEventListener('abort', () => resolve(false), { once: true }));
-    const timer = setTimeout(() => controller.abort(), debugTaskLimit);
-    timer.unref?.();
-    let success = false;
-    try {
-      success = await Promise.race([this.options.runTask!(name, signal), aborted]) === true && !signal.aborted;
-    } catch { /* Keep project details out of the session error. */ }
-    finally { clearTimeout(timer); }
+    const success = await runDebugTask(this.options.runTask!, name, controller);
     if (!this.sessions.has(entry)) return false;
     const ok = success && this.allowed();
     if (!ok) {
@@ -199,7 +210,7 @@ export class DebugService {
     entry.view = { ...entry.view, task: undefined };
     if (!ready) this.close(entry);
     this.changed();
-    return ready ? { points: this.points, ...(entry !== this.active && { selected: false }) } : false;
+    return ready ? this.reserved(entry) : false;
   }
 
   private async after(entry: Entry, name: string) {
@@ -209,16 +220,36 @@ export class DebugService {
     this.changed();
   }
 
+  private async launch({ choice, ticket }: Configuration, run?: CompoundRun) {
+    return await this.options.send(choice.owner, { action: 'launch', ticket, ...(run && { group: run.key }) }) === true;
+  }
+
+  /** Stopping one session of a compound with stopAll ends the others too. A
+   * cleanup task which is already running is left to finish. */
+  private async stopAll(entry: Entry, run: CompoundRun) {
+    run.source.abort();
+    const results = await Promise.allSettled(this.sessions.group(run).map(async item => {
+      if (!item.hook) return this.options.send(item.view.owner, { action: 'stop', session: item.handle });
+      if (item === entry || item.view.task?.phase === 'before') item.hook.abort();
+      return true;
+    }));
+    return results.every(result => result.status === 'fulfilled');
+  }
+
   private async refresh() {
     if (this.loading) return false;
     const owners = this.owners;
     const valid = () => this.allowed() && this.owners === owners;
+    const root = this.options.workspace()!;
     this.loading = true;
     this.error = undefined;
     this.changed();
     try {
       const entries = [...this.declarations].slice(0, 64);
-      const results = await Promise.allSettled(entries.map(([owner, event]) => this.options.activate(owner, event)));
+      const [results, compounds] = await Promise.all([
+        Promise.allSettled(entries.map(([owner, event]) => this.options.activate(owner, event))),
+        this.options.compounds?.(root).catch(() => null) ?? [],
+      ]);
       if (!valid()) return false;
       const candidates = new Set([...entries.map(([id]) => id), ...this.registered]);
       const offers = await Promise.allSettled([...candidates].slice(0, 64).map(async owner => ({
@@ -241,6 +272,8 @@ export class DebugService {
       }
       if ([...results, ...offers].some(result => result.status === 'rejected'))
         this.error = 'Algún depurador no pudo cargar sus configuraciones.';
+      if (!compounds) this.error ??= 'No se pudo leer .vscode/launch.json.';
+      this.grouped = this.compounds.offer(compounds ?? [], this.choices.values(), () => this.next++);
       return true;
     } finally {
       if (owners === this.owners) { this.loading = false; this.changed(); }
@@ -266,8 +299,7 @@ export class DebugService {
         if (query.session !== undefined && query.session !== entry?.view.key) return false;
         if (entry && !entry.hook) await this.options.send(entry.view.owner, { action: 'clear', session: entry.handle });
         if (owners !== this.owners || entry !== this.active) return false;
-        if (entry) entry.output = '';
-        else this.sessions.lastOutput = '';
+        this.sessions.clearOutput(entry);
         this.error = undefined;
         this.changed();
         return true;
@@ -276,17 +308,22 @@ export class DebugService {
       if (query.action === 'removeAll') return await this.marks.mark();
       if (query.action === 'launch') {
         const config = this.choices.get(query.key);
-        if (this.sessions.full || this.loading || !config) return false;
-        const result = await this.options.send(config.choice.owner, { action: 'launch', ticket: config.ticket });
+        const { free } = this.sessions;
+        if (this.loading || free <= 0 || !(config || this.compounds.has(query.key))) return false;
+        if (!config) this.error = undefined;
+        const error = config ? !await this.launch(config) && 'No se pudo iniciar la configuración seleccionada.'
+          : await this.compounds.start(query.key, free);
         if (owners !== this.owners || !this.allowed()) return false;
-        if (result !== true) {
-          this.error ??= 'No se pudo iniciar la configuración seleccionada.';
+        if (error) {
+          this.error ??= error;
           this.changed();
         }
-        return result === true;
+        return !error;
       }
+      if (query.action === 'cancel') return this.compounds.cancel(query.key);
       const entry = this.active;
       if (!entry || !('session' in query) || query.session !== entry.view.key) return false;
+      if (query.action === 'stop' && entry.run?.stopAll) return await this.stopAll(entry, entry.run);
       if (entry.hook) {
         if (query.action !== 'stop') return false;
         entry.hook.abort();

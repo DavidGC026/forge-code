@@ -14,6 +14,7 @@ type Options = {
   output(text: string): void;
   changed(): void;
   custom(name: string, body: Message): void;
+  child?(configuration: Message): Promise<boolean>;
   ended(error?: Error): void;
 };
 
@@ -41,6 +42,7 @@ export class DapSession {
     this.wire = new DapConnection({
       event: (name, body) => this.event(name, body),
       output: text => this.options.output(text),
+      child: body => this.child(body),
       end: error => {
         this.ended = true;
         this.didTerminate?.();
@@ -70,7 +72,7 @@ export class DapSession {
         clientID: 'forge-code', clientName: 'Forge Code', adapterID: type, locale: 'es',
         linesStartAt1: true, columnsStartAt1: true, pathFormat: 'path',
         supportsVariableType: true, supportsVariablePaging: true,
-        supportsRunInTerminalRequest: false, supportsStartDebuggingRequest: false,
+        supportsRunInTerminalRequest: false, supportsStartDebuggingRequest: !!this.options.child,
       });
       this.launching = true;
       const launched = this.wire.request(configuration.request, configuration, 30000);
@@ -145,6 +147,17 @@ export class DapSession {
       case 'process': case 'loadedSource': case 'module': case 'breakpoint': break;
       default: this.options.custom(name, body);
     }
+  }
+
+  get closing() { return this.ended || this.phase === 'stopping'; }
+  /** DAP children have the debugger type of their parent. The tasks belong
+   * to the configuration chosen by the user and already ran for it. */
+  private async child(body: Message) {
+    const { type, configuration, child } = this.options;
+    const input = object(body.configuration);
+    if (this.closing || !child || (body.request !== 'launch' && body.request !== 'attach')) return false;
+    return child({ ...input, type, request: body.request, name: debugText(input.name) || configuration.name,
+      preLaunchTask: undefined, postDebugTask: undefined });
   }
 
   custom(command: string, args: unknown) { return this.wire.request(command, args); }

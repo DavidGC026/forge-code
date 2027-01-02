@@ -6,7 +6,7 @@ import { debugTaskName, type Configuration, type DebugUpdate, type HostDebugRequ
 import { asExtension } from '../owner';
 import type { FeaturePorts } from '../feature-ports';
 import { EventEmitter, Range, Uri } from '../vscode-api/primitives';
-import { Breakpoint, SourceBreakpoint, type Message } from '../vscode-api/debug-types';
+import { Breakpoint, DebugConsoleMode, SourceBreakpoint, type Message } from '../vscode-api/debug-types';
 import { Location } from '../vscode-api/diagnostics';
 import { DapSession } from './session';
 import { DebugConfigurations, type DebugSessionApi } from './configurations';
@@ -18,7 +18,14 @@ export type DebugContext = {
 type Active = {
   handle: number; session: DebugSessionApi; wire?: DapSession; started: boolean;
   output: string; timer?: ReturnType<typeof setTimeout>;
+  parent?: Active; managed: boolean; closing?: boolean;
+  /** The session whose console receives this output. */
+  sink?: Active;
 };
+type SessionOptions = {
+  parentSession?: DebugSessionApi; noDebug?: boolean; consoleMode?: number; lifecycleManagedByParent?: boolean;
+};
+type StartOptions = { noDebug?: boolean; parent?: Active; managed?: boolean; merged?: boolean; group?: number };
 type BreakChanges = { added: Breakpoint[]; removed: Breakpoint[]; changed: Breakpoint[] };
 type CustomEvent = { session: DebugSessionApi; event: string; body: Message };
 
@@ -40,7 +47,7 @@ class OwnerDebug {
   private active?: Active;
   private focused?: DebugSessionApi;
   private sessions = new Map<number, Active>();
-  private pending = new Set<number>();
+  private pending = new Map<number, Active | undefined>();
   private disposed = false;
   private user: DebugPoint[] = [];
   private mirror: SourceBreakpoint[] = [];
@@ -72,8 +79,10 @@ class OwnerDebug {
       onDidStartDebugSession: this.started.event, onDidTerminateDebugSession: this.terminated.event,
       onDidChangeActiveDebugSession: this.focus.event, onDidReceiveDebugSessionCustomEvent: this.custom.event,
       onDidChangeBreakpoints: this.changed.event,
-      startDebugging: (_folder: unknown, config: string | Configuration, options?: { noDebug?: boolean }) =>
-        this.start(config, options?.noDebug === true),
+      startDebugging: async (_folder: unknown, config: string | Configuration, options?: DebugSessionApi | SessionOptions) => {
+        const settings = this.options(options);
+        return settings ? this.start(config, settings) : false;
+      },
       stopDebugging: async (session?: DebugSessionApi) => {
         const entries = [...this.sessions.values()].filter(entry => !session || entry.session.id === session.id);
         if (!session) this.cancelPending();
@@ -116,9 +125,37 @@ class OwnerDebug {
   }
 
   private current(entry: Active) { return this.sessions.get(entry.handle) === entry; }
+  private find(session?: DebugSessionApi) {
+    if (session) for (const entry of this.sessions.values()) if (entry.session.id === session.id) return entry;
+  }
+
+  /** VS Code also accepts the parent session in place of the options. A
+   * child requested after its parent ended is not started. */
+  private options(input?: DebugSessionApi | SessionOptions): StartOptions | undefined {
+    const options: SessionOptions = !input ? {} : 'configuration' in input ? { parentSession: input } : input as SessionOptions;
+    const { parentSession, noDebug, consoleMode, lifecycleManagedByParent } = options;
+    if (!parentSession) return { noDebug: noDebug === true };
+    const parent = this.find(parentSession);
+    if (!parent) return;
+    return { parent, noDebug: (noDebug ?? parent.session.configuration.noDebug) === true,
+      managed: lifecycleManagedByParent === true, merged: consoleMode === DebugConsoleMode.MergeWithParent };
+  }
+
+  /** Lifecycle requests go to the closest ancestor which controls them. */
+  private manager(entry: Active) {
+    while (entry.managed && entry.parent && this.current(entry.parent)) entry = entry.parent;
+    return entry;
+  }
+  private descendants(root: Active) {
+    return [...this.sessions.values()].filter(entry => {
+      for (let item = entry.parent; item; item = item.parent) if (item === root) return true;
+      return false;
+    });
+  }
 
   private append(text: string, entry = this.active) {
     if (!entry || !this.current(entry) || typeof text !== 'string') return;
+    entry = entry.sink ?? entry;
     entry.output = (entry.output + text.slice(-debugLimits.output)).slice(-debugLimits.output);
     this.schedule(entry);
   }
@@ -127,7 +164,8 @@ class OwnerDebug {
     entry.timer = setTimeout(() => {
       entry.timer = undefined;
       if (!entry.wire || !this.current(entry)) return;
-      this.notify({ kind: 'state', session: entry.handle, state: entry.wire.snapshot(),
+      const canRestart = this.manager(entry).wire?.snapshot().canRestart ?? false;
+      this.notify({ kind: 'state', session: entry.handle, state: { ...entry.wire.snapshot(), canRestart },
         output: entry.output, verified: entry.wire.breakpoints.snapshot() });
     }, 20);
     entry.timer.unref?.();
@@ -142,9 +180,11 @@ class OwnerDebug {
     this.focus.fire(session);
   }
 
-  private cancelPending() {
-    for (const handle of this.pending) this.notify({ kind: 'cancel', session: handle });
-    this.pending.clear();
+  private cancelPending(matches = (_parent?: Active) => true) {
+    for (const [handle, parent] of this.pending) if (matches(parent)) {
+      this.pending.delete(handle);
+      this.notify({ kind: 'cancel', session: handle });
+    }
   }
 
   private finish(entry: Active, error?: Error) {
@@ -157,17 +197,40 @@ class OwnerDebug {
       error: error && 'No se pudo completar la sesión de depuración.' });
     if (entry.started) this.terminated.fire(entry.session);
     this.refocus();
+    if (!this.disposed) this.orphans(entry);
   }
-  private async stop(entry: Active) {
+  /** Nobody else can end a managed child once its parent is gone. The
+   * others continue on their own, with the console they were showing. */
+  private orphans(parent: Active) {
+    this.cancelPending(item => item === parent);
+    for (const entry of [...this.sessions.values()]) {
+      if (entry.sink === parent) { entry.sink = undefined; entry.output = parent.output; this.schedule(entry); }
+      if (entry.parent === parent && entry.managed) void this.stop(entry).catch(() => undefined);
+    }
+  }
+
+  private async end(entry: Active) {
     if (entry.wire) await entry.wire.stop();
     else this.finish(entry);
   }
+  /** The parent goes first, because its adapter may close the children. */
+  private async stop(target: Active) {
+    const root = this.manager(target);
+    const children = this.descendants(root);
+    const tree = new Set([root, ...children]);
+    for (const entry of tree) entry.closing = true;
+    this.cancelPending(parent => !!parent && tree.has(parent));
+    await this.end(root);
+    await Promise.all(children.map(entry => this.current(entry) && this.end(entry)));
+  }
 
-  private async start(input: string | number | Configuration, noDebug = false) {
+  private async start(input: string | number | Configuration, options: StartOptions = {}) {
+    const { noDebug, parent, managed = false, merged = false, group } = options;
     if (!this.workspace || this.disposed) throw new Error('La depuración requiere una carpeta local de confianza.');
     if (this.pending.size + this.sessions.size >= debugLimits.sessions) return false;
+    if (parent && (!this.current(parent) || parent.closing || parent.wire?.closing)) return false;
     const handle = this.next();
-    this.pending.add(handle);
+    this.pending.set(handle, parent);
     try {
       const configuration = await limited(this.configs.resolve(input));
       if (!configuration || this.disposed || !this.pending.has(handle)) return false;
@@ -176,19 +239,21 @@ class OwnerDebug {
         throw new Error('Las tareas de depuración deben indicarse por nombre.');
       if (noDebug) configuration.noDebug = true;
       const { type, name } = configuration;
-      const response = await this.send({ kind: 'reserve', name, type, session: handle, before, after }) as { points?: DebugPoint[]; selected?: boolean };
+      const response = await this.send({ kind: 'reserve', name, type, session: handle, before, after,
+        group, ...(parent && { parent: parent.handle, merged }) }) as { points?: DebugPoint[]; selected?: boolean };
       if (!Array.isArray(response?.points)) return false;
       if (this.disposed || !this.pending.delete(handle)) { this.notify({ kind: 'end', session: handle, output: '' }); return false; }
       this.setPoints(response.points);
       const session: DebugSessionApi = {
-        type, name, id: randomUUID(), configuration, workspaceFolder: this.configs.folder,
+        type, name, id: randomUUID(), configuration, workspaceFolder: this.configs.folder, parentSession: parent?.session,
         customRequest: async (command, args) => {
           if (!entry.wire || !this.current(entry)) throw new Error('Sesión inactiva.');
           return entry.wire.custom(command, args);
         },
         getDebugProtocolBreakpoint: async point => this.current(entry) ? entry.wire?.breakpoints.get(point) : undefined,
       };
-      const entry: Active = { session, handle, started: false, output: '' };
+      const entry: Active = { session, handle, started: false, output: '', parent, managed,
+        sink: merged ? parent?.sink ?? parent : undefined };
       this.sessions.set(handle, entry);
       if (response.selected !== false || !this.active) this.active = entry;
       try {
@@ -198,6 +263,7 @@ class OwnerDebug {
           type, workspace: this.workspace, configuration, ...adapter, points: () => this.user,
           breakpoints: () => this.items, output: text => this.append(text, entry), changed: () => this.schedule(entry),
           custom: (event, body) => this.custom.fire({ session, event, body }),
+          child: config => this.start(config as Configuration, { parent: entry, noDebug: configuration.noDebug === true }),
           ended: error => this.finish(entry, error),
         });
         if (!await entry.wire.start() || !this.current(entry)) return false;
@@ -216,7 +282,7 @@ class OwnerDebug {
   async accept(query: HostDebugRequest) {
     if (!this.workspace || this.disposed) return false;
     if (query?.action === 'list') return limited(this.configs.list());
-    if (query?.action === 'launch') return this.start(query.ticket);
+    if (query?.action === 'launch') return this.start(query.ticket, { group: query.group });
     const entry = this.sessions.get(query?.session);
     if (!entry) return false;
     if (query.action === 'select') {
@@ -224,14 +290,20 @@ class OwnerDebug {
       this.refocus();
       return true;
     }
-    if (query.action === 'clear') { entry.output = ''; this.schedule(entry); return true; }
+    if (query.action === 'clear') {
+      const target = entry.sink ?? entry;
+      target.output = '';
+      this.schedule(target);
+      return true;
+    }
     if (query.action === 'points') {
       this.setPoints(query.points);
       await entry.wire?.sync();
       return true;
     }
     if (query.action === 'stop') { await this.stop(entry); return true; }
-    return entry.wire?.control(query) ?? false;
+    const target = query.action === 'restart' ? this.manager(entry) : entry;
+    return target.wire?.control(query) ?? false;
   }
 
   dispose() {

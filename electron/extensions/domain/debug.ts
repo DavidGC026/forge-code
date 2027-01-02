@@ -1,5 +1,5 @@
 import type { Span } from './diagnostics';
-import { debugText, type DebugPoint, type DebugControl, type DebugState, type DebugValue } from './debug-session';
+import { debugLimits, debugText, type DebugPoint, type DebugControl, type DebugState, type DebugValue } from './debug-session';
 
 export const debugType = (value: unknown): value is string => typeof value === 'string' && /^[\w.-]{1,128}$/.test(value);
 export type Configuration = { type: string; name: string; request: 'launch' | 'attach'; [key: string]: unknown };
@@ -54,25 +54,50 @@ export function debugTaskName(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 && value.trim() === value &&
     !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
 }
+
+export type Compound = { name: string; members: string[]; stopAll: boolean; before?: string };
+/** An entry with an unsupported shape is dropped as a whole. Starting only
+ * part of it would hide the mistake. */
+export function readCompounds(raw: unknown) {
+  const items: Compound[] = [];
+  if (Array.isArray(raw)) for (const input of raw.slice(0, 32)) {
+    const name = debugText(input?.name);
+    const list: unknown = input?.configurations;
+    if (!name || items.some(item => item.name === name) || !Array.isArray(list) ||
+        !list.length || list.length > debugLimits.sessions) continue;
+    const members = list.map(item => debugText(typeof item === 'string' ? item : item?.name));
+    const before = input.preLaunchTask;
+    if (members.some(member => !member) || new Set(members).size !== members.length ||
+        (before !== undefined && !debugTaskName(before))) continue;
+    items.push({ name, members, stopAll: input.stopAll === true, ...(before && { before }) });
+  }
+  return items;
+}
+
 export type DebugTask = { name: string; phase: 'before' | 'after' };
 export type DebugOffer = { name: string; type: string; ticket: number; from: 'project' | 'provider' | 'extension' };
-export type DebugChoice = Omit<DebugOffer, 'ticket'> & { key: number; owner: string };
+/** A compound has no owner or type. It refers to choices of any extension. */
+export type DebugChoice = Omit<DebugOffer, 'ticket' | 'from'> & {
+  key: number; owner: string; from: DebugOffer['from'] | 'compound'; members?: string[];
+};
+export type DebugGroup = { name: string; stopAll: boolean };
 export type ActiveDebug = DebugState & { task?: DebugTask; key: number; name: string; type: string; owner: string };
-export type DebugSummary = Pick<ActiveDebug, 'key' | 'type' | 'name' | 'owner' | 'phase'>;
+export type DebugSummary = Pick<ActiveDebug, 'key' | 'type' | 'name' | 'owner' | 'phase'> & { depth: number; group?: DebugGroup };
 export type DebugSnapshot = {
   revision: number; available: boolean; loading: boolean; choices: DebugChoice[];
   points: DebugPoint[]; sessions: DebugSummary[]; session?: ActiveDebug; error?: string; output: string;
+  preparing?: { key: number; name: string; task: string };
 };
 export type DebugRequest =
   | { action: 'refresh' | 'removeAll' }
   | { action: 'clear'; session?: number }
   | { action: 'select'; session: number }
-  | { action: 'launch'; key: number }
+  | { action: 'launch' | 'cancel'; key: number }
   | { action: 'toggle'; path: string; line: number }
   | ({ session: number } & DebugControl);
 export type HostDebugRequest =
   | { action: 'list' }
-  | { action: 'launch'; ticket: number }
+  | { action: 'launch'; ticket: number; group?: number }
   | { action: 'clear'; session: number }
   | { action: 'select'; session: number }
   | { action: 'points'; session: number; points: DebugPoint[] }
@@ -80,7 +105,8 @@ export type HostDebugRequest =
 export type DebugUpdate =
   | { kind: 'providers'; available: boolean }
   | { kind: 'cancel'; session: number }
-  | { kind: 'reserve'; session: number; name: string; type: string; before?: string; after?: string }
+  | { kind: 'reserve'; session: number; name: string; type: string; before?: string; after?: string;
+      parent?: number; merged?: boolean; group?: number }
   | { kind: 'state'; session: number; state: DebugState; verified: DebugPoint[]; output: string }
   | { kind: 'end'; session: number; output: string; error?: string; started?: boolean };
 export type DebugResponse = boolean | DebugValue[] | (Span & { path: string });

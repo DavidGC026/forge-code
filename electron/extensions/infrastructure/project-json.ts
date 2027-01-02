@@ -4,7 +4,7 @@ import { parseJsonc } from './jsonc';
 
 /** Only read bounded, regular files directly under a known configuration
  * directory. Never accept a path received from an extension or the UI. */
-export async function projectJson(root: string, folder: '.forge' | '.vscode', name: 'extensions.json' | 'tasks.json', limit: number) {
+export async function projectJson(root: string, folder: '.forge' | '.vscode', name: 'extensions.json' | 'tasks.json' | 'launch.json', limit: number) {
   try {
     const base = await fs.realpath(root);
     const parent = path.join(base, folder);

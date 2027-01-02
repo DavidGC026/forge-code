@@ -322,7 +322,7 @@ Trabajo:
 - Terminal API sobre el servicio PTY persistente.
 - Controladores de pruebas, ejecución continua, resultados y cobertura visual disponibles.
 - Proveedores, adaptadores y observadores de depuración en el host local.
-- Sesión DAP, tareas previas y posteriores, margen del editor, controles de depuración y consola disponibles.
+- Sesión DAP, sesiones hijas, configuraciones compuestas, tareas previas y posteriores, margen del editor, controles de depuración y consola disponibles.
 - Workspace Trust obligatorio en rutas de ejecución.
 
 Criterios de salida:

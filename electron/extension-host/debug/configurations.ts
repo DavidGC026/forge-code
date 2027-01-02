@@ -14,6 +14,7 @@ type Provider = {
 };
 export type DebugSessionApi = {
   id: string; type: string; name: string; configuration: Configuration; workspaceFolder: Folder;
+  parentSession?: DebugSessionApi;
   customRequest(command: string, args?: unknown): Promise<unknown>;
   getDebugProtocolBreakpoint(item: Breakpoint): Promise<unknown>;
 };

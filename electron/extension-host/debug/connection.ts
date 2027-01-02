@@ -6,6 +6,7 @@ type Listener = {
   event(name: string, body: Message): void;
   output(text: string): void;
   end(error?: Error): void;
+  child(body: Message): Promise<boolean>;
 };
 type Pending = {
   command: string; resolve(body: Message): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout>;
@@ -57,12 +58,19 @@ export class DapConnection {
     } else if (message.type === 'event' && typeof message.event === 'string') {
       this.listener.event(message.event, object(message.body));
     } else if (message.type === 'request' && typeof message.command === 'string') {
-      // A reverse request must never silently launch a terminal or a second session.
-      try {
-        this.send({ seq: this.sequence++, type: 'response', command: message.command, request_seq: message.seq,
-          success: false, message: 'Petición inversa no admitida.' });
-      } catch { this.dispose(new Error('Se perdió la conexión con el adaptador.')); }
+      // A reverse request must never silently launch a terminal. A child
+      // session goes through the same checks as one started by the extension.
+      if (message.command !== 'startDebugging') this.answer(message, false, 'Petición inversa no admitida.');
+      else void this.listener.child(object(message.arguments)).catch(() => false)
+        .then(started => this.answer(message, started, 'No se pudo iniciar la sesión hija.'));
     }
+  }
+  private answer(request: Message, success: boolean, message: string) {
+    if (this.closed) return;
+    try {
+      this.send({ seq: this.sequence++, type: 'response', command: request.command, request_seq: request.seq,
+        success, ...(!success && { message }) });
+    } catch { this.dispose(new Error('Se perdió la conexión con el adaptador.')); }
   }
   private send(message: Message) {
     if (!this.wire || this.closed) throw new Error('La sesión de depuración ha finalizado.');

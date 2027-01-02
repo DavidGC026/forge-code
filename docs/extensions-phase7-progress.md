@@ -158,8 +158,8 @@ propietaria. La API permite registrar proveedores, fábricas y observadores,
 iniciar y detener una sesión, enviar peticiones propias, seguir los eventos
 y escribir en la consola. El proceso principal también comprueba la
 confianza y la ubicación de cada archivo que se pretende abrir.
-No se ejecutan sustituciones interactivas ni configuraciones compuestas.
-Las tareas de inicio y cierre se detallan en el incremento 7.10.
+No se ejecutan sustituciones interactivas. Las tareas de inicio y cierre se
+detallan en el incremento 7.10, y las configuraciones compuestas en el 7.14.
 
 En la aplicación empaquetada de Linux el VSIX `debug` inició ambas
 variantes del adaptador. Las dos se detuvieron en el punto de la línea 2,
@@ -346,10 +346,55 @@ selección de la ventana dentro de las sesiones de cada extensión.
 `debug.stopDebugging()` sin argumentos cierra las sesiones propias y cancela
 las que se están preparando. Mientras se ejecuta la tarea previa o posterior
 de una configuración no se admite otra sesión con el mismo nombre y tipo.
-No se admiten sesiones hijas ni configuraciones compuestas.
 
 La prueba `tests/smoke/debug-sessions.cjs` mantiene en paralelo el adaptador
 en memoria y el proceso Node, alterna entre ambos y cierra cada uno.
+
+## 7.14 — Sesiones hijas y configuraciones compuestas
+
+### Sesiones hijas
+
+Un depurador puede abrir otra sesión desde la suya, como hace uno de
+JavaScript con cada proceso o página. Se admiten las dos vías: la petición
+inversa `startDebugging` del protocolo DAP y el tercer argumento de
+`debug.startDebugging`, con una sesión o con opciones (`parentSession`,
+`noDebug`, `consoleMode` y `lifecycleManagedByParent`). `DebugSession.parentSession`
+devuelve la sesión de origen. El resto de las peticiones inversas se rechaza.
+
+- Una sesión hija pertenece a la extensión de su padre. Las que pide el
+  adaptador usan el tipo del padre y no ejecutan `preLaunchTask` ni
+  `postDebugTask`.
+- Detener una sesión cierra también sus descendientes. Con
+  `lifecycleManagedByParent`, detener o reiniciar la hija actúa sobre el padre.
+- Si el padre termina por sí mismo, las hijas continúan, salvo las que
+  declararon `lifecycleManagedByParent`. Una petición que llega cuando el
+  padre ya se está cerrando devuelve `false`.
+- Con `DebugConsoleMode.MergeWithParent` ambas comparten la consola. Si el
+  padre termina antes, la hija conserva una copia de la salida.
+
+### Configuraciones compuestas
+
+Los conjuntos de `compounds` en `.vscode/launch.json` aparecen en el selector
+con el origen **Conjunto**. Pueden reunir configuraciones de varias
+extensiones. Todos los miembros se buscan antes de empezar: si falta uno, el
+error lo nombra y no se inicia ninguno. `preLaunchTask` se ejecuta una sola
+vez, antes de las sesiones, y **Mayús+F5** o **Cancelar el inicio** la detienen.
+Con `stopAll`, detener un miembro cierra el conjunto y sus sesiones hijas.
+
+Se leen hasta 32 conjuntos de un máximo de ocho miembros y hace falta sitio
+para todos dentro del límite de ocho sesiones. Una extensión no puede iniciar
+un conjunto por su nombre, y un conjunto no puede contener otro.
+
+### En la interfaz
+
+El selector **Sesión activa** ordena las hijas debajo de su padre con «↳».
+Una hija no quita la selección a una sesión en pausa ni a otra sin relación
+con ella. Dentro del mismo árbol o conjunto, la que se detiene toma los
+controles si la activa no está en pausa.
+
+Lo cubren `tests/extensions/debug-compounds.test.cjs` y la prueba de
+escritorio `debug-compounds.cjs`, con un adaptador como proceso y otro dentro
+de la extensión. No se ha probado con un depurador público.
 
 ## Verificación del ejecutable de Linux
 

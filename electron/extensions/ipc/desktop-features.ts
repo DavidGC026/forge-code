@@ -20,6 +20,7 @@ import { ProjectTerminal } from '../application/project-terminal';
 import { projectTaskOwner } from '../domain/project-tasks';
 import { projectLaunch } from '../infrastructure/project-task-launch';
 import { projectTaskFile } from '../infrastructure/project-task-file';
+import { projectCompounds } from '../infrastructure/project-compounds';
 import { TaskService, type TaskOwner } from '../application/task-service';
 import type { TaskRequest, TaskUpdate } from '../domain/tasks';
 import { ExtensionTerminals } from '../application/extension-terminals';
@@ -109,6 +110,7 @@ export class DesktopFeatures {
     this.debug = new DebugService({
       store: profileBreakpoints,
       runTask: (name, signal) => this.tasks.runNamed(name, signal),
+      compounds: projectCompounds,
       ...access, realpath: file => options.fs.realpath(file),
       activate: options.activate, changed: () => this.debugFeed.changed(),
       send: (owner, payload) => options.host.request('features.event', { name: 'debug', payload },

@@ -4,12 +4,14 @@ const path = require('node:path');
 /** Synthetic debugger with a late launch acknowledgement, a shared
  * variables reference, and three source lines. It never runs user code. */
 function adapter(send) {
-  let seq = 1, launch, file, line = 1, stops = [];
+  let seq = 1, launch, file, line = 1, stops = [], spawning;
   const event = (event, body = {}) => send({ type: 'event', seq: seq++, event, body });
   const reply = (request, body = {}, success = true) =>
     send({ type: 'response', seq: seq++, command: request.command, request_seq: request.seq, success, body });
   const pause = reason => event('stopped', { threadId: 1, reason, allThreadsStopped: true });
   return packet => {
+    if (packet.type === 'response' && packet.command === 'startDebugging')
+      reply(spawning, { started: packet.success, message: packet.message });
     if (packet.type !== 'request') return;
     const args = packet.arguments || {};
     const answer = body => reply(packet, body);
@@ -65,6 +67,10 @@ function adapter(send) {
       case 'pause': answer(); pause('pause'); break;
       case 'restart': line = 1; answer(); pause('entry'); break;
       case 'inspectStops': answer({ stops }); break;
+      case 'spawnChild':
+        spawning = packet;
+        send({ type: 'request', seq: seq++, command: 'startDebugging', arguments: args });
+        break;
       case 'terminate': answer(); event('exited', { exitCode: 0 }); event('terminated'); break;
       case 'disconnect': answer(); break;
       default: reply(packet, {}, false);
